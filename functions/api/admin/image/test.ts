@@ -5,6 +5,10 @@ import {
   createAndRunImageJob,
   ImageServiceError,
 } from "../../../../src/lib/image-service";
+import {
+  isSupportedImageAdapter,
+  listImageProviders,
+} from "../../../../src/lib/image-settings";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -47,11 +51,36 @@ export const onRequestPost: PagesFunction<Env> = async ({
   if (prompt.length < 6) {
     return json({ error: "请输入至少 6 个字的测试提示词。" }, 400);
   }
+
+  // 指定供应商测试：只调用前台选中的那一个，给出精确错误而不是静默按优先级路由
+  const providerId =
+    typeof input.providerId === "string" ? input.providerId.trim() : "";
+  if (providerId) {
+    const providers = await listImageProviders(env.DB);
+    const chosen = providers.find(
+      (p) =>
+        p.id === providerId &&
+        p.enabled &&
+        isSupportedImageAdapter(p.adapter) &&
+        p.features
+          .split(",")
+          .map((s) => s.trim())
+          .includes("admin_test"),
+    );
+    if (!chosen) {
+      return json(
+        { error: "所选供应商不存在、未启用或未开放测试。" },
+        400,
+      );
+    }
+  }
+
   try {
     const result = await createAndRunImageJob(env, {
       userId: session.user.id,
       requestId,
       feature: "admin_test",
+      providerId: providerId || undefined,
       prompt,
       negativePrompt:
         typeof input.negativePrompt === "string"
