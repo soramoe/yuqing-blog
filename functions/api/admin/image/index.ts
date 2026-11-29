@@ -546,7 +546,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }, 201);
 };
 
-// 删除供应商：有关联生成记录时拒绝（可改为停用）
+// 删除供应商：无引用时物理删除，跑过图则归档（外键 restrict 不允许真删）
 export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) {
@@ -561,6 +561,37 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(id)) {
     return json({ error: "供应商编号无效。" }, 400);
   }
+  const now = Date.now();
+  const existing = await env.DB.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM image_attempt WHERE provider_id = ?) AS attempts,
+       (SELECT COUNT(*) FROM image_job WHERE provider_id = ?) AS jobs
+     FROM image_provider WHERE id = ? AND deleted_at IS NULL`,
+  )
+    .bind(id, id, id)
+    .first<{ attempts: number; jobs: number }>();
+  if (!existing) return json({ error: "供应商不存在。" }, 404);
+
+  // image_attempt.provider_id 是 ON DELETE restrict，image_job.provider_id 是 SET NULL：
+  // 只要跑过一次，物理删除要么直接撞外键、要么把历史任务的供应商抹成 NULL。
+  // 所以有引用时改为归档——后台列表与路由都不再返回它，历史仍可追溯。
+  const referenced =
+    Number(existing.attempts ?? 0) > 0 || Number(existing.jobs ?? 0) > 0;
+  if (referenced) {
+    await env.DB.prepare(
+      `UPDATE image_provider
+       SET deleted_at = ?, enabled = 0, name = name || '（已删除）', updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+    )
+      .bind(now, now, id)
+      .run();
+    return json({
+      ok: true,
+      mode: "archived",
+      providers: await listImageProviders(env.DB),
+    });
+  }
+
   try {
     const result = await env.DB.prepare(
       "DELETE FROM image_provider WHERE id = ?",
@@ -571,12 +602,21 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
       return json({ error: "供应商不存在。" }, 404);
     }
   } catch {
-    return json(
-      { error: "该模型存在关联的生成记录，无法删除；建议改为停用。" },
-      409,
-    );
+    // 兜底：并发下刚产生引用时，外键仍会拦住物理删除，退回归档
+    await env.DB.prepare(
+      `UPDATE image_provider
+       SET deleted_at = ?, enabled = 0, name = name || '（已删除）', updated_at = ?
+       WHERE id = ? AND deleted_at IS NULL`,
+    )
+      .bind(now, now, id)
+      .run();
+    return json({
+      ok: true,
+      mode: "archived",
+      providers: await listImageProviders(env.DB),
+    });
   }
-  return json({ ok: true, providers: await listImageProviders(env.DB) });
+  return json({ ok: true, mode: "deleted", providers: await listImageProviders(env.DB) });
 };
 
 export const onRequest: PagesFunction<Env> = (context) => {

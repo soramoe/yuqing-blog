@@ -641,7 +641,7 @@ import "../../styles/admin-story.css";
     if (
       !id ||
       !window.confirm(
-        "确定删除该供应商？存在生成记录时会被拒绝（可改为停用）。",
+        "确定删除该供应商？调用过的供应商会从列表移除并停用，历史生成记录保留。",
       )
     ) {
       return;
@@ -661,6 +661,7 @@ import "../../styles/admin-story.css";
       const payload = (await response.json()) as {
         providers?: AdminAIProvider[];
         error?: string;
+        mode?: "deleted" | "archived";
       };
       if (!response.ok) {
         throw new Error(payload.error || "删除失败。");
@@ -668,7 +669,12 @@ import "../../styles/admin-story.css";
       aiProviders = payload.providers ?? [];
       renderProviders();
       fillTestModelOptions();
-      setBindingMessage("供应商已删除。", "success");
+      setBindingMessage(
+        payload.mode === "archived"
+          ? "该供应商有历史生成记录，已停用并从列表移除，历史记录保留。"
+          : "供应商已删除。",
+        "success",
+      );
     } catch (error) {
       button.disabled = false;
       setBindingMessage(

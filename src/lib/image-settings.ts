@@ -283,6 +283,7 @@ export async function listImageProviders(db: D1Database) {
         cooldown_until AS cooldownUntil,
         updated_at AS updatedAt
        FROM image_provider
+       WHERE deleted_at IS NULL
        ORDER BY priority ASC, id ASC`,
     )
     .all<{
