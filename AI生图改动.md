@@ -1,8 +1,8 @@
-# AI 生图改动（2026-11-28 交接文档，2026-11-29 09:30 更新：已上线）
+# AI 生图改动（2026-11-28 交接文档，2026-11-29 10:30 更新：已上线）
 
 > **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。
 > **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。
-> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）。
+> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）；10:2x 新增**提示词英译**、适配器英文优先与后台总开关（§7.8）。
 > **密钥零容忍**：本文不含任何密钥。云端模型密钥在 D1 `image_provider.api_key` / Pages 环境变量。
 
 ---
@@ -13,11 +13,11 @@
 
 ## 0.5 2026-11-29：Colab 已完全移除（**已上线**，当前状态以此节为准）
 
-Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内信与定时探活 Worker 已整体下线，代码、迁移、环境变量均已在生产落地（详见 §7.5）。**下文与 Colab 相关的内容仅作历史记录。**
+Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`translate.ts`）、掉线站内信与定时探活 Worker 已整体下线，代码、迁移、环境变量均已在生产落地（详见 §7.5）。**下文与 Colab 相关的内容仅作历史记录。**
 
 - 适配器：仅保留 `workers-ai` / `dashscope-images` / `openai-images` / `ark-images` / `bigmodel-image`（`IMAGE_PROVIDER_ADAPTERS`）。`colab-sdxl` 已从类型、路由、后台新增表单和前台模型列表中移除；后台供应商列表与 PATCH 也会过滤/拒绝对应的遗留行。
 - 已删除：`src/lib/translate.ts`、`src/lib/system-notify.ts`、`functions/api/ai-image/queue.ts`、`functions/api/ai-image/health.ts`、`colab-probe-worker/`，以及 `IMAGE_COLAB_URL` / `IMAGE_COLAB_KEY` / `IMAGE_TRANSLATE_API_KEY` 环境变量。
-- 提示词：AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，直接传原文；互动小说插画的英文提示词由 `createSceneBrief` 自行生成，与已删除的翻译模块无关。
+- 提示词：方舟 Seedream / 智谱 GLM 原生理解中文，默认直接传原文；10:2x 起新增**可选的提示词英译**（用户点按钮或模型英文优先时触发，见 §7.8），未翻译时行为与之前完全一致。互动小说插画的英文提示词由 `createSceneBrief` 自行生成，与翻译模块无关。
 - 数据：`image_provider` 的 `colab-sdxl` 行**保留**（维持 `image_attempt` 历史关联）但 `enabled=0`；`image_setting.queue_jump_points` 删除（迁移 `0030` / `0031`）。
 - 后台首页仪表盘不再显示「Colab 生图服务」卡片，生图状态以剩余供应商的探活/冷却结果为准。
 - **部署顺序：先部署本批代码，再执行 `0030`、`0031` 迁移。** `0031` 会删除 `queue_jump_points`，旧代码仍会 SELECT 该列，顺序反了会 500。`0030` 可重复执行；`0031` 只需执行一次。生产环境如还配置了 `IMAGE_COLAB_*` / `IMAGE_TRANSLATE_API_KEY`，部署后从 Pages 环境变量中删除。
@@ -105,7 +105,7 @@ Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内�
 
 ## 6. 端点地图
 
-- **前台**：`GET/POST /api/ai-image/generate`（GET=配置+模型列表；POST=生图）、`GET /api/ai-image/mine`（我的历史）、`POST /api/gallery/upload`（图库上传）；页面 `/ai-image/`、`/my-images`、`/notifications`
+- **前台**：`GET/POST /api/ai-image/generate`（GET=配置+模型列表；POST=生图）、`POST /api/ai-image/translate`（中文提示词→英文，需登录）、`GET /api/ai-image/mine`（我的历史）、`POST /api/gallery/upload`（图库上传）；页面 `/ai-image/`、`/my-images`、`/notifications`
 - **后台**（需站长会话）：`GET/PATCH/POST/DELETE /api/admin/image`（settings 与 providers 拆分提交）、`POST /api/admin/image/models`（按 base_url 拉模型列表）、`POST /api/admin/image/cooldown`（清零冷却）；页面 `/admin/`、`/admin/ai-config/`、`/admin/image/`、公告管理页
 
 ## 7. 2026-11-29 上线清单（Colab 移除）— **已全部执行完成**
@@ -217,10 +217,31 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 验证：`grep`/脚本扫描 `ai-image.astro`、`my-images.astro`、`admin/ai-config.astro`、`admin/index.astro` 及对应构建产物，emoji 字符数为 0；再用无头 Edge 截图确认下拉框、状态行、空画布、失败缩略图排版正常。
 
+## 7.8 2026-11-29 10:2x 提示词英译（commit `2bdbe48`，已上线）
+
+为将来接 GPT 图像模型准备的翻译能力。决策：Workers AI 双模型降级（走已有 AI 绑定，不新增密钥）、页面上显式翻译且可编辑、一次做完 P1+P2+P3。
+
+**两层链路**
+
+1. **显式**：`POST /api/ai-image/translate`（需登录；6~800 字；每用户 20 次/分钟，进程内计数）返回 `{ english, engine, ms }`。页面把结果填进可编辑的英文框，生成时作为 `english_prompt` 提交——批量 1~4 张只翻一次，用户也能改专有名词。
+2. **兜底**：`createAndRunImageJob` 在入库前判断「没有英文 + 目标适配器英文优先 + 含中文 + 开关开启」就翻一次（8s 预算）。后台模型测试、互动小说插画走同一入口，不会把中文发给 GPT。
+
+**引擎**：`@cf/meta/llama-3.3-70b-instruct-fp8-fast` → 失败/超时降级 `@cf/meta/llama-3.1-8b-instruct` → 仍失败返回空串，调用方回退原文，**绝不阻断生图**。总预算 12s（接口侧 15s），只处理含中文的文本。风格默认 `natural`（自然语言，适合 GPT/Seedream/GLM），预留 `keywords`（SD 系）。
+
+实测（同账号直接调 Workers AI REST）：输入「一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼」→ `An orange-white cat dressed in ancient official attire stands on a snow-covered Jiangnan stone bridge, holding a glowing red lantern in its paws.`；消耗 8.9 neurons/次（免费额度 1 万/天 ≈ 1100 次）。
+
+**适配器**：新增 `providerPrefersEnglish(adapter)`（目前只有 `openai-images`），并把它请求体里的 `prompt` 改成 `englishPrompt || prompt`。**不改这一行，翻好的英文根本不会生效**——这是接 GPT 前最容易被漏掉的一步。
+
+**开关**：`image_setting.translate_enabled`（`0032_prompt_translate.sql`，默认 1），后台 `/admin/image/` 勾选框。关闭后翻译接口返回 503、页面不自动翻译、服务端也不兜底。
+
+**存储**：`image_job.english_prompt` 是 11-28 就有的列，直接复用，无迁移；只有真正拿到译文才写入，不会拿中文冒充。
+
+**未做**：历史页不展示英文（中文更适合阅读）；不做持久翻译缓存；不翻负面提示词（GPT 图像接口没有这个参数）。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
-src/pages/ai-image.astro          生图页（左右布局工作台，右侧「画布 + 缩略图条」，~1130 行）
+src/pages/ai-image.astro          生图页（左右布局工作台，右侧「画布 + 缩略图条」+ 英文提示词区，~1180 行）
 src/pages/my-images.astro         我的生图历史
 src/pages/notifications.astro     站内信
 src/pages/admin/index.astro       后台首页仪表盘（站点/生图/小说状态 + 最近调用，60s 自动刷新）
@@ -231,11 +252,12 @@ src/lib/image-service.ts          任务编排：扣费/尺寸/落库/退款
 src/lib/image-router.ts           features 白名单路由 + 指定模型精确报错 + 下线适配器跳过
 src/lib/image-providers.ts        5 个适配器（workers-ai / dashscope / openai-images / ark / bigmodel）
 src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_POINTS=40 仅为兜底，实际以 D1 为准）
+src/lib/prompt-translate.ts       中文提示词→英文（Workers AI 70B→8B 降级、总预算超时、失败返回空）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
-functions/api/ai-image/*.ts       generate / mine
+functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0031*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points；0030 停用 colab-sdxl，0031 删除 queue_jump_points
+migrations/0023-0032*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```
@@ -255,6 +277,8 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **Pages 环境变量只能走 API**：`wrangler pages secret` 只管 secret，普通 vars 没有 CLI 删除命令；用 `PATCH /accounts/{account_id}/pages/projects/yuqing-blog`，在 `deployment_configs.production.env_vars` 里把键置 `null` 即删除（只写要删的键，不会影响其他变量）。account_id `7403063f14f3cd4b75b4e28bce4db57e`，OAuth token 在 `%APPDATA%\xdg.config\.wrangler\config\default.toml`。
 - **后台「模型测试」指定供应商**：`providerId` 必须校验 `enabled` + 适配器受支持 + features 含 `admin_test`，再交给 `createAndRunImageJob`；否则前端选了模型也会被静默换成优先级最高的供应商（该 bug 于 `3da5dad` 修复）。
 - **云端供应商 base_url**：后台可能填基础地址，也可能填完整 `/images/generations`（方舟行就是完整地址）；适配器统一走 `imagesEndpoint()` 拼接，别再手写 `${base}/images/generations`。
+- **Workers AI 返回结构不统一**：`env.AI.run()` 对纯文本模型返回 `{ response }`，对 chat 模板可能返回 OpenAI 结构 `choices[0].message.content`；两种都要解析，否则拿到空串会被误判成翻译失败。实测 REST 调 `llama-3.3-70b-instruct-fp8-fast` 返回的是 OpenAI 结构（`model` 字段还会显示成 `...-sd` 别名），模型名仍按原 id 传。
+- **翻译只是增强，不能阻断生图**：任何失败/超时都回退原文并照常生成；超时预算要按「总时长」算，别让 70B 和 8B 各等一个完整超时。`english_prompt` 只在真拿到译文时写入，别把中文塞进去冒充。
 
 ## 10. 常用验证命令
 
@@ -262,8 +286,17 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 # 线上生图页是否为新版（应有 ai-layout 标记）
 curl -sL https://xhz6.com/ai-image/ | grep -c ai-layout
 
-# 线上模型列表（应只剩 ark-seedream / glm-image，且无 queueJumpPoints）
+# 线上模型列表（应只剩 ark-seedream / glm-image，且无 queueJumpPoints；含 prefersEnglish）
 curl -s https://xhz6.com/api/ai-image/generate
+
+# 提示词翻译接口（未登录应 401；登录后应返回 english）
+curl -s -X POST https://xhz6.com/api/ai-image/translate \
+  -H "Content-Type: application/json" -d '{"prompt":"一只橘白色的猫"}'
+
+# 直接调 Workers AI 验证模型与译文中转（替换 token 后可用）
+curl -s -X POST "https://api.cloudflare.com/client/v4/accounts/7403063f14f3cd4b75b4e28bce4db57e/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"messages":[{"role":"user","content":"一只橘白色的猫"}]}'
 
 # Colab 移除迁移（已执行完毕，仅备查；务必先部署代码，0031 在 0030 之后）
 npx wrangler d1 execute yuqing-auth --remote --file migrations/0030_remove_colab.sql
