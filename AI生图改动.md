@@ -1,9 +1,11 @@
 # AI 生图改动（2026-11-28 交接文档，2026-11-29 10:30 更新：已上线）
 
-> **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。
-> **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。
-> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）；10:2x 新增**提示词英译**、适配器英文优先与后台总开关（§7.8）；10:3x 模型下拉去掉状态后缀，在线/异常/离线统一由服务灯表达（§7.9）。
+> **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。  
+> **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。  
+> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）；10:2x 新增**提示词英译**、适配器英文优先与后台总开关（§7.8）；10:3x 模型下拉去掉状态后缀，在线/异常/离线统一由服务灯表达（§7.9）。  
 > **密钥零容忍**：本文不含任何密钥。云端模型密钥在 D1 `image_provider.api_key` / Pages 环境变量。
+
+
 
 ---
 
@@ -24,41 +26,41 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 
 ## 1. 请求链路关键约定（2026-11-28 历史约定，Colab 相关已作废）
 
-| 环节 | 约定 |
-|---|---|
-| features 白名单 | `image_provider.features` 决定能力：`image_studio`=AI 生图页可用，`story_chapter`=互动小说可用，`admin_test`=后台可测试。路由时只挑 `enabled=1` 且含目标 feature 的供应商 |
-| 开关层级 | `image_setting.enabled` 是总开关（所有生图）；`image_setting.story_enabled` 是**互动小说插画独立开关**，仅在总开关开启时生效。关闭后 `/api/story/illustration` 在调用场景改写 LLM 前直接 503，`/api/story/status` 的 `imageGenerationEnabled` 变为 false（前台隐藏插画选项）。后台在「生图控制」页单独勾选 |
-| 指定模型 | 前端传 `model`（即 provider id）时**只**调用该供应商，并给出精确错误（不存在 / 冷却中 / 未绑定密钥） |
-| 积分 | 「AI 生图」按清晰度分别计价：1K = `studio_points`（当前 **450**），2K = `studio_hd_points`（当前 **850**）；互动小说插画 1K/2K = `standard_points`/`hd_points`。`chargeImageJob` / `refundImageJob` 原子扣退（point_account + point_transaction） |
-| 提示词 | AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，默认直接传原文；10:2x 起加了一层**可选英译**（`translate_enabled`，见 §7.8）——用户点「翻译成英文」或所选模型英文优先（目前仅 `openai-images`）时触发，结果作为 `english_prompt` 下发，失败一律回退原文。互动小说插画的英文提示词仍由 `createSceneBrief` 自行生成，不走这条链路 |
-| 冷却熔断 | `image_provider.consecutive_failures / cooldown_until`，达到 `failure_threshold` 后冷却 `cooldown_seconds`；后台一键清零 |
-| 密钥脱敏 | 管理端点返回 provider 时剥掉 apiKey，给 `hasApiKey` + `apiKeyMasked` |
-| 参考图 | 仅方舟支持 img2img（`init_image` data URL，页面限 8MB、API 限 12M 字符）；其余模型回退纯文生图并在响应 `note` 标注「参考图已忽略」 |
+| 环节           | 约定                                                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| features 白名单 | `image_provider.features` 决定能力：`image_studio`=AI 生图页可用，`story_chapter`=互动小说可用，`admin_test`=后台可测试。路由时只挑 `enabled=1` 且含目标 feature 的供应商                                                                                           |
+| 开关层级         | `image_setting.enabled` 是总开关（所有生图）；`image_setting.story_enabled` 是**互动小说插画独立开关**，仅在总开关开启时生效。关闭后 `/api/story/illustration` 在调用场景改写 LLM 前直接 503，`/api/story/status` 的 `imageGenerationEnabled` 变为 false（前台隐藏插画选项）。后台在「生图控制」页单独勾选 |
+| 指定模型         | 前端传 `model`（即 provider id）时**只**调用该供应商，并给出精确错误（不存在 / 冷却中 / 未绑定密钥）                                                                                                                                                              |
+| 积分           | 「AI 生图」按清晰度分别计价：1K = `studio_points`（当前 **450**），2K = `studio_hd_points`（当前 **850**）；互动小说插画 1K/2K = `standard_points`/`hd_points`。`chargeImageJob` / `refundImageJob` 原子扣退（point_account + point_transaction）                  |
+| 提示词          | AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，默认直接传原文；10:2x 起加了一层**可选英译**（`translate_enabled`，见 §7.8）——用户点「翻译成英文」或所选模型英文优先（目前仅 `openai-images`）时触发，结果作为 `english_prompt` 下发，失败一律回退原文。互动小说插画的英文提示词仍由 `createSceneBrief` 自行生成，不走这条链路        |
+| 冷却熔断         | `image_provider.consecutive_failures / cooldown_until`，达到 `failure_threshold` 后冷却 `cooldown_seconds`；后台一键清零                                                                                                                    |
+| 密钥脱敏         | 管理端点返回 provider 时剥掉 apiKey，给 `hasApiKey` + `apiKeyMasked`                                                                                                                                                                      |
+| 参考图          | 仅方舟支持 img2img（`init_image` data URL，页面限 8MB、API 限 12M 字符）；其余模型回退纯文生图并在响应 `note` 标注「参考图已忽略」                                                                                                                                     |
 
 ## 2. 尺寸表（image-service.ts，auto=不传宽高走模型默认）
 
-| 比例 | standard(1K) | hd(2K) |
-|---|---|---|
-| 1:1 | 1024×1024 | 1536×1536 |
-| 4:5 | 864×1080 | 1248×1560 |
-| 16:9 | 1280×720 | 1920×1088 |
-| 9:16 | 720×1280 | 1088×1920 |
-| 4:3 | 1152×864 | 1536×1152 |
-| 3:4 | 864×1152 | 1152×1536 |
-| 21:9 | 1344×576 | 1920×832 |
-| auto | 模型自适应 | 模型自适应 |
+| 比例   | standard(1K) | hd(2K)    |
+| ---- | ------------ | --------- |
+| 1:1  | 1024×1024    | 1536×1536 |
+| 4:5  | 864×1080     | 1248×1560 |
+| 16:9 | 1280×720     | 1920×1088 |
+| 9:16 | 720×1280     | 1088×1920 |
+| 4:3  | 1152×864     | 1536×1152 |
+| 3:4  | 864×1152     | 1152×1536 |
+| 21:9 | 1344×576     | 1920×832  |
+| auto | 模型自适应        | 模型自适应     |
 
 ## 3. 今天的 git 提交（全部已推送，按主题分组）
 
-**基础链路**：`f5d1abe` AI 生图页面 + Colab 代理 → `0befab9` 接入积分/站内信/掉线提醒
-**翻译**：`483aaa2` LLM 智能改写 → `61e255d` 移除千问链路 → `0c2fe4d` 独立密钥 `IMAGE_TRANSLATE_API_KEY` → `62c702c` 拟人动物保护 + 默认负面词
-**积分/排队**：`7bf12ea` 定价校准 → `2ebe601` VIP 队列 + 付费插队 → `ea459f9` 排队满文案 → `f486a94` 我的生图历史页 → `84302b6` 后台重置冷却
-**后台体系**：`435a74c` 后台重组 + AdminNav → `8542dda` 公告管理页 → `c89e603` 账户页站长工具精简 → `2d876ec` 模型自选/绑定/用量面板 → `43b13fc` 模型卡片视觉升级 → `476c816` 实时监控（15s 刷新）→ `ba3b18a` **独立 AI 配置面板**（`/admin/ai-config/`），生图管理瘦身为运营参数页 → `c2bea6f`/`d96f365`/`ead510a` 状态行与 PATCH 修复 → `3c9e5f1` 新增/删除供应商 + 在线拉取模型列表 → `90b334d` 类型标注
-**通知**：`4c2b9cb` 站内信编号导航 → `2c7a497` 邮件结果写入站内信 + **定时探活 Worker** → `56913b5` 登录态缓存消除闪烁
-**火山方舟**：`622bee9` ark-images 适配器（Seedream 原生中文直传不走翻译）→ `da78539` 修复 `.slice` 作用于 Promise 的优先级 bug
-**UI 坑修复**：`8ba46de` 公告管理选择器崩溃 → `2343468` 动态元素样式全局化 → `015a2b5` 安全响应头 + functions 独立 tsconfig + `english_prompt` 落库
-**大重构**：`9611e70` **生图页重做为左右布局工作台**（模型卡片 / 参考图 img2img / 批量 1-4 并发+槽位进度 / 1K·2K / 7 种比例含 auto / 可上传站内图库 / 计时器 / 历史区）
-**收尾修复**：`b23f0e5` auto 比例下三个云端适配器 size 缺省 1024×1024（修掉 `"undefinedxundefined"` 非法参数）
+**基础链路**：`f5d1abe` AI 生图页面 + Colab 代理 → `0befab9` 接入积分/站内信/掉线提醒  
+**翻译**：`483aaa2` LLM 智能改写 → `61e255d` 移除千问链路 → `0c2fe4d` 独立密钥 `IMAGE_TRANSLATE_API_KEY` → `62c702c` 拟人动物保护 + 默认负面词  
+**积分/排队**：`7bf12ea` 定价校准 → `2ebe601` VIP 队列 + 付费插队 → `ea459f9` 排队满文案 → `f486a94` 我的生图历史页 → `84302b6` 后台重置冷却  
+**后台体系**：`435a74c` 后台重组 + AdminNav → `8542dda` 公告管理页 → `c89e603` 账户页站长工具精简 → `2d876ec` 模型自选/绑定/用量面板 → `43b13fc` 模型卡片视觉升级 → `476c816` 实时监控（15s 刷新）→ `ba3b18a` **独立 AI 配置面板**（`/admin/ai-config/`），生图管理瘦身为运营参数页 → `c2bea6f`/`d96f365`/`ead510a` 状态行与 PATCH 修复 → `3c9e5f1` 新增/删除供应商 + 在线拉取模型列表 → `90b334d` 类型标注  
+**通知**：`4c2b9cb` 站内信编号导航 → `2c7a497` 邮件结果写入站内信 + **定时探活 Worker** → `56913b5` 登录态缓存消除闪烁  
+**火山方舟**：`622bee9` ark-images 适配器（Seedream 原生中文直传不走翻译）→ `da78539` 修复 `.slice` 作用于 Promise 的优先级 bug  
+**UI 坑修复**：`8ba46de` 公告管理选择器崩溃 → `2343468` 动态元素样式全局化 → `015a2b5` 安全响应头 + functions 独立 tsconfig + `english_prompt` 落库  
+**大重构**：`9611e70` **生图页重做为左右布局工作台**（模型卡片 / 参考图 img2img / 批量 1-4 并发+槽位进度 / 1K·2K / 7 种比例含 auto / 可上传站内图库 / 计时器 / 历史区）  
+**收尾修复**：`b23f0e5` auto 比例下三个云端适配器 size 缺省 1024×1024（修掉 `"undefinedxundefined"` 非法参数）  
 **下午追加**：`5637896` 模型选择改为**下拉框**（模型卡片 UI 崩坏弃用）；火山方舟按官方 API 重写——`seedreamSize` 总像素守卫 [921600(1280x720), 8294400(2880x2880)]、参考图走 `image:[Base64]`（Seedream 5.x 单图生图语义）；新增智谱 **GLM 适配器** `bigmodel-image`（`POST https://open.bigmodel.cn/api/paas/v4/images/generations`、Bearer、返回 URL 由 `fetchProviderImage` 二次下载、`glmSize` 512–2048 且 32 倍数、prompt≤1000）；0027 迁移建 `glm-image` 供应商行 → `8d91b1d` 方舟 `SetLimitExceeded` 映射为「安全体验模式额度上限」明确提示
 
 **链路补洞（交接后追加）**：`f6fafef` 生图 POST 真正接收 `init_image` 与全部 7 种比例（含 auto）——此前页面虽发了这两个字段，但 API 只白名单 3 种比例、且完全忽略 `init_image`，导致「大重构」的参考图/竖版/超宽/auto 全部静默失效（9:16 等被压成 1:1）。同时：Colab 适配器透传 `init_image`/`strength`；参考图只下发给支持 img2img 的适配器并在 note 提示；原生中文模型跳过翻译；插队只对 Colab 扣费；方舟/智谱 baseUrl 兼容完整 `/images/generations` 地址；后台新增供应商适配器白名单补 ark / GLM；模型列表按适配器拉取；未知适配器不再回落成千问。
@@ -90,14 +92,14 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 
 `image_provider`（6 行，2026-11-28 下午复核）：
 
-| id | adapter | model | enabled | features | api_key |
-|---|---|---|---|---|---|
-| cloudflare-workers-ai | workers-ai | @cf/black-forest-labs/flux-1-schnell | **0** | story_chapter, admin_test | EMPTY（env 兜底） |
-| qwen-image | dashscope-images | qwen-image-2.1-turbo | **0** | story_chapter, admin_test | EMPTY |
-| siliconflow-image | openai-images | Qwen/Qwen-Image | **0** | story_chapter, admin_test | EMPTY |
-| colab-sdxl | colab-sdxl | sd_xl_base_1.0 | **0**（0030 已于 11-29 执行，行保留供历史关联） | image_studio, admin_test, story_chapter | EMPTY（环境变量已从 Pages 删除） |
-| ark-seedream | ark-images | doubao-seedream-5-5-261028 | 1 | **image_studio**, admin_test | **SET** ✅（`base_url` 直接填了完整 `/api/v3/images/generations`） |
-| glm-image | bigmodel-image | glm-image | 1 | **image_studio**, admin_test | **SET** ✅（已绑定智谱密钥） |
+| id                    | adapter          | model                                | enabled                          | features                                | api_key                                                   |
+| --------------------- | ---------------- | ------------------------------------ | -------------------------------- | --------------------------------------- | --------------------------------------------------------- |
+| cloudflare-workers-ai | workers-ai       | @cf/black-forest-labs/flux-1-schnell | **0**                            | story_chapter, admin_test               | EMPTY（env 兜底）                                             |
+| qwen-image            | dashscope-images | qwen-image-2.1-turbo                 | **0**                            | story_chapter, admin_test               | EMPTY                                                     |
+| siliconflow-image     | openai-images    | Qwen/Qwen-Image                      | **0**                            | story_chapter, admin_test               | EMPTY                                                     |
+| colab-sdxl            | colab-sdxl       | sd_xl_base_1.0                       | **0**（0030 已于 11-29 执行，行保留供历史关联） | image_studio, admin_test, story_chapter | EMPTY（环境变量已从 Pages 删除）                                    |
+| ark-seedream          | ark-images       | doubao-seedream-5-5-261028           | 1                                | **image_studio**, admin_test            | **SET** ✅（`base_url` 直接填了完整 `/api/v3/images/generations`） |
+| glm-image             | bigmodel-image   | glm-image                            | 1                                | **image_studio**, admin_test            | **SET** ✅（已绑定智谱密钥）                                        |
 
 `image_setting`（id=global，2026-11-29 09:2x 迁移后复核）：`enabled=1`，`story_enabled=0`（站长已在后台关闭互动小说插画），`studio_points=450`，`studio_hd_points=850`，`standard_points=500`，`hd_points=1000`，`daily_job_limit=100`，`monthly_budget_cents=5000`，`point_value_cents=1`。⚠️ 1K/2K 单价已被站长从 500/1000 下调为 **450/850**（原文档写的 500/1000 已过时）；原 `queue_jump_points`（当时值 100）已由迁移 `0031` 删除；`0032` 又新增 `translate_enabled=1`（提示词英译总开关）。`image_setting` 现为 **13 列**，不含 `queue_jump_points`。
 
@@ -107,6 +109,7 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 
 - **前台**：`GET/POST /api/ai-image/generate`（GET=配置+模型列表；POST=生图）、`POST /api/ai-image/translate`（中文提示词→英文，需登录）、`GET /api/ai-image/mine`（我的历史）、`POST /api/gallery/upload`（图库上传）；页面 `/ai-image/`、`/my-images`、`/notifications`
 - **后台**（需站长会话）：`GET/PATCH/POST/DELETE /api/admin/image`（settings 与 providers 拆分提交）、`POST /api/admin/image/models`（按 base_url 拉模型列表）、`POST /api/admin/image/cooldown`（清零冷却）；页面 `/admin/`、`/admin/ai-config/`、`/admin/image/`、公告管理页
+
 
 ## 7. 2026-11-29 上线清单（Colab 移除）— **已全部执行完成**
 
@@ -168,6 +171,8 @@ curl -s  https://xhz6.com/api/ai-image/generate              → 200
 curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":"请先登录。"}（端点存在且已带新逻辑）
 ```
 
+|  |  |  |  |
+| --- | --- | --- | --- |
 - 代码层复查：`grep -ri "queue_jump_points|IMAGE_COLAB|IMAGE_TRANSLATE|colab_url"` 在 `src/`、`functions/` 中已无引用（仅 `functions/api/admin/image/index.ts` 一句注释提到 `colab-sdxl` 被过滤）。
 
 **仍需人工点一次（无站长会话，脚本无法代替）**
@@ -232,6 +237,8 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 实测（同账号直接调 Workers AI REST）：输入「一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼」→ `An orange-white cat dressed in ancient official attire stands on a snow-covered Jiangnan stone bridge, holding a glowing red lantern in its paws.`；消耗 8.9 neurons/次（免费额度 1 万/天 ≈ 1100 次）。
 
+|  |  |  |
+| --- | --- | --- |
 **适配器**：新增 `providerPrefersEnglish(adapter)`（目前只有 `openai-images`），并把它请求体里的 `prompt` 改成 `englishPrompt || prompt`。**不改这一行，翻好的英文根本不会生效**——这是接 GPT 前最容易被漏掉的一步。
 
 **开关**：`image_setting.translate_enabled`（`0032_prompt_translate.sql`，默认 1），后台 `/admin/image/` 勾选框。关闭后翻译接口返回 503、页面不自动翻译、服务端也不兜底。
@@ -251,8 +258,11 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 1. `/admin/ai-config/` 新增供应商：adapter 选 `openai-images`，`base_url` 填 `https://api.openai.com/v1`（适配器会自动补 `/images/generations`），`model` 填 `gpt-image-1`，密钥填 OpenAI key。
 2. features 勾上 `image_studio`（想让后台测试面板能选它，再加 `admin_test`），然后 `enabled=1`。
+|  |  |  |
+| --- | --- | --- |
 3. 保存后即生效：`providerPrefersEnglish("openai-images")=true` → 前台模型标注「英文提示词优先」、切换模型自动翻译、生成前若无译文再兜底翻一次，请求体发 `englishPrompt || prompt`。
 4. 若翻译配额吃紧，去 `/admin/image/` 取消「提示词英译」，翻译接口立即返回 503，出图回退为直接发原文（GPT 对中文理解还行，但质量会降）。
+
 
 ## 7.9 2026-11-29 10:3x 模型下拉去状态后缀，状态统一到服务灯
 
@@ -329,6 +339,43 @@ anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是�
 
 **验证**：`npm run build` 通过（99 页）；提交 `734e56e` 推送 main 自动部署。回归口径：只要出现“真人被加 anthropomorphic”“水墨变 watercolor”“风景图凭空多出 no text”，就是又回退到旧模型/旧 prompt 了。
 
+## 7.11 2026-11-29 11:3x 健壮性与滥用面加固（commit `e78a432`）
+
+站长要求把「缺的设置 / bug / 漏洞」一次做完。四块：超时扫地、限额、翻译配额、删除与解绑。
+
+**一、超时任务扫地退款（P0）**
+
+- 问题：生图是同步请求，被边缘掐断、浏览器提前断开、或供应商超过超时时间时，`catch` 根本不会执行，任务永远停在 `processing`——积分已扣、图没有、也没有任何 cron 来收尸（Pages Functions 不支持 scheduled）。
+- 改法：`sweepStaleJobs()` 在每次 `createAndRunImageJob` 入口扫本用户 `pending/processing` 且 `updated_at` 超 **10 分钟**的任务，标 `failed`（`error_code='stale-timeout'`）并走退款。状态更新带 `WHERE status IN ('pending','processing')` 抢占，谁抢到谁退，避免重复加钱。
+- 供应商超时 `300s → PROVIDER_TIMEOUT_MS = 120s`：5 分钟比边缘和浏览器的耐心都长，超时只会把任务留成僵尸；120 秒够 2K 出图，超时还能正常走退款。
+- 成功与失败的收尾都改成条件更新（`AND status='processing'`）：扫地已判超时并退款后，迟到的请求既不能把状态改回 `succeeded` 白送一张图，也不能再退一次款。
+
+**二、限额与计费（P0/P1）**
+
+- 新增 `image_setting.user_daily_limit`（迁移 `0034`，默认 **30**，`0` = 不限制）：单用户每天计数，**失败任务同样计数**——否则「失败退款 → 立刻重试」可以无限占用全站额度。
+- 单用户在途任务上限 **4**（批量最多 4 张，再多视为异常并发，直接 429）。
+- 全站每日计数与单用户计数都排除 `admin_test`。
+- 后台「测试生图」改为**不扣积分**（`points_cost=0`，只读余额用于展示）。此前每测一次扣 20/32，还占全站每日限额。
+- 新建供应商的 `allow_paid_overage` 从硬编码 **1** 改为 **0**：之前新建一个模型就等于「无视月度预算」，是真实的漏钱口。后台预算说明补上「0 = 不限制，不是关闭生图」（`assertGlobalBudget` 遇到 0 会直接 return）。
+
+**三、翻译日限额（P1）**
+
+- 新增表 `image_translate_usage(user_id, day, calls, updated_at)`，每用户每天 **200 次**，用 `INSERT ... ON CONFLICT DO UPDATE ... WHERE calls < N RETURNING` 原子扣次；原来的 isolate 内存限流保留，只挡瞬时爆发。理由：每次翻译约 9 neurons，之前多开几个实例就多几份额度。
+
+**四、删除与解绑（P1/P2）**
+
+- 新增 `DELETE /api/ai-image/mine/:jobId`：校验归属（管理员可代删）→ 删 R2 对象 → 删 `image_asset` → 任务标 `deleted`。**不退款**，生成成本已经发生。`/api/ai-image/mine` 过滤 `deleted`，页面加「删除」按钮并明确提示「已上传到图库的副本不会被删除」。
+- 供应商解绑：PATCH 支持 `clearApiKey` / `clearBaseUrl`，`/admin/ai-config/` 加了两个勾选框；留空仍然表示「保持不变」，所以解绑必须显式勾。
+- `image_config_audit` 的 `before_json/after_json` 里 `apiKey` 改存掩码，之前等于把密钥明文存了第二份。
+- `/api/admin/image/models` 补上 `Origin` 校验，与其它管理接口一致。
+- 图库上传的成功提示从「已上传到站内图库」改成「已提交到站内图库，审核通过后公开」——普通用户上传是 `pending`，原文案会让人以为已经公开。
+
+**迁移与顺序**：`0034_user_limits.sql` 在部署**之前**执行（新代码会 SELECT `user_daily_limit`），已 `INSERT OR IGNORE` 登记到 `d1_migrations`；复核 `user_daily_limit=30`、`image_translate_usage` 已建。
+
+**验证**：`npm run build` 99 页通过；线上 `/ai-image/`、`/my-images/` 均 200；未登录 `DELETE /api/ai-image/mine/:id` 401、`POST /api/ai-image/translate` 401；部署 `a410f3e4`（源 `e78a432`）build success。**真实删除、单用户限额、后台测试不扣分需登录态人工点一次**。
+
+**这轮没做**：内容安全过滤（仍靠供应商侧拒绝 + 图库 `pending` 审核兜底）；真正的定时清扫（仍是无 cron 的懒清扫，站点访问量极低时僵尸任务可能多躺一会儿）；图库图片与生图记录的联动删除。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -372,6 +419,7 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **Workers AI 返回结构不统一**：`env.AI.run()` 对纯文本模型返回 `{ response }`，对 chat 模板可能返回 OpenAI 结构 `choices[0].message.content`；两种都要解析，否则拿到空串会被误判成翻译失败。实测 REST 调 `llama-3.3-70b-instruct-fp8-fast` 返回的是 OpenAI 结构（`model` 字段还会显示成 `...-sd` 别名），模型名仍按原 id 传。
 - **翻译只是增强，不能阻断生图**：任何失败/超时都回退原文并照常生成；超时预算要按「总时长」算，别让 70B 和 8B 各等一个完整超时。`english_prompt` 只在真拿到译文时写入，别把中文塞进去冒充。
 - **服务灯看的是真实调用结果，不是配置**：`GET /api/ai-image/generate` 的 `status` 现在有 `ready / cooldown / unconfigured / error` 四值，`error` 来自近 30 分钟 `image_attempt` 里最近一次的 `error_code`（`quota-exhausted` 余额、`rate-limited` 限流、`provider-unavailable` 连不上、`timeout`、`invalid-response`）。一个成功调用会立刻覆盖故障，不用人工清；不要用 `enabled` 或有无密钥来判断“在线”，那只是配置层。**灯跟随当前选中模型，不要改回“任一模型可用就亮绿”的整体聚合**——那样选中坏模型仍显示绿灯；其他模型情况放 `title`。新增状态值记得同步前端 `ModelInfo` 联合类型与 `updateServiceBadge()` 分支。
+
 
 ## 10. 常用验证命令
 
