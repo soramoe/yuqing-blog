@@ -29,8 +29,8 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 | features 白名单 | `image_provider.features` 决定能力：`image_studio`=AI 生图页可用，`story_chapter`=互动小说可用，`admin_test`=后台可测试。路由时只挑 `enabled=1` 且含目标 feature 的供应商 |
 | 开关层级 | `image_setting.enabled` 是总开关（所有生图）；`image_setting.story_enabled` 是**互动小说插画独立开关**，仅在总开关开启时生效。关闭后 `/api/story/illustration` 在调用场景改写 LLM 前直接 503，`/api/story/status` 的 `imageGenerationEnabled` 变为 false（前台隐藏插画选项）。后台在「生图控制」页单独勾选 |
 | 指定模型 | 前端传 `model`（即 provider id）时**只**调用该供应商，并给出精确错误（不存在 / 冷却中 / 未绑定密钥） |
-| 积分 | 「AI 生图」按清晰度分别计价：1K = `studio_points`（当前 500），2K = `studio_hd_points`（当前 1000）；互动小说插画 1K/2K = `standard_points`/`hd_points`。`chargeImageJob` / `refundImageJob` 原子扣退（point_account + point_transaction） |
-| 提示词 | AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，直接传原文；互动小说插画由 `createSceneBrief` 生成中英双语画面描述，英文经 `englishPrompt` 下发给需要英文的适配器（如 Workers AI），不再走单独的翻译链路 |
+| 积分 | 「AI 生图」按清晰度分别计价：1K = `studio_points`（当前 **450**），2K = `studio_hd_points`（当前 **850**）；互动小说插画 1K/2K = `standard_points`/`hd_points`。`chargeImageJob` / `refundImageJob` 原子扣退（point_account + point_transaction） |
+| 提示词 | AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，默认直接传原文；10:2x 起加了一层**可选英译**（`translate_enabled`，见 §7.8）——用户点「翻译成英文」或所选模型英文优先（目前仅 `openai-images`）时触发，结果作为 `english_prompt` 下发，失败一律回退原文。互动小说插画的英文提示词仍由 `createSceneBrief` 自行生成，不走这条链路 |
 | 冷却熔断 | `image_provider.consecutive_failures / cooldown_until`，达到 `failure_threshold` 后冷却 `cooldown_seconds`；后台一键清零 |
 | 密钥脱敏 | 管理端点返回 provider 时剥掉 apiKey，给 `hasApiKey` + `apiKeyMasked` |
 | 参考图 | 仅方舟支持 img2img（`init_image` data URL，页面限 8MB、API 限 12M 字符）；其余模型回退纯文生图并在响应 `note` 标注「参考图已忽略」 |
@@ -69,7 +69,7 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 
 **后台首页仪表盘（2026-11-28 傍晚）**：`ddd5ae7` + `29960af` + `9041a14`（供应商徽标以探活结果为准，Colab 离线时不再误显示「就绪」）。去掉与 AdminNav 重复的 8 张入口卡片，改为运行状态：站点在线+API 延迟、生图总开关、互动小说插画开关、Colab 探活；生图面板（今日任务/成功失败、1K·2K 单价、本月预算、供应商状态）；互动小说面板（站点 Key、回合积分/上限、试玩额度）；最近 8 次生图调用。数据来自 `/api/admin/status`、`/api/admin/image`、`/api/ai-image/generate`、`/api/story/status`，60 秒自动刷新。注意动态 DOM 样式必须写在 `<style is:global>`。
 
-**2026-11-29 提交（Colab 移除 + 上线）**：`3154fb2` 移除适配器/排队插队/翻译链路 → `fce38b0` 移除前台与后台 Colab 入口 → `a2f2b43` 新增 0030/0031 迁移 → `b1fc55d` 记录移除与上线顺序 → `a47afcc` README 补现状 → `3da5dad` **修复后台模型测试忽略 `providerId`** → `cb448a4` 合入远端 deals 巡检后的 main 合并提交（生产部署点）。
+**2026-11-29 提交（Colab 移除 + 上线 + 后续三改）**：`3154fb2` 移除适配器/排队插队/翻译链路 → `fce38b0` 移除前台与后台 Colab 入口 → `a2f2b43` 新增 0030/0031 迁移 → `b1fc55d` 记录移除与上线顺序 → `a47afcc` README 补现状 → `3da5dad` **修复后台模型测试忽略 `providerId`** → `cb448a4` 合入远端 deals 巡检后的 main 合并提交（生产部署点）→ `cd813f8` 结果区改画布+缩略图、修图库勾选框错位 → `87052bd` 对应文档 → `9ee147f` 生图相关页面去 emoji → `fa3501d` 对应文档 → `2bdbe48` **提示词英译 + 适配器英文优先 + 后台总开关** → `c2e0811` 记录英译方案与实测（当前 HEAD）。
 
 > 同日另有 deals 数据巡检合并（PR #2 等），与生图无关。
 
@@ -99,7 +99,7 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 | ark-seedream | ark-images | doubao-seedream-5-5-261028 | 1 | **image_studio**, admin_test | **SET** ✅（`base_url` 直接填了完整 `/api/v3/images/generations`） |
 | glm-image | bigmodel-image | glm-image | 1 | **image_studio**, admin_test | **SET** ✅（已绑定智谱密钥） |
 
-`image_setting`（id=global，2026-11-29 09:2x 迁移后复核）：`enabled=1`，`story_enabled=0`（站长已在后台关闭互动小说插画），`studio_points=450`，`studio_hd_points=850`，`standard_points=500`，`hd_points=1000`，`daily_job_limit=100`，`monthly_budget_cents=5000`，`point_value_cents=1`。⚠️ 1K/2K 单价已被站长从 500/1000 下调为 **450/850**（原文档写的 500/1000 已过时）；原 `queue_jump_points`（当时值 100）已由迁移 `0031` 删除，`image_setting` 现有 12 列，不含该列。
+`image_setting`（id=global，2026-11-29 09:2x 迁移后复核）：`enabled=1`，`story_enabled=0`（站长已在后台关闭互动小说插画），`studio_points=450`，`studio_hd_points=850`，`standard_points=500`，`hd_points=1000`，`daily_job_limit=100`，`monthly_budget_cents=5000`，`point_value_cents=1`。⚠️ 1K/2K 单价已被站长从 500/1000 下调为 **450/850**（原文档写的 500/1000 已过时）；原 `queue_jump_points`（当时值 100）已由迁移 `0031` 删除；`0032` 又新增 `translate_enabled=1`（提示词英译总开关）。`image_setting` 现为 **13 列**，不含 `queue_jump_points`。
 
 已开放的三个供应商（colab-sdxl / ark-seedream / glm-image）features 均已追加 `story_chapter`（0028 迁移）。2026-11-29 起 colab-sdxl 停用，实际生图只在 **方舟（优先级在前）与 GLM** 之间路由；线上 `GET /api/ai-image/generate` 返回的 `models` 数组也只剩这两个。
 
@@ -236,7 +236,21 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 **存储**：`image_job.english_prompt` 是 11-28 就有的列，直接复用，无迁移；只有真正拿到译文才写入，不会拿中文冒充。
 
-**未做**：历史页不展示英文（中文更适合阅读）；不做持久翻译缓存；不翻负面提示词（GPT 图像接口没有这个参数）。
+**未做**：历史页不展示英文（中文更适合阅读）；不做持久翻译缓存（重试频繁再补）；不翻负面提示词（GPT 图像接口没有这个参数）；翻译不扣积分、不单独计费。
+
+**发布与验证（2026-11-29 10:2x）**
+
+- 代码提交 `2bdbe48 feat(ai-image): 提示词英译…`，文档提交 `c2e0811`；`main` 推送后自动部署，生产部署依次为 `166faa9c`（source `2bdbe48`）、`9077251c`（source `c2e0811`，最新 **Active**）。
+- 迁移 `0032` 在部署**之前**执行（新代码会 SELECT `translate_enabled`），并 `INSERT OR IGNORE` 登记到 `d1_migrations`；复核 `translate_enabled=1`、`image_setting` 共 13 列。
+- 线上核对：`/ai-image/` 含 `translate-btn` / `english-prompt` / `translate-panel`；`POST /api/ai-image/translate` 未登录返回 **401**（端点已生效）；`GET /api/ai-image/generate` 的 `models` 新增 `prefersEnglish:false`（方舟 / GLM 读中文，符合预期）；`/admin/image/` 含 `data-image-translate-enabled`；`/ai-image/`、`/admin/image/`、`/admin/ai-config/` 均 200。
+- **未验证（需站长会话）**：点一次「翻译成英文」看英文框结果；真实出图后查 `image_job.english_prompt` 是否有值（`SELECT prompt, english_prompt FROM image_job ORDER BY created_at DESC LIMIT 3`）。目前生产只有方舟 / GLM，两者都不走英文优先，所以正常出图时 `english_prompt` 可能为 NULL——要验证兜底必须等 GPT 供应商启用。
+
+**接 GPT 时怎么配（无需改代码）**
+
+1. `/admin/ai-config/` 新增供应商：adapter 选 `openai-images`，`base_url` 填 `https://api.openai.com/v1`（适配器会自动补 `/images/generations`），`model` 填 `gpt-image-1`，密钥填 OpenAI key。
+2. features 勾上 `image_studio`（想让后台测试面板能选它，再加 `admin_test`），然后 `enabled=1`。
+3. 保存后即生效：`providerPrefersEnglish("openai-images")=true` → 前台模型标注「英文提示词优先」、切换模型自动翻译、生成前若无译文再兜底翻一次，请求体发 `englishPrompt || prompt`。
+4. 若翻译配额吃紧，去 `/admin/image/` 取消「提示词英译」，翻译接口立即返回 503，出图回退为直接发原文（GPT 对中文理解还行，但质量会降）。
 
 ## 8. 文件地图（全部相对仓库根）
 
