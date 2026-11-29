@@ -240,7 +240,7 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 **发布与验证（2026-11-29 10:2x）**
 
-- 代码提交 `2bdbe48 feat(ai-image): 提示词英译…`，文档提交 `c2e0811`；`main` 推送后自动部署，生产部署依次为 `166faa9c`（source `2bdbe48`）、`9077251c`（source `c2e0811`，最新 **Active**）。
+- 代码提交 `2bdbe48 feat(ai-image): 提示词英译…`，随后是文档提交 `c2e0811` / `b6629b3`；`main` 推送即自动部署，本批首发部署为 `166faa9c`（source `2bdbe48`）。文档类提交也会各自触发一次构建，最新生产部署请用 `wrangler pages deployment list --project-name yuqing-blog` 查，本文不逐条追记。
 - 迁移 `0032` 在部署**之前**执行（新代码会 SELECT `translate_enabled`），并 `INSERT OR IGNORE` 登记到 `d1_migrations`；复核 `translate_enabled=1`、`image_setting` 共 13 列。
 - 线上核对：`/ai-image/` 含 `translate-btn` / `english-prompt` / `translate-panel`；`POST /api/ai-image/translate` 未登录返回 **401**（端点已生效）；`GET /api/ai-image/generate` 的 `models` 新增 `prefersEnglish:false`（方舟 / GLM 读中文，符合预期）；`/admin/image/` 含 `data-image-translate-enabled`；`/ai-image/`、`/admin/image/`、`/admin/ai-config/` 均 200。
 - **未验证（需站长会话）**：点一次「翻译成英文」看英文框结果；真实出图后查 `image_job.english_prompt` 是否有值（`SELECT prompt, english_prompt FROM image_job ORDER BY created_at DESC LIMIT 3`）。目前生产只有方舟 / GLM，两者都不走英文优先，所以正常出图时 `english_prompt` 可能为 NULL——要验证兜底必须等 GPT 供应商启用。
