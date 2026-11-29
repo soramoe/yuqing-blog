@@ -128,9 +128,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .mi-card[data-status="failed"] {
     opacity: 0.65;
   }
-  .mi-delete {
-    align-self: flex-start;
+  .mi-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
     margin-top: 0.35rem;
+  }
+  .mi-action {
     padding: 0.25rem 0.6rem;
     font-size: 0.7rem;
     color: var(--muted);
@@ -139,11 +143,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     border-radius: 4px;
     cursor: pointer;
   }
-  .mi-delete:hover:not(:disabled) {
+  .mi-action:hover:not(:disabled) {
     color: var(--accent);
     border-color: var(--accent);
   }
-  .mi-delete:disabled {
+  .mi-action:disabled {
     opacity: 0.6;
     cursor: default;
   }
@@ -154,6 +158,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </style>
 
 <script>
+  import { uploadImageUrlToGallery } from "../lib/gallery-upload-client";
+
   const statusEl = document.querySelector(
     "[data-mi-status]",
   ) as HTMLElement;
@@ -170,6 +176,31 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     height: number | null;
     createdAt: number;
     url: string | null;
+  }
+
+  function say(message: string) {
+    statusEl.hidden = false;
+    statusEl.textContent = message;
+  }
+
+  async function uploadToGallery(item: Item, button: HTMLButtonElement) {
+    if (!item.url) return;
+    button.disabled = true;
+    button.textContent = "上传中…";
+    try {
+      const outcome = await uploadImageUrlToGallery(item.url, item.prompt);
+      // 成功后保持禁用，避免同一张图被重复提交到图库
+      button.textContent = outcome.approved ? "已上传图库" : "已提交审核";
+      say(
+        outcome.approved
+          ? "已上传到站内图库，已公开。"
+          : "已提交到站内图库，审核通过后公开。",
+      );
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "上传图库";
+      say(error instanceof Error ? error.message : "图库上传失败。");
+    }
   }
 
   function render(items: Item[]) {
@@ -233,9 +264,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       info.appendChild(meta);
 
       if (item.status === "succeeded" && item.url) {
+        const actions = document.createElement("div");
+        actions.className = "mi-actions";
+
+        const upload = document.createElement("button");
+        upload.type = "button";
+        upload.className = "mi-action";
+        upload.textContent = "上传图库";
+        upload.addEventListener("click", () => void uploadToGallery(item, upload));
+
         const remove = document.createElement("button");
         remove.type = "button";
-        remove.className = "mi-delete";
+        remove.className = "mi-action";
         remove.textContent = "删除";
         remove.addEventListener("click", () => {
           if (
@@ -246,6 +286,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             return;
           }
           remove.disabled = true;
+          upload.disabled = true;
           remove.textContent = "删除中…";
           fetch(`/api/ai-image/mine/${item.id}`, {
             method: "DELETE",
@@ -262,13 +303,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             })
             .catch((error: unknown) => {
               remove.disabled = false;
+              upload.disabled = false;
               remove.textContent = "删除";
-              statusEl.hidden = false;
-              statusEl.textContent =
-                error instanceof Error ? error.message : "删除失败，请稍后重试。";
+              say(
+                error instanceof Error ? error.message : "删除失败，请稍后重试。",
+              );
             });
         });
-        info.appendChild(remove);
+
+        actions.append(upload, remove);
+        info.appendChild(actions);
       }
 
       card.appendChild(info);

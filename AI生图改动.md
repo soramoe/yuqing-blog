@@ -430,6 +430,29 @@ anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是�
 
 **遗留（未修，会影响观感）**：`/my-images/` 是 `<img src="/api/image/asset/{id}">` 直接加载**原图**，实测单张 PNG 6.6MB，5 张就是 33MB，移动端会长时间空白——即使接口修好，用户仍可能觉得「看不到图」。缩略图需要 Cloudflare Images 绑定或在生成时另存小图，本轮未做；临时缓解只能靠浏览器的 `loading="lazy"`。
 
+## 7.15 2026-11-29 12:4x 历史页去掉失败记录 + 新增「上传图库」（commit 见 git log）
+
+站长要求：「生成失败的记录直接丢弃，生图历史里增加一个上传图库的功能。」
+
+**一、失败记录不再出现在历史里**
+`/api/ai-image/mine` 的 WHERE 从 `status <> 'deleted'` 改成 `status NOT IN ('deleted', 'failed')`。历史页只保留成功、生成中、排队中三类。
+
+**没有物理删除**，这是有意的：失败行是排查供应商故障、核对退款（`refundImageJob` 是否执行）的唯一凭据，删掉就再也查不到「这张为什么扣了又退」。如果将来要清理，建议按 `status='failed' AND created_at < 某时间` 定期归档，而不是让接口顺手 DELETE。
+
+前端 `failed` 的渲染分支与 `[data-status="failed"]` 样式保留但已不会被触发，属于兜底（防止将来新增状态时误显示成「排队中」）。
+
+**二、历史卡片新增「上传图库」**
+`/my-images/` 每张成功图片下方，原来的「删除」按钮旁增加「上传图库」，两者放进 `.mi-actions`（flex，自动换行）。点击流程：`fetch` 取原图 → canvas 裁 480/960/1920 三档 WebP（质量 0.86）→ `POST /api/gallery/upload`。
+
+- 站长上传：`status=approved`、`source=admin`、不占配额，提示「已上传到站内图库，已公开。」
+- 普通用户：`status=pending`、占用每日 5 张配额，提示「已提交，审核通过后公开。」
+- 成功后按钮禁用并变「已上传图库 / 已提交审核」，防止同一张被连点重复入库。
+
+**三、上传逻辑抽成公共模块**
+新增 `src/lib/gallery-upload-client.ts`（浏览器端），导出 `uploadImageUrlToGallery(url, title)`。生图页 `ai-image.astro` 的 `uploadToGallery()` 与历史页都改为调用它——之前这套「取图 + 三档 WebP + FormData」的逻辑只写在生图页里，若照抄一份到历史页，以后改宽度或质量就要改两处、必然漂移。
+
+**已知局限（未做）**：历史页不记录「这张已经上传过」，刷新页面后按钮复位，再点一次会在图库生成一条新记录（图库按 `baseName` 存，不会覆盖，但会出现重复图）。要做需要给 `gallery_upload` 增加来源 `job_id` 并在 `mine` 接口里 LEFT JOIN 回传，属于表结构改动，等真正有人反馈重复再动。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -444,13 +467,14 @@ src/lib/image-service.ts          任务编排：扣费/尺寸/落库/退款
 src/lib/image-router.ts           features 白名单路由 + 指定模型精确报错 + 下线适配器跳过
 src/lib/image-providers.ts        5 个适配器（workers-ai / dashscope / openai-images / ark / bigmodel）
 src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_POINTS=40 仅为兜底，实际以 D1 为准）
-src/lib/prompt-translate.ts       中文提示词→英文（Workers AI 70B→8B 降级、总预算超时、失败返回空）
+src/lib/prompt-translate.ts       中文提示词→英文（llama-4-scout→70B 降级、700 tokens、否定项兜底，见 §7.10）
 src/lib/image-health.ts          供应商接口健康度：近 30 分钟最近一次 attempt → 服务灯三态（§7.9）
+src/lib/gallery-upload-client.ts 浏览器端图库上传：取图 → 480/960/1920 三档 WebP → POST /api/gallery/upload（生图页与历史页共用，§7.15）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
 functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0033*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引
+migrations/0023-0034*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```

@@ -625,6 +625,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </style>
 
 <script>
+  import { uploadImageUrlToGallery } from "../lib/gallery-upload-client";
+
   interface ModelInfo {
     id: string;
     name: string;
@@ -1348,50 +1350,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     button?: HTMLButtonElement,
   ): Promise<boolean> {
     try {
-      const blob = await (await fetch(url, { credentials: "same-origin" })).blob();
-      const bitmap = await createImageBitmap(blob);
-      const variants = new Map<number, Blob>();
-      for (const width of [480, 960, 1920]) {
-        const canvas = document.createElement("canvas");
-        const scale = Math.min(1, width / bitmap.width);
-        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        const webp = await new Promise<Blob | null>((resolve) =>
-          canvas.toBlob(resolve, "image/webp", 0.86),
-        );
-        if (webp) variants.set(width, webp);
+      const title =
+        (prompt.slice(0, 60) ||
+          `AI 生图 · ${new Date().toLocaleDateString("zh-CN")}`) +
+        (index > 0 ? ` · ${index + 1}` : "");
+      const outcome = await uploadImageUrlToGallery(url, title);
+      if (button) {
+        button.textContent = outcome.approved ? "已上传图库" : "已提交审核";
       }
-      const data = new FormData();
-      data.append(
-        "title",
-        (prompt.slice(0, 60) || `AI 生图 · ${new Date().toLocaleDateString("zh-CN")}`) +
-          (index > 0 ? ` · ${index + 1}` : ""),
-      );
-      data.append("width", String(bitmap.width));
-      data.append("height", String(bitmap.height));
-      data.append("visibility", "public");
-      for (const [width, webp] of variants) {
-        data.append(`variant-${width}`, webp, `variant-${width}.webp`);
-      }
-      const response = await fetch("/api/gallery/upload", {
-        method: "POST",
-        credentials: "same-origin",
-        body: data,
-      });
-      const payload = (await response.json().catch(() => null)) as {
-        error?: string;
-        item?: { status?: string };
-      } | null;
-      if (!response.ok) {
-        throw new Error(payload?.error ?? `上传失败（HTTP ${response.status}）`);
-      }
-      // 站长上传直接 approved，普通用户是 pending，提示要分开
-      const approved = payload?.item?.status === "approved";
-      if (button) button.textContent = approved ? "已上传图库" : "已提交审核";
       setStatus(
-        approved
+        outcome.approved
           ? "已上传到站内图库，已公开。"
           : "已提交到站内图库，审核通过后公开。",
       );

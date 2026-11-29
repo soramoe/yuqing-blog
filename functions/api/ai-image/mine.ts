@@ -10,7 +10,9 @@ const json = (body: unknown, status = 200) =>
     },
   });
 
-// 当前用户在「AI 生图」页的全部生成记录（含成功/失败/排队中），供历史页展示
+// 当前用户在「AI 生图」页的生成记录，供历史页展示。
+// 失败记录一律不返回（站长要求直接丢弃，不占版面）；数据仍留在库里，
+// 方便排查供应商问题与核对退款，只是不在历史里出现。
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const origin = request.headers.get("Origin");
   if (origin && origin !== new URL(request.url).origin) {
@@ -42,7 +44,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
        FROM image_job j
        LEFT JOIN image_asset a ON a.job_id = j.id
        WHERE j.user_id = ? AND j.feature = 'image_studio'
-         AND j.status <> 'deleted'
+         AND j.status NOT IN ('deleted', 'failed')
        ORDER BY j.created_at DESC
        LIMIT 60`,
     )
