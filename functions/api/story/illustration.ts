@@ -67,7 +67,6 @@ async function createSceneBrief(
   if (!apiKey) {
     return {
       zh: fallbackSceneBrief(input.narrative),
-      en: "",
     };
   }
   const baseUrl =
@@ -97,7 +96,7 @@ async function createSceneBrief(
           },
           {
             role: "user",
-            content: `从下面的互动小说章节中，选择最能代表本章冲突或转折的一个瞬间，改写成可直接交给生图模型的中英文画面提示词。
+            content: `从下面的互动小说章节中，选择最能代表本章冲突或转折的一个瞬间，改写成可直接交给生图模型的中文画面提示词。
 
 人物设定：${characterBrief(input.characters) || "按正文识别"}
 视觉风格：${input.style}
@@ -110,12 +109,9 @@ ${input.narrative.slice(0, 2600)}
 2. 描述镜头景别、光线和氛围，但不要写“总结整章”或解释故事。
 3. 控制在 120～260 个汉字，只写一个连续画面。
 4. 不生成文字、字幕、水印、标志或排版。
-5. 中文控制在 120～260 个汉字，英文控制在 80～180 个英文单词。
-6. 严格输出：
+5. 严格输出：
 @@SCENE_ZH@@
 中文画面提示词
-@@SCENE_EN@@
-English image prompt
 @@END@@`,
           },
         ],
@@ -127,7 +123,6 @@ English image prompt
     if (!response.ok) {
       return {
         zh: fallbackSceneBrief(input.narrative),
-        en: "",
       };
     }
     const payload = (await response.json()) as {
@@ -135,31 +130,23 @@ English image prompt
     };
     const raw = payload.choices?.[0]?.message?.content ?? "";
     const zhStart = raw.indexOf("@@SCENE_ZH@@");
+    // 旧格式可能仍带 @@SCENE_EN@@ 段，出现就在此截断，避免把英文混进中文 brief
     const enStart = raw.indexOf("@@SCENE_EN@@", zhStart + 12);
-    const end = raw.indexOf("@@END@@", enStart + 12);
+    const end = raw.indexOf("@@END@@", zhStart + 12);
+    const zhStop = enStart >= 0 ? enStart : end;
     const zh =
       zhStart >= 0
-        ? raw
-            .slice(zhStart + 12, enStart >= 0 ? enStart : end)
-            .trim()
+        ? raw.slice(zhStart + 12, zhStop >= 0 ? zhStop : undefined).trim()
         : fallbackSceneBrief(input.narrative);
-    const en =
-      enStart >= 0
-        ? raw
-            .slice(enStart + 13, end >= 0 ? end : undefined)
-            .trim()
-        : "";
     return {
       zh:
         zh.length >= 30
           ? zh.slice(0, 700)
           : fallbackSceneBrief(input.narrative),
-      en: en.length >= 50 ? en.slice(0, 1200) : "",
     };
   } catch {
     return {
       zh: fallbackSceneBrief(input.narrative),
-      en: "",
     };
   } finally {
     clearTimeout(timeout);
@@ -262,9 +249,10 @@ export const onRequestPost: PagesFunction<Env> = async ({
       feature: "story_chapter",
       sourceId: `story:${storySessionId}:turn:${turnIndex}`,
       prompt,
-      englishPrompt: sceneBriefs.en,
-      negativePrompt:
-        "文字，字幕，水印，标志，低清晰度，肢体畸形，真实公众人物，现实商标",
+      // 不再传英文 brief：createSceneBrief 原先额外产出的英文只是场景描述，
+      // 缺了模板画风、人物设定和负面约束，单独发出去反而不如完整的中文 prompt。
+      // 「不生成文字/水印/畸形肢体」等约束已写在 buildIllustrationPrompt 正文里，
+      // 因此也不再传 negativePrompt（方舟/GLM 接口没有该参数，之前等于静默丢弃）。
       quality: input.quality === "hd" ? "hd" : "standard",
       aspectRatio: "1:1",
       permission: "private",
