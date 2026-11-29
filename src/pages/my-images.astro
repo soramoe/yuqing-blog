@@ -103,7 +103,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: grid;
     place-items: center;
     color: var(--muted);
-    font-size: 1.6rem;
+    font-size: 0.75rem;
     background: color-mix(in srgb, var(--border) 30%, transparent);
   }
   .mi-card .mi-info {
@@ -161,7 +161,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const empty = document.createElement("div");
       empty.className = "mi-card";
       empty.innerHTML =
-        '<div class="mi-thumb-placeholder">🎨</div><div class="mi-info"><div class="mi-prompt">还没有生成记录，去生图页画第一张吧。</div></div>';
+        '<div class="mi-thumb-placeholder"></div><div class="mi-info"><div class="mi-prompt">还没有生成记录，去生图页画第一张吧。</div></div>';
       listEl.appendChild(empty);
       return;
     }
@@ -182,7 +182,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         const placeholder = document.createElement("div");
         placeholder.className = "mi-thumb-placeholder";
         placeholder.textContent =
-          item.status === "failed" ? "❌" : item.status === "processing" ? "⏳" : "🕐";
+          item.status === "failed"
+            ? "失败"
+            : item.status === "processing"
+              ? "生成中"
+              : "排队中";
         card.appendChild(placeholder);
       }
 

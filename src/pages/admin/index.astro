@@ -468,14 +468,6 @@ import AdminNav from "../../components/AdminNav.astro";
     "[data-dash-attempts]",
   ) as HTMLElement;
 
-  const adapterIcon: Record<string, string> = {
-    "workers-ai": "⚡",
-    "dashscope-images": "🌊",
-    "openai-images": "🎨",
-    "ark-images": "🌋",
-    "bigmodel-image": "✨",
-  };
-
   const formatTime = (value: number | string | Date) =>
     new Date(value).toLocaleString("zh-CN", {
       timeZone: "Asia/Shanghai",
@@ -553,7 +545,7 @@ import AdminNav from "../../components/AdminNav.astro";
     for (const provider of list) {
       const item = document.createElement("li");
       const name = document.createElement("span");
-      name.textContent = `${adapterIcon[provider.adapter] ?? "🎨"} ${provider.name}`;
+      name.textContent = provider.name;
       const badge = document.createElement("span");
       const status = providerBadge(provider, liveStatuses.get(provider.id));
       badge.className = "admin-dash-badge";

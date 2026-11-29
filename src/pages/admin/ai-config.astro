@@ -734,8 +734,8 @@ import "../../styles/admin-story.css";
       const state = document.createElement("td");
       state.textContent =
         row.status === "succeeded"
-          ? "✅ 成功"
-          : `❌ ${(row.errorMessage ?? "失败").slice(0, 50)}`;
+          ? "成功"
+          : (row.errorMessage ?? "失败").slice(0, 50);
       const duration = document.createElement("td");
       duration.textContent = `${(row.durationMs / 1000).toFixed(1)}s`;
       tr.append(time, model, state, duration);

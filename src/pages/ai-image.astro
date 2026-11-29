@@ -125,7 +125,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             </div>
             <div id="result-canvas" class="ai-canvas" data-state="empty">
               <div class="ai-canvas-empty" data-result-empty>
-                <span aria-hidden="true">🖼️</span>
                 <p>生成的图片会显示在这里</p>
               </div>
             </div>
@@ -656,14 +655,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     unconfigured: "未配置",
   };
 
-  const adapterIcon: Record<string, string> = {
-    "workers-ai": "⚡",
-    "dashscope-images": "🌊",
-    "openai-images": "🎨",
-    "ark-images": "🌋",
-    "bigmodel-image": "✨",
-  };
-
   function renderModels() {
     modelSelect.replaceChildren();
     const usable = models.filter((m) => m.status !== "unconfigured");
@@ -683,7 +674,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       if (m.status === "unconfigured") continue;
       const opt = document.createElement("option");
       opt.value = m.id;
-      opt.textContent = `${adapterIcon[m.adapter] ?? "🎨"} ${m.name} · ${statusLabel[m.status] ?? m.status}`;
+      opt.textContent = `${m.name} · ${statusLabel[m.status] ?? m.status}`;
       opt.disabled = m.status === "offline";
       opt.selected = m.id === selectedModelId;
       modelSelect.appendChild(opt);
@@ -772,11 +763,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const spin = document.createElement("span");
       spin.className = "ai-canvas-spinner";
       box.appendChild(spin);
-    } else {
-      const icon = document.createElement("span");
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = state === "failed" ? "❌" : "🖼️";
-      box.appendChild(icon);
     }
     const p = document.createElement("p");
     p.textContent = text ?? "生成的图片会显示在这里";
@@ -809,7 +795,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       upload.type = "button";
       const uploaded = uploadedSlots.has(slot.index);
       upload.textContent = uploaded
-        ? "已上传图库 ✓"
+        ? "已上传图库"
         : galleryCheck.checked
           ? "上传图库中…"
           : "上传到图库";
@@ -863,7 +849,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       img.loading = "lazy";
       slot.thumb.replaceChildren(img);
     } else if (slot.state === "failed") {
-      slot.thumb.textContent = "❌";
+      slot.thumb.textContent = "失败";
     } else {
       slot.thumb.textContent = String(slot.index + 1);
     }
@@ -941,7 +927,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const startedAt = Date.now();
     genTimer = window.setInterval(() => {
       const elapsed = Math.round((Date.now() - startedAt) / 1000);
-      setStatus(`🎨 批量生成中… 已等待 ${elapsed} 秒`);
+      setStatus(`批量生成中… 已等待 ${elapsed} 秒`);
     }, 1000);
 
     // 重置画布与缩略图
@@ -1055,7 +1041,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const done = slots.filter((s) => s.url).length;
     setStatus(
       done === count
-        ? `✅ 全部完成（${done}/${count}）`
+        ? `全部完成（${done}/${count}）`
         : `完成 ${done}/${count}，失败部分积分已退回。`,
     );
     void refreshService();
@@ -1106,7 +1092,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         } | null;
         throw new Error(payload?.error ?? `上传失败（HTTP ${response.status}）`);
       }
-      if (button) button.textContent = "已上传图库 ✓";
+      if (button) button.textContent = "已上传图库";
       setStatus("已上传到站内图库。");
       return true;
     } catch (error) {
