@@ -61,6 +61,11 @@ async function pullModelList(
 
 // 输入 API 请求地址 + 密钥，在线拉取该服务商的可选模型列表
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  // 与其它管理接口保持一致：拒绝跨站来源
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return json({ error: "请求来源不受信任。" }, 403);
+  }
   const authorized = await authorize(request, env);
   if ("error" in authorized) return authorized.error;
 

@@ -94,12 +94,17 @@ import "../../styles/admin-story.css";
           <label>
             <span>每日全站任务上限</span>
             <input type="number" min="1" max="5000" data-image-daily-limit required />
-            <small>达到上限后自动停止新任务。</small>
+            <small>达到上限后自动停止新任务；不含后台测试。</small>
+          </label>
+          <label>
+            <span>单用户每日上限</span>
+            <input type="number" min="0" max="500" data-image-user-daily-limit required />
+            <small>每位用户每天最多生成多少张；0 表示不限制。失败任务同样计数，防止「失败退款后立刻重试」刷额度。</small>
           </label>
           <label>
             <span>每月全站预算（元）</span>
             <input type="number" min="0" max="10000" data-image-monthly-budget required />
-            <small>只统计付费供应商的保守成本。</small>
+            <small>只统计付费供应商的保守成本；<strong>0 表示不限制</strong>，不是「关闭生图」。</small>
           </label>
 
           <div class="admin-story-form-actions">
@@ -130,6 +135,7 @@ import "../../styles/admin-story.css";
     studioPoints: number;
     studioHdPoints: number;
     dailyJobLimit: number;
+    userDailyLimit: number;
     monthlyBudgetCents: number;
   }
 
@@ -175,6 +181,9 @@ import "../../styles/admin-story.css";
   );
   const imageDailyInput = document.querySelector<HTMLInputElement>(
     "[data-image-daily-limit]",
+  );
+  const imageUserDailyInput = document.querySelector<HTMLInputElement>(
+    "[data-image-user-daily-limit]",
   );
   const imageBudgetInput = document.querySelector<HTMLInputElement>(
     "[data-image-monthly-budget]",
@@ -222,6 +231,9 @@ import "../../styles/admin-story.css";
     }
     if (imageDailyInput) {
       imageDailyInput.value = String(settings.dailyJobLimit);
+    }
+    if (imageUserDailyInput) {
+      imageUserDailyInput.value = String(settings.userDailyLimit);
     }
     if (imageBudgetInput) {
       imageBudgetInput.value = String(settings.monthlyBudgetCents / 100);
@@ -313,6 +325,7 @@ import "../../styles/admin-story.css";
             studioPoints: Number(imageStudioInput?.value),
             studioHdPoints: Number(imageStudioHdInput?.value),
             dailyJobLimit: Number(imageDailyInput?.value),
+            userDailyLimit: Number(imageUserDailyInput?.value ?? 30),
             monthlyBudgetCents: Math.round(
               Number(imageBudgetInput?.value ?? 0) * 100,
             ),

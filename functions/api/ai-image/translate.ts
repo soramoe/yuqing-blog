@@ -5,6 +5,10 @@ import {
   translateImagePrompt,
   type PromptStyle,
 } from "../../../src/lib/prompt-translate";
+import { chinaDateKey } from "../../../src/lib/points";
+
+/** 每用户每天的翻译次数上限（跨实例、落 D1） */
+const DAILY_TRANSLATE_LIMIT = 200;
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -77,6 +81,26 @@ export const onRequestPost: PagesFunction<Env> = async ({
   const settings = await getImageSettings(env.DB);
   if (!settings.translateEnabled) {
     return json({ error: "站长暂时关闭了提示词翻译。", code: "disabled" }, 503);
+  }
+
+  // 跨实例日限额：内存限流只挡瞬时爆发，多实例就是多份额度，
+  // 而每次翻译都是真实的 neurons 成本，必须落表计数。
+  const quota = await env.DB.prepare(
+    `INSERT INTO image_translate_usage (user_id, day, calls, updated_at)
+     VALUES (?, ?, 1, ?)
+     ON CONFLICT(user_id, day) DO UPDATE SET
+       calls = image_translate_usage.calls + 1,
+       updated_at = excluded.updated_at
+     WHERE image_translate_usage.calls < ?
+     RETURNING calls`,
+  )
+    .bind(session.user.id, chinaDateKey(), Date.now(), DAILY_TRANSLATE_LIMIT)
+    .first<{ calls: number }>();
+  if (!quota) {
+    return json(
+      { error: `今天的翻译次数已用完（每天 ${DAILY_TRANSLATE_LIMIT} 次），可直接用原文生成。` },
+      429,
+    );
   }
 
   const result = await translateImagePrompt(env, prompt, {

@@ -233,6 +233,42 @@ async function refundImageJob(
   return Number(updated.balance);
 }
 
+// 同步生图请求被平台掐断、浏览器提前断开时，任务会永远停在 pending/processing，
+// 积分已经扣了却没有任何入账路径。Pages Functions 没有 cron，只能靠入口懒清扫。
+const STALE_JOB_MS = 10 * 60 * 1000;
+/** 单用户同时在途任务上限：批量最多 4 张，超过就是异常并发 */
+const MAX_CONCURRENT_JOBS = 4;
+
+async function sweepStaleJobs(db: D1Database, userId: string) {
+  const now = Date.now();
+  const stale = await db
+    .prepare(
+      `SELECT id, request_id AS requestId, points_cost AS pointsCost
+       FROM image_job
+       WHERE user_id = ? AND status IN ('pending', 'processing')
+         AND updated_at < ?
+       LIMIT 20`,
+    )
+    .bind(userId, now - STALE_JOB_MS)
+    .all<{ id: string; requestId: string; pointsCost: number }>();
+  for (const row of stale.results) {
+    const marked = await db
+      .prepare(
+        `UPDATE image_job
+         SET status = 'failed', error_code = 'stale-timeout',
+             error_message = ?, completed_at = ?, updated_at = ?
+         WHERE id = ? AND status IN ('pending', 'processing')`,
+      )
+      .bind("生成超时中断，积分已退回。", now, now, row.id)
+      .run();
+    if (!marked.meta.changes) continue;
+    const cost = Number(row.pointsCost ?? 0);
+    if (cost > 0) {
+      await refundImageJob(db, userId, row.requestId, cost);
+    }
+  }
+}
+
 async function existingJob(
   db: D1Database,
   userId: string,
@@ -251,9 +287,12 @@ async function existingJob(
         a.width,
         a.height,
         j.points_cost AS pointsCost,
-        j.balance_after AS balance
+        j.balance_after AS balance,
+        p.name AS providerName,
+        p.adapter AS adapter
        FROM image_job j
        LEFT JOIN image_asset a ON a.job_id = j.id
+       LEFT JOIN image_provider p ON p.id = a.provider_id
        WHERE j.user_id = ? AND j.request_id = ?`,
     )
     .bind(userId, requestId)
@@ -269,6 +308,8 @@ async function existingJob(
       height: number | null;
       pointsCost: number;
       balance: number | null;
+      providerName: string | null;
+      adapter: string | null;
     }>();
 }
 
@@ -309,6 +350,9 @@ export async function createAndRunImageJob(
     throw new ImageServiceError("互动小说的生图功能当前已关闭。", 503);
   }
 
+  // 先清掉本用户超时未完成的历史任务（含退款），免得它们既占并发名额又吞积分
+  await sweepStaleJobs(env.DB, input.userId);
+
   const previous = await existingJob(env.DB, input.userId, input.requestId);
   if (previous) {
     if (previous.status === "succeeded" && previous.r2Key) {
@@ -316,7 +360,8 @@ export async function createAndRunImageJob(
         id: previous.id,
         status: "succeeded",
         providerId: previous.providerId ?? "",
-        providerName: previous.providerId ?? "",
+        providerName: previous.providerName || previous.providerId || "",
+        adapter: previous.adapter ?? undefined,
         model: previous.model ?? "",
         r2Key: previous.r2Key,
         contentType: previous.contentType ?? "image/png",
@@ -357,15 +402,57 @@ export async function createAndRunImageJob(
     }
   }
 
-  const todayJobs = await env.DB.prepare(
-    `SELECT COUNT(*) AS total
-     FROM image_job
-     WHERE date(created_at / 1000, 'unixepoch', '+8 hours') = ?`,
-  )
-    .bind(chinaDateKey())
-    .first<{ total: number }>();
-  if (Number(todayJobs?.total ?? 0) >= settings.dailyJobLimit) {
-    throw new ImageServiceError("今天的全站生图次数已经用完。", 429);
+  // 后台测试是站长诊断用，不该消耗用户额度，也不该挤占全站每日限额
+  const isAdminTest = input.feature === "admin_test";
+
+  if (!isAdminTest) {
+    const day = chinaDateKey();
+    const [userActive, userToday, todayJobs] = await Promise.all([
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total
+         FROM image_job
+         WHERE user_id = ? AND feature <> 'admin_test'
+           AND status IN ('pending', 'processing')`,
+      )
+        .bind(input.userId)
+        .first<{ total: number }>(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total
+         FROM image_job
+         WHERE user_id = ? AND feature <> 'admin_test'
+           AND date(created_at / 1000, 'unixepoch', '+8 hours') = ?`,
+      )
+        .bind(input.userId, day)
+        .first<{ total: number }>(),
+      env.DB.prepare(
+        `SELECT COUNT(*) AS total
+         FROM image_job
+         WHERE feature <> 'admin_test'
+           AND date(created_at / 1000, 'unixepoch', '+8 hours') = ?`,
+      )
+        .bind(day)
+        .first<{ total: number }>(),
+    ]);
+    const active = Number(userActive?.total ?? 0);
+    if (active >= MAX_CONCURRENT_JOBS) {
+      throw new ImageServiceError(
+        `还有 ${active} 张图在生成中（最多同时 ${MAX_CONCURRENT_JOBS} 张），请等它们完成再继续。`,
+        429,
+      );
+    }
+    // 失败任务同样计数：否则「失败退款 → 立刻重试」就能无限占用全站额度
+    if (
+      settings.userDailyLimit > 0 &&
+      Number(userToday?.total ?? 0) >= settings.userDailyLimit
+    ) {
+      throw new ImageServiceError(
+        `你今天的生图次数已达上限（${settings.userDailyLimit} 次），明天再来。`,
+        429,
+      );
+    }
+    if (Number(todayJobs?.total ?? 0) >= settings.dailyJobLimit) {
+      throw new ImageServiceError("今天的全站生图次数已经用完。", 429);
+    }
   }
 
   const jobId = crypto.randomUUID();
@@ -394,8 +481,10 @@ export async function createAndRunImageJob(
   }
   // image_studio（AI 生图页）单独计价；其余沿用标准/高清价
   // AI 生图按清晰度分别计价（1K/2K）；章节插画沿用标准/高清价
-  const pointsCost =
-    input.feature === "image_studio"
+  // admin_test 是站长诊断用，不扣积分
+  const pointsCost = isAdminTest
+    ? 0
+    : input.feature === "image_studio"
       ? quality === "hd"
         ? settings.studioHdPoints
         : settings.studioPoints
@@ -436,28 +525,38 @@ export async function createAndRunImageJob(
   }
 
   let balance = 0;
-  try {
-    balance = await chargeImageJob(
-      env.DB,
-      input.userId,
-      input.requestId,
-      pointsCost,
-    );
-  } catch (error) {
-    await env.DB.prepare(
-      `UPDATE image_job
-       SET status = 'failed', error_code = 'charge-failed',
-           error_message = ?, completed_at = ?, updated_at = ?
-       WHERE id = ?`,
-    )
-      .bind(
-        error instanceof Error ? error.message.slice(0, 500) : "扣费失败",
-        Date.now(),
-        Date.now(),
-        jobId,
+  if (pointsCost > 0) {
+    try {
+      balance = await chargeImageJob(
+        env.DB,
+        input.userId,
+        input.requestId,
+        pointsCost,
+      );
+    } catch (error) {
+      await env.DB.prepare(
+        `UPDATE image_job
+         SET status = 'failed', error_code = 'charge-failed',
+             error_message = ?, completed_at = ?, updated_at = ?
+         WHERE id = ?`,
       )
-      .run();
-    throw error;
+        .bind(
+          error instanceof Error ? error.message.slice(0, 500) : "扣费失败",
+          Date.now(),
+          Date.now(),
+          jobId,
+        )
+        .run();
+      throw error;
+    }
+  } else {
+    // 免费任务（后台测试）：只读一次余额用于展示，不动账
+    const account = await env.DB.prepare(
+      "SELECT balance FROM point_account WHERE user_id = ?",
+    )
+      .bind(input.userId)
+      .first<{ balance: number }>();
+    balance = Number(account?.balance ?? 0);
   }
 
   await env.DB.prepare(
@@ -517,7 +616,7 @@ export async function createAndRunImageJob(
     });
 
     try {
-      await env.DB.batch([
+      const [, jobUpdate] = await env.DB.batch([
         env.DB.prepare(
           `INSERT INTO image_asset
             (id, job_id, user_id, provider_id, model, r2_key,
@@ -541,7 +640,7 @@ export async function createAndRunImageJob(
           `UPDATE image_job
            SET status = 'succeeded', provider_id = ?, model = ?,
                completed_at = ?, updated_at = ?
-           WHERE id = ?`,
+           WHERE id = ? AND status = 'processing'`,
         ).bind(
           generated.providerId,
           generated.model,
@@ -550,7 +649,16 @@ export async function createAndRunImageJob(
           jobId,
         ),
       ]);
-    } catch {
+      // 任务已被懒清扫判超时（或已退款）时不再认领这次结果，避免「退了款又白拿图」
+      if (jobUpdate?.meta.changes === 0) {
+        await env.DB.prepare("DELETE FROM image_asset WHERE job_id = ?")
+          .bind(jobId)
+          .run();
+        await bucket.delete(r2Key);
+        throw new ImageServiceError("任务已被判定超时，本次结果已丢弃。", 503);
+      }
+    } catch (error) {
+      if (error instanceof ImageServiceError) throw error;
       await bucket.delete(r2Key);
       throw new ImageServiceError("图片保存失败，积分已退回。", 500);
     }
@@ -577,29 +685,36 @@ export async function createAndRunImageJob(
         : error instanceof Error
           ? error.message
           : "图片生成失败。";
-    const refundedBalance = await refundImageJob(
-      env.DB,
-      input.userId,
-      input.requestId,
-      pointsCost,
-    );
-    await env.DB.prepare(
+    // 抢占式收尾：只有把 processing 改成 failed 的那一方负责退款。
+    // 否则「懒清扫已经判超时退款 → 迟到的 catch 又退一次」会重复加钱。
+    const claimed = await env.DB.prepare(
       `UPDATE image_job
        SET status = 'failed', error_code = 'generation-failed',
-           error_message = ?, balance_after = ?, completed_at = ?,
-           updated_at = ?
-       WHERE id = ?`,
+           error_message = ?, completed_at = ?, updated_at = ?
+       WHERE id = ? AND status = 'processing'
+       RETURNING id`,
     )
-      .bind(
-        message.slice(0, 500),
-        refundedBalance || balance + pointsCost,
-        Date.now(),
-        Date.now(),
-        jobId,
-      )
+      .bind(message.slice(0, 500), Date.now(), Date.now(), jobId)
+      .first<{ id: string }>();
+    if (!claimed) {
+      throw new ImageServiceError(message, 503, balance);
+    }
+    const refundedBalance =
+      pointsCost > 0
+        ? await refundImageJob(
+            env.DB,
+            input.userId,
+            input.requestId,
+            pointsCost,
+          )
+        : balance;
+    await env.DB.prepare(
+      `UPDATE image_job SET balance_after = ?, updated_at = ? WHERE id = ?`,
+    )
+      .bind(refundedBalance || balance + pointsCost, Date.now(), jobId)
       .run();
     throw new ImageServiceError(
-      `${message} 本次生图积分已退回。`,
+      pointsCost > 0 ? `${message} 本次生图积分已退回。` : message,
       503,
       refundedBalance || balance + pointsCost,
     );

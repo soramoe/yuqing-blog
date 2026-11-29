@@ -128,6 +128,25 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .mi-card[data-status="failed"] {
     opacity: 0.65;
   }
+  .mi-delete {
+    align-self: flex-start;
+    margin-top: 0.35rem;
+    padding: 0.25rem 0.6rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+    background: transparent;
+    border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .mi-delete:hover:not(:disabled) {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .mi-delete:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
   .mi-card .mi-fail {
     color: var(--bad, #e07a5f);
     font-size: 0.72rem;
@@ -212,6 +231,46 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         `${item.width ? item.width + "×" + item.height + " · " : ""}` +
         `${item.pointsCost} 积分`;
       info.appendChild(meta);
+
+      if (item.status === "succeeded" && item.url) {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "mi-delete";
+        remove.textContent = "删除";
+        remove.addEventListener("click", () => {
+          if (
+            !window.confirm(
+              "删除后无法恢复。已手动上传到站内图库的副本不会被删除。确认删除？",
+            )
+          ) {
+            return;
+          }
+          remove.disabled = true;
+          remove.textContent = "删除中…";
+          fetch(`/api/ai-image/mine/${item.id}`, {
+            method: "DELETE",
+            credentials: "same-origin",
+          })
+            .then(async (response) => {
+              if (!response.ok) {
+                const payload = (await response.json().catch(() => null)) as {
+                  error?: string;
+                } | null;
+                throw new Error(payload?.error ?? "删除失败");
+              }
+              card.remove();
+            })
+            .catch((error: unknown) => {
+              remove.disabled = false;
+              remove.textContent = "删除";
+              statusEl.hidden = false;
+              statusEl.textContent =
+                error instanceof Error ? error.message : "删除失败，请稍后重试。";
+            });
+        });
+        info.appendChild(remove);
+      }
+
       card.appendChild(info);
       listEl.appendChild(card);
     }

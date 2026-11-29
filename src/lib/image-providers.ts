@@ -5,6 +5,9 @@ import type {
 } from "./image-settings";
 
 const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
+// 单次供应商调用的等待上限。原来 ark / GLM 设 5 分钟，比边缘和浏览器的耐心都长，
+// 超时后只会把任务永久留在 processing；120 秒足够 2K 出图，超时还能走退款路径。
+const PROVIDER_TIMEOUT_MS = 120_000;
 
 interface WorkersAiBinding {
   run(
@@ -577,7 +580,7 @@ async function generateWithArk(
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 300_000);
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   try {
     const response = await fetch(endpoint, {
       method: "POST",
@@ -688,7 +691,7 @@ async function generateWithBigModel(
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 300_000);
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   try {
     const response = await fetch(endpoint, {
       method: "POST",

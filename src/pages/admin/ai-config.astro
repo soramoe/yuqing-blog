@@ -232,6 +232,19 @@ import "../../styles/admin-story.css";
     display: grid;
     gap: 0.7rem;
   }
+  .ai-clear-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .ai-clear-row label {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+  }
   .admin-ai-provider header {
     display: flex;
     align-items: center;
@@ -544,7 +557,32 @@ import "../../styles/admin-story.css";
         urlInput.placeholder = "留空使用官方默认地址";
         urlInput.dataset.aiProviderBaseurl = "";
         urlLabel.append(urlSpan, urlInput);
+
+        // 留空 = 保持不变，所以解绑需要显式勾选（服务端认 clearApiKey / clearBaseUrl）
+        const clearRow = document.createElement("div");
+        clearRow.className = "ai-clear-row";
+        if (provider.hasApiKey) {
+          const clearKeyLabel = document.createElement("label");
+          const clearKey = document.createElement("input");
+          clearKey.type = "checkbox";
+          clearKey.dataset.aiProviderClearKey = "";
+          const clearKeyText = document.createElement("span");
+          clearKeyText.textContent = "清除已绑定密钥";
+          clearKeyLabel.append(clearKey, clearKeyText);
+          clearRow.appendChild(clearKeyLabel);
+        }
+        if (provider.baseUrl) {
+          const clearUrlLabel = document.createElement("label");
+          const clearUrl = document.createElement("input");
+          clearUrl.type = "checkbox";
+          clearUrl.dataset.aiProviderClearBaseurl = "";
+          const clearUrlText = document.createElement("span");
+          clearUrlText.textContent = "清除自定义接入地址";
+          clearUrlLabel.append(clearUrl, clearUrlText);
+          clearRow.appendChild(clearUrlLabel);
+        }
         fields.append(keyLabel, urlLabel);
+        if (clearRow.childElementCount) fields.appendChild(clearRow);
       }
 
       const priorityLabel = document.createElement("label");
@@ -926,6 +964,19 @@ import "../../styles/admin-story.css";
         card.querySelector<HTMLInputElement>("[data-ai-provider-baseurl]")
           ?.value.trim() ?? "";
       if (baseUrlVal) payload.baseUrl = baseUrlVal;
+      if (
+        card.querySelector<HTMLInputElement>("[data-ai-provider-clear-key]")
+          ?.checked
+      ) {
+        payload.clearApiKey = true;
+      }
+      if (
+        card.querySelector<HTMLInputElement>(
+          "[data-ai-provider-clear-baseurl]",
+        )?.checked
+      ) {
+        payload.clearBaseUrl = true;
+      }
       return payload;
     });
     try {

@@ -30,6 +30,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
      FROM image_job j
      LEFT JOIN image_asset a ON a.job_id = j.id
      WHERE j.user_id = ? AND j.feature = 'image_studio'
+       AND j.status <> 'deleted'
      ORDER BY j.created_at DESC
      LIMIT 60`,
   )

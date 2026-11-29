@@ -48,6 +48,8 @@ export interface ImageSettings {
   /** 「AI 生图」2K 单价；1K 使用 studioPoints */
   studioHdPoints: number;
   dailyJobLimit: number;
+  /** 单用户每日生图次数上限；0 表示不限制 */
+  userDailyLimit: number;
   monthlyBudgetCents: number;
   updatedAt: number | null;
   updatedBy: string | null;
@@ -66,8 +68,9 @@ export interface ImageProviderConfig {
   baseUrl: string;
   enabled: boolean;
   priority: number;
-  dailyJobLimit: number;
-  monthlyBudgetCents: number;
+        dailyJobLimit: number;
+        userDailyLimit: number;
+        monthlyBudgetCents: number;
   reserveCostCents: number;
   actualCostCents: number;
   allowPaidOverage: boolean;
@@ -88,6 +91,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   studioPoints: IMAGE_STUDIO_POINTS,
   studioHdPoints: IMAGE_STUDIO_HD_POINTS,
   dailyJobLimit: 100,
+  userDailyLimit: 30,
   monthlyBudgetCents: 5000,
   updatedAt: null,
   updatedBy: null,
@@ -149,6 +153,11 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
       IMAGE_STUDIO_HD_POINTS,
     ),
     dailyJobLimit: clampInteger(input.dailyJobLimit, 1, 5000, 100),
+    // 0 是合法值（不限制），不能像其它字段那样把 0 当缺省
+    userDailyLimit:
+      Number(input.userDailyLimit) === 0
+        ? 0
+        : clampInteger(input.userDailyLimit, 1, 500, 30),
     monthlyBudgetCents: clampInteger(
       input.monthlyBudgetCents,
       0,
@@ -173,6 +182,7 @@ export async function getImageSettings(db: D1Database) {
         studio_points AS studioPoints,
         studio_hd_points AS studioHdPoints,
         daily_job_limit AS dailyJobLimit,
+        user_daily_limit AS userDailyLimit,
         monthly_budget_cents AS monthlyBudgetCents,
         updated_at AS updatedAt,
         updated_by AS updatedBy
@@ -189,6 +199,7 @@ export async function getImageSettings(db: D1Database) {
       studioPoints: number;
       studioHdPoints: number;
       dailyJobLimit: number;
+      userDailyLimit: number;
       monthlyBudgetCents: number;
       updatedAt: number;
       updatedBy: string | null;
@@ -204,6 +215,7 @@ export async function getImageSettings(db: D1Database) {
     studioPoints: Number(row.studioPoints),
     studioHdPoints: Number(row.studioHdPoints),
     dailyJobLimit: Number(row.dailyJobLimit),
+    userDailyLimit: Number(row.userDailyLimit ?? 30),
     monthlyBudgetCents: Number(row.monthlyBudgetCents),
     updatedAt: Number(row.updatedAt),
     updatedBy: row.updatedBy,

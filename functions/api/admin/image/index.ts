@@ -39,6 +39,12 @@ const authorize = async (request: Request, env: Env) => {
 const maskKey = (value: string) =>
   value ? `${value.slice(0, 4)}***（${value.length} 字符）` : "";
 
+// 审计表只留掩码：密钥原文不该在 image_config_audit 里再存一份
+const auditSnapshot = (provider: ImageProviderConfig) => ({
+  ...provider,
+  apiKey: provider.apiKey ? `${provider.apiKey.slice(0, 4)}***` : "",
+});
+
 // 适配器已下线的供应商（如 colab-sdxl）不在后台展示，避免被重新启用
 const activeProviders = (providers: ImageProviderConfig[]) =>
   providers.filter((provider) => isSupportedImageAdapter(provider.adapter));
@@ -209,8 +215,9 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         `INSERT INTO image_setting
           (id, enabled, story_enabled, translate_enabled, point_value_cents,
            standard_points, hd_points, studio_points, studio_hd_points,
-           daily_job_limit, monthly_budget_cents, updated_by, updated_at)
-         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           daily_job_limit, user_daily_limit, monthly_budget_cents,
+           updated_by, updated_at)
+         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            enabled = excluded.enabled,
            story_enabled = excluded.story_enabled,
@@ -221,6 +228,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({
            studio_points = excluded.studio_points,
            studio_hd_points = excluded.studio_hd_points,
            daily_job_limit = excluded.daily_job_limit,
+           user_daily_limit = excluded.user_daily_limit,
            monthly_budget_cents = excluded.monthly_budget_cents,
            updated_by = excluded.updated_by,
            updated_at = excluded.updated_at`,
@@ -234,6 +242,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         nextSettings.studioPoints,
         nextSettings.studioHdPoints,
         nextSettings.dailyJobLimit,
+        nextSettings.userDailyLimit,
         nextSettings.monthlyBudgetCents,
         authorized.session.user.id,
         now,
@@ -317,15 +326,19 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         86400,
         before.cooldownSeconds,
       ),
-      // 绑定信息：留空 = 保持当前绑定不变
+      // 绑定信息：留空 = 保持当前绑定不变；clearApiKey / clearBaseUrl 显式解绑
       apiKey:
-        typeof incoming.apiKey === "string" && incoming.apiKey.trim()
-          ? incoming.apiKey.trim().slice(0, 300)
-          : before.apiKey,
+        incoming.clearApiKey === true
+          ? ""
+          : typeof incoming.apiKey === "string" && incoming.apiKey.trim()
+            ? incoming.apiKey.trim().slice(0, 300)
+            : before.apiKey,
       baseUrl:
-        typeof incoming.baseUrl === "string" && incoming.baseUrl.trim()
-          ? incoming.baseUrl.trim().slice(0, 300)
-          : before.baseUrl,
+        incoming.clearBaseUrl === true
+          ? ""
+          : typeof incoming.baseUrl === "string" && incoming.baseUrl.trim()
+            ? incoming.baseUrl.trim().slice(0, 300)
+            : before.baseUrl,
     };
     statements.push(
       env.DB.prepare(
@@ -349,8 +362,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         next.allowPaidOverage ? 1 : 0,
         next.failureThreshold,
         next.cooldownSeconds,
-        next.apiKey || before.apiKey,
-        next.baseUrl || before.baseUrl,
+        next.apiKey,
+        next.baseUrl,
         now,
         id,
       ),
@@ -363,8 +376,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         crypto.randomUUID(),
         authorized.session.user.id,
         id,
-        JSON.stringify(before),
-        JSON.stringify({ ...before, ...next }),
+        JSON.stringify(auditSnapshot(before)),
+        JSON.stringify(auditSnapshot({ ...before, ...next })),
         now,
       ),
     );
@@ -483,7 +496,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
          enabled, priority, daily_job_limit, monthly_budget_cents,
          reserve_cost_cents, actual_cost_cents, allow_paid_overage,
          failure_threshold, cooldown_seconds, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 100, 5000, 0, 0, 1, 3, 600, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 100, 5000, 0, 0, 0, 3, 600, ?)`,
     )
       .bind(id, name, adapter, model, features, apiKey, baseUrl, priority, now)
       .run();
