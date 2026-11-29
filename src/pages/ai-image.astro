@@ -120,14 +120,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <div class="ai-right">
           <section class="ai-section ai-results-panel">
             <div class="ai-section-head">
-              <p class="ai-section-label">生成结果</p>
+              <p class="ai-section-label">画布</p>
               <span data-batch-progress hidden></span>
             </div>
-            <div id="result-grid" class="ai-result-grid">
-              <div class="ai-result-empty" data-result-empty>
-                🖼️ 生成的图片会显示在这里
+            <div id="result-canvas" class="ai-canvas" data-state="empty">
+              <div class="ai-canvas-empty" data-result-empty>
+                <span aria-hidden="true">🖼️</span>
+                <p>生成的图片会显示在这里</p>
               </div>
             </div>
+            <div id="result-meta" class="ai-canvas-meta" hidden></div>
+            <div id="result-strip" class="ai-result-strip" hidden aria-label="生成结果缩略图"></div>
           </section>
 
           <section class="ai-section" id="history-section" hidden>
@@ -320,15 +323,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 0.9rem;
   }
   .ai-gallery-check {
+    display: flex !important;
     flex-direction: row !important;
     align-items: center;
     gap: 0.5rem;
     cursor: pointer;
     color: var(--text);
     font-size: 0.85rem;
+    line-height: 1.4;
   }
   .ai-gallery-check input {
     width: auto;
+    margin: 0;
+    flex: 0 0 auto;
   }
   .ai-ref-drop {
     padding: 0.7rem 0.85rem;
@@ -383,83 +390,53 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-results-panel {
     min-height: 320px;
   }
-  .ai-result-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 0.9rem;
-  }
-  .ai-result-empty {
-    border: 1px dashed var(--border);
+  .ai-canvas {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    /* 画布随图片比例自适应：宽度撑满，高度由图片决定，超过 72vh 才缩放 */
+    min-height: 260px;
+    max-height: 72vh;
+    padding: 0;
+    border: 1px solid var(--border);
     border-radius: 14px;
-    padding: 2.4rem 1rem;
+    background: color-mix(in srgb, var(--border) 16%, var(--background));
+    overflow: hidden;
+  }
+  .ai-canvas-empty {
     display: grid;
-    place-items: center;
+    justify-items: center;
+    gap: 0.35rem;
+    padding: 1rem;
     color: var(--muted);
     font-size: 0.85rem;
+    text-align: center;
   }
-  .ai-result-slot {
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--surface);
-    display: grid;
-    align-content: start;
+  .ai-canvas-empty p {
+    margin: 0;
   }
-  .ai-result-slot .slot-image-wrap {
-    aspect-ratio: 1;
-    display: grid;
-    place-items: center;
-    background: color-mix(in srgb, var(--border) 25%, transparent);
+  .ai-canvas-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    font-size: 0.75rem;
     color: var(--muted);
-    font-size: 0.8rem;
-    min-height: 160px;
   }
-  .ai-result-slot .slot-image-wrap img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    cursor: pointer;
-  }
-  .ai-result-slot .slot-image-wrap.loading::after {
-    content: "";
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--accent);
-    border-top-color: transparent;
-    border-radius: 999px;
-    animation: ai-spin 0.8s linear infinite;
+  .ai-result-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
   }
   @keyframes ai-spin {
     to {
       transform: rotate(360deg);
     }
-  }
-  .ai-result-slot .slot-info {
-    padding: 0.55rem 0.7rem 0.7rem;
-    font-size: 0.72rem;
-    color: var(--muted);
-    display: grid;
-    gap: 0.2rem;
-  }
-  .ai-result-slot[data-state="failed"] .slot-image-wrap {
-    color: var(--bad, #e07a5f);
-  }
-  .ai-result-slot .slot-actions {
-    display: flex;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-  }
-  .ai-result-slot .slot-actions button,
-  .ai-result-slot .slot-actions a {
-    font-size: 0.68rem;
-    padding: 0.2rem 0.5rem;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: transparent;
-    color: var(--accent);
-    text-decoration: none;
-    cursor: pointer;
   }
   .ai-section-label {
     font-size: 0.78rem;
@@ -487,6 +464,71 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 </style>
 
 <style is:global>
+  /* 画布 / 缩略图 / 操作条都由 JS 动态创建，作用域样式拿不到 data-astro-cid，必须全局 */
+  .ai-canvas img {
+    display: block;
+    max-width: 100%;
+    max-height: 72vh;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    cursor: zoom-in;
+  }
+  .ai-canvas-spinner {
+    width: 26px;
+    height: 26px;
+    border: 2px solid var(--accent);
+    border-top-color: transparent;
+    border-radius: 999px;
+    animation: ai-spin 0.8s linear infinite;
+  }
+  .ai-canvas-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .ai-canvas-actions button,
+  .ai-canvas-actions a {
+    font-size: 0.72rem;
+    padding: 0.24rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--accent);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .ai-canvas-actions button:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+  .ai-thumb {
+    width: 64px;
+    height: 64px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--background);
+    color: var(--muted);
+    font-size: 0.7rem;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .ai-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .ai-thumb[aria-current="true"] {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+  }
+  .ai-thumb[data-state="failed"] {
+    color: var(--bad, #e07a5f);
+  }
   /* 历史缩略图由 JS 动态创建，样式需全局生效 */
   .ai-history img {
     width: 72px;
@@ -511,10 +553,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   interface BatchSlot {
     index: number;
     requestId: string;
-    el: HTMLElement;
-    imgWrap: HTMLElement;
-    info: HTMLElement;
+    thumb: HTMLButtonElement;
+    state: "pending" | "done" | "failed";
     url: string | null;
+    meta: string;
+    error: string;
+    prompt: string;
   }
 
   const $ = (id: string) => document.getElementById(id);
@@ -542,8 +586,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const refClear = refPreview.querySelector("[data-ref-clear]") as HTMLButtonElement;
   const galleryCheck = $("gallery-check") as HTMLInputElement;
   const statusEl = $("status") as HTMLElement;
-  const resultGrid = $("result-grid") as HTMLElement;
-  const resultEmpty = document.querySelector("[data-result-empty]") as HTMLElement;
+  const resultCanvas = $("result-canvas") as HTMLElement;
+  const resultMeta = $("result-meta") as HTMLElement;
+  const resultStrip = $("result-strip") as HTMLElement;
   const historyWrap = $("history-section") as HTMLElement;
   const historyEl = $("history") as HTMLElement;
 
@@ -556,6 +601,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let refDataUrl: string | null = null;
   let generating = false;
   let genTimer: number | undefined;
+  let slots: BatchSlot[] = [];
+  let activeSlot = -1;
+  const uploadedSlots = new Set<number>();
 
   // 1K/2K 分别计价：清晰度切换时同步更新价格提示
   const renderPrice = () => {
@@ -711,6 +759,116 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     historyEl.prepend(img);
   }
 
+  // ---------- 画布 ----------
+  // 画布一次只显示一张：大图居中 contain；多张时下方缩略图切换
+  function paintCanvas(
+    state: "empty" | "loading" | "failed",
+    text?: string,
+  ) {
+    resultCanvas.dataset.state = state;
+    const box = document.createElement("div");
+    box.className = "ai-canvas-empty";
+    if (state === "loading") {
+      const spin = document.createElement("span");
+      spin.className = "ai-canvas-spinner";
+      box.appendChild(spin);
+    } else {
+      const icon = document.createElement("span");
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = state === "failed" ? "❌" : "🖼️";
+      box.appendChild(icon);
+    }
+    const p = document.createElement("p");
+    p.textContent = text ?? "生成的图片会显示在这里";
+    box.appendChild(p);
+    resultCanvas.replaceChildren(box);
+  }
+
+  function renderMeta(slot: BatchSlot | null) {
+    resultMeta.replaceChildren();
+    if (!slot) {
+      resultMeta.hidden = true;
+      return;
+    }
+    resultMeta.hidden = false;
+    const text = document.createElement("span");
+    text.textContent =
+      slot.state === "failed"
+        ? slot.error || "生成失败（积分已退回）"
+        : slot.meta || "生成中…";
+    const actions = document.createElement("div");
+    actions.className = "ai-canvas-actions";
+    if (slot.url) {
+      const open = document.createElement("a");
+      open.href = slot.url;
+      open.target = "_blank";
+      open.rel = "noopener";
+      open.textContent = "打开原图";
+      actions.appendChild(open);
+      const upload = document.createElement("button");
+      upload.type = "button";
+      const uploaded = uploadedSlots.has(slot.index);
+      upload.textContent = uploaded
+        ? "已上传图库 ✓"
+        : galleryCheck.checked
+          ? "上传图库中…"
+          : "上传到图库";
+      upload.disabled = uploaded || galleryCheck.checked;
+      upload.addEventListener("click", () => {
+        if (!slot.url) return;
+        upload.disabled = true;
+        upload.textContent = "上传中…";
+        void uploadToGallery(slot.url, slot.prompt, slot.index, upload).then(
+          (ok) => {
+            if (ok) uploadedSlots.add(slot.index);
+          },
+        );
+      });
+      actions.appendChild(upload);
+    }
+    resultMeta.append(text, actions);
+  }
+
+  function selectSlot(index: number) {
+    const slot = slots[index];
+    if (!slot) return;
+    activeSlot = index;
+    for (const item of slots) {
+      item.thumb.setAttribute(
+        "aria-current",
+        item.index === index ? "true" : "false",
+      );
+    }
+    if (slot.state === "done" && slot.url) {
+      const img = document.createElement("img");
+      img.src = slot.url;
+      img.alt = `第 ${index + 1} 张`;
+      img.addEventListener("click", () => window.open(slot.url!, "_blank"));
+      resultCanvas.dataset.state = "done";
+      resultCanvas.replaceChildren(img);
+    } else if (slot.state === "failed") {
+      paintCanvas("failed", slot.error || "生成失败（积分已退回）");
+    } else {
+      paintCanvas("loading", `第 ${index + 1} 张生成中…`);
+    }
+    renderMeta(slot);
+  }
+
+  function syncThumb(slot: BatchSlot) {
+    slot.thumb.dataset.state = slot.state;
+    if (slot.state === "done" && slot.url) {
+      const img = document.createElement("img");
+      img.src = slot.url;
+      img.alt = `第 ${slot.index + 1} 张缩略图`;
+      img.loading = "lazy";
+      slot.thumb.replaceChildren(img);
+    } else if (slot.state === "failed") {
+      slot.thumb.textContent = "❌";
+    } else {
+      slot.thumb.textContent = String(slot.index + 1);
+    }
+  }
+
   // ---------- 参考图 ----------
   function setRefImage(dataUrl: string | null) {
     refDataUrl = dataUrl;
@@ -786,31 +944,37 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       setStatus(`🎨 批量生成中… 已等待 ${elapsed} 秒`);
     }, 1000);
 
-    resultGrid.replaceChildren();
-    resultEmpty?.remove();
+    // 重置画布与缩略图
+    slots = [];
+    activeSlot = -1;
+    uploadedSlots.clear();
+    resultStrip.replaceChildren();
+    resultStrip.hidden = count <= 1;
+    resultMeta.hidden = true;
+    paintCanvas("loading", `正在生成 ${count} 张…`);
 
-    const slots: BatchSlot[] = [];
     for (let i = 0; i < count; i += 1) {
-      const slot = document.createElement("div");
-      slot.className = "ai-result-slot";
-      slot.dataset.state = "pending";
-      const wrap = document.createElement("div");
-      wrap.className = "slot-image-wrap loading";
-      wrap.textContent = `第 ${i + 1} 张`;
-      const info = document.createElement("div");
-      info.className = "slot-info";
-      info.textContent = "排队等待…";
-      slot.append(wrap, info);
-      resultGrid.appendChild(slot);
-      slots.push({
+      const thumb = document.createElement("button");
+      thumb.type = "button";
+      thumb.className = "ai-thumb";
+      thumb.dataset.state = "pending";
+      thumb.textContent = String(i + 1);
+      thumb.setAttribute("aria-label", `查看第 ${i + 1} 张`);
+      const slot: BatchSlot = {
         index: i,
         requestId: crypto.randomUUID(),
-        el: slot,
-        imgWrap: wrap,
-        info,
+        thumb,
+        state: "pending",
         url: null,
-      });
+        meta: "",
+        error: "",
+        prompt,
+      };
+      thumb.addEventListener("click", () => selectSlot(i));
+      resultStrip.appendChild(thumb);
+      slots.push(slot);
     }
+    selectSlot(0);
 
     const tasks = slots.map((slot) =>
       fetch("/api/ai-image/generate", {
@@ -839,57 +1003,39 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           };
           if (typeof payload.balance === "number") setBalance(payload.balance);
           if (!response.ok || !payload.url) {
-            slot.el.dataset.state = "failed";
-            slot.imgWrap.classList.remove("loading");
-            slot.imgWrap.textContent = "❌";
-            slot.info.textContent =
+            slot.state = "failed";
+            slot.error =
               payload.error?.slice(0, 60) ?? "生成失败（积分已退回）";
+            syncThumb(slot);
+            if (activeSlot === slot.index) selectSlot(slot.index);
             return;
           }
+          slot.state = "done";
           slot.url = payload.url;
-          slot.el.dataset.state = "done";
-          slot.imgWrap.classList.remove("loading");
-          slot.imgWrap.replaceChildren();
-          const img = document.createElement("img");
-          img.src = payload.url;
-          img.alt = `第 ${slot.index + 1} 张`;
-          img.loading = "lazy";
-          img.addEventListener("click", () => window.open(payload.url!, "_blank"));
-          slot.imgWrap.appendChild(img);
-          const actions = document.createElement("div");
-          actions.className = "slot-actions";
-          const open = document.createElement("a");
-          open.href = payload.url;
-          open.target = "_blank";
-          open.rel = "noopener";
-          open.textContent = "原图";
-          actions.appendChild(open);
-          const upload = document.createElement("button");
-          upload.type = "button";
-          upload.textContent = galleryCheck.checked ? "上传图库中…" : "上传到图库";
-          upload.disabled = Boolean(galleryCheck.checked);
-          if (galleryCheck.checked) {
-            void uploadToGallery(payload.url!, prompt, slot.index, upload, null);
-          } else {
-            upload.addEventListener("click", () => {
-              upload.disabled = true;
-              upload.textContent = "上传中…";
-              void uploadToGallery(payload.url!, prompt, slot.index, upload, null);
-            });
-          }
-          const meta = document.createElement("span");
-          meta.className = "slot-info";
-          meta.textContent =
+          slot.meta =
             `${payload.providerName ?? ""} · ${payload.pointsCost ?? "–"} 积分` +
             (payload.note ? ` · ${payload.note}` : "");
-          slot.info.append(meta);
-          slot.el.querySelector(".slot-info")?.after(actions);
+          syncThumb(slot);
+          // 当前画布还在等待时，哪张先好就先显示哪张
+          if (
+            activeSlot === slot.index ||
+            slots[activeSlot]?.state === "pending"
+          ) {
+            selectSlot(slot.index);
+          }
+          if (galleryCheck.checked) {
+            void uploadToGallery(slot.url!, prompt, slot.index).then((ok) => {
+              if (!ok) return;
+              uploadedSlots.add(slot.index);
+              if (activeSlot === slot.index) renderMeta(slot);
+            });
+          }
         })
         .catch(() => {
-          slot.el.dataset.state = "failed";
-          slot.imgWrap.classList.remove("loading");
-          slot.imgWrap.textContent = "❌";
-          slot.info.textContent = "网络异常，请稍后重试。";
+          slot.state = "failed";
+          slot.error = "网络异常，请稍后重试。";
+          syncThumb(slot);
+          if (activeSlot === slot.index) selectSlot(slot.index);
         }),
     );
 
@@ -898,6 +1044,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     genTimer = undefined;
     generating = false;
     btn.disabled = false;
+    // 当前显示的那张失败时，自动切到第一张成功的图
+    const firstDone = slots.find((s) => s.state === "done");
+    if (firstDone && slots[activeSlot]?.state !== "done") {
+      selectSlot(firstDone.index);
+    } else if (!firstDone) {
+      paintCanvas("failed", "本次没有生成成功的图片，积分已退回。");
+      renderMeta(null);
+    }
     const done = slots.filter((s) => s.url).length;
     setStatus(
       done === count
@@ -912,7 +1066,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     prompt: string,
     index: number,
     button?: HTMLButtonElement,
-  ) {
+  ): Promise<boolean> {
     try {
       const blob = await (await fetch(url, { credentials: "same-origin" })).blob();
       const bitmap = await createImageBitmap(blob);
@@ -952,13 +1106,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         } | null;
         throw new Error(payload?.error ?? `上传失败（HTTP ${response.status}）`);
       }
-      if (button) button.textContent = "已上传到图库 ✓";
+      if (button) button.textContent = "已上传图库 ✓";
       setStatus("已上传到站内图库。");
+      return true;
     } catch (error) {
-      if (button) button.disabled = false;
+      if (button) {
+        button.disabled = false;
+        button.textContent = "上传到图库";
+      }
       setStatus(
         error instanceof Error ? error.message : "图库上传失败。",
       );
+      return false;
     }
   }
 
