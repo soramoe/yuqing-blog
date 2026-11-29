@@ -254,12 +254,10 @@ export async function uploadGalleryImage(
       { error: "只有站长可以使用专用上传入口。" },
     );
   }
-  if (mode === "public" && identity.isAdmin) {
-    return createUploadJson(409, {
-      error: "站长请使用专用图库上传入口。",
-      adminUploadUrl: "/admin/gallery/",
-    });
-  }
+  // 站长在前台入口上传时按 admin 处理：直接通过审核、不占匿名配额。
+  // 以前这里返回 409 让站长去 /admin/gallery/，但生图页「上传到图库」调的正是
+  // 前台入口，结果站长的图一张也传不进来（会被 409 挡掉且提示语藏在状态行里）。
+  const effectiveMode: "public" | "admin" = identity.isAdmin ? "admin" : mode;
 
   let form: FormData;
   try {
@@ -327,7 +325,7 @@ export async function uploadGalleryImage(
   }
 
   let quotaUsed = 0;
-  if (mode === "public") {
+  if (effectiveMode === "public") {
     const quota = await reserveQuota(env.DB, identity, date);
     if (!quota) {
       return createUploadJson(429, {
@@ -346,7 +344,7 @@ export async function uploadGalleryImage(
   const now = Date.now();
   const id = crypto.randomUUID();
   const status: GalleryUploadStatus =
-    mode === "admin" ? "approved" : "pending";
+    effectiveMode === "admin" ? "approved" : "pending";
   const storageBucket =
     visibility === "private" ? env.MEDIA_PRIVATE_BUCKET : env.MEDIA_BUCKET;
   const storageKeys =
@@ -393,7 +391,7 @@ export async function uploadGalleryImage(
         id,
         baseName,
         title,
-        mode,
+        effectiveMode,
         status,
         visibility,
         visibility === "private",
@@ -405,8 +403,8 @@ export async function uploadGalleryImage(
         originalHeight,
         now,
         now,
-        mode === "admin" ? identity.userId : null,
-        mode === "admin" ? now : null,
+        effectiveMode === "admin" ? identity.userId : null,
+        effectiveMode === "admin" ? now : null,
       )
       .run();
   } catch {
@@ -414,7 +412,7 @@ export async function uploadGalleryImage(
       await env.MEDIA_BUCKET.delete(uploadedPublicKeys);
     if (uploadedPrivateKeys.length > 0)
       await env.MEDIA_PRIVATE_BUCKET.delete(uploadedPrivateKeys);
-    if (mode === "public") {
+    if (effectiveMode === "public") {
       await releaseQuota(env.DB, identity.subjectKey, date);
     }
     return createUploadJson(500, { error: "图片保存失败，请稍后重试。" });
@@ -426,7 +424,7 @@ export async function uploadGalleryImage(
     baseName,
     width: originalWidth,
     height: originalHeight,
-    source: mode,
+    source: effectiveMode,
     status,
     visibility,
     hasPrivatePreview: visibility === "private",
@@ -435,7 +433,7 @@ export async function uploadGalleryImage(
   return createUploadJson(201, {
     item,
     quota:
-      mode === "public"
+      effectiveMode === "public"
         ? {
             ...(await getUploadQuota(env.DB, identity)),
             dailyLimit: identity.dailyLimit,
@@ -443,7 +441,7 @@ export async function uploadGalleryImage(
             remaining: Math.max(0, identity.dailyLimit - quotaUsed),
           }
         : null,
-    requiresReview: mode === "public",
+    requiresReview: effectiveMode === "public",
   });
 }
 

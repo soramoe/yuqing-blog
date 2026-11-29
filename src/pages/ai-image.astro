@@ -1380,14 +1380,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         credentials: "same-origin",
         body: data,
       });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        item?: { status?: string };
+      } | null;
       if (!response.ok) {
-        const payload = (await response.json().catch(() => null)) as {
-          error?: string;
-        } | null;
         throw new Error(payload?.error ?? `上传失败（HTTP ${response.status}）`);
       }
-      if (button) button.textContent = "已提交图库";
-      setStatus("已提交到站内图库，审核通过后公开。");
+      // 站长上传直接 approved，普通用户是 pending，提示要分开
+      const approved = payload?.item?.status === "approved";
+      if (button) button.textContent = approved ? "已上传图库" : "已提交审核";
+      setStatus(
+        approved
+          ? "已上传到站内图库，已公开。"
+          : "已提交到站内图库，审核通过后公开。",
+      );
       return true;
     } catch (error) {
       if (button) {

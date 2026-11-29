@@ -22,30 +22,47 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "请先登录。", code: "auth" }, 401);
   }
 
-  const result = await env.DB.prepare(
-    `SELECT j.id, j.status, j.prompt, j.points_cost AS pointsCost,
-            j.error_message AS errorMessage, j.width, j.height,
-            j.created_at AS createdAt,
-            a.r2_key IS NOT NULL AS hasAsset
-     FROM image_job j
-     LEFT JOIN image_asset a ON a.job_id = j.id
-     WHERE j.user_id = ? AND j.feature = 'image_studio'
-       AND j.status <> 'deleted'
-     ORDER BY j.created_at DESC
-     LIMIT 60`,
-  )
-    .bind(session.user.id)
-    .all<{
-      id: string;
-      status: string;
-      prompt: string;
-      pointsCost: number;
-      errorMessage: string | null;
-      width: number | null;
-      height: number | null;
-      createdAt: number;
-      hasAsset: number;
-    }>();
+  let result: D1Result<{
+    id: string;
+    status: string;
+    prompt: string;
+    pointsCost: number;
+    errorMessage: string | null;
+    width: number | null;
+    height: number | null;
+    createdAt: number;
+    hasAsset: number;
+  }>;
+  try {
+    result = await env.DB.prepare(
+      `SELECT j.id, j.status, j.prompt, j.points_cost AS pointsCost,
+              j.error_message AS errorMessage, a.width, a.height,
+              j.created_at AS createdAt,
+              a.r2_key IS NOT NULL AS hasAsset
+       FROM image_job j
+       LEFT JOIN image_asset a ON a.job_id = j.id
+       WHERE j.user_id = ? AND j.feature = 'image_studio'
+         AND j.status <> 'deleted'
+       ORDER BY j.created_at DESC
+       LIMIT 60`,
+    )
+      .bind(session.user.id)
+      .all<{
+        id: string;
+        status: string;
+        prompt: string;
+        pointsCost: number;
+        errorMessage: string | null;
+        width: number | null;
+        height: number | null;
+        createdAt: number;
+        hasAsset: number;
+      }>();
+  } catch (error) {
+    // 之前缺列名时这里直接抛 500、前端只显示「加载失败」，排查全靠猜
+    console.error("list image jobs failed", error);
+    return json({ error: "读取生图记录失败，请稍后重试。" }, 500);
+  }
 
   const items = result.results.map((row) => ({
     id: row.id,

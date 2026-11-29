@@ -416,6 +416,20 @@ anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是�
 
 **遗留**：若将来章节插画被路由到英文优先适配器（当前无此类供应商启用），服务端的兜底翻译会把这段**多行结构化** prompt 交给「1~2 句自然语言」的翻译系统提示词，结构可能被压扁。接英文模型时需要为 `story_chapter` 单独设计英文 prompt，而不是复用通用翻译。
 
+## 7.14 站长反馈：历史页看不到图 / 传不进图库（两个真 bug）
+
+**一、`/my-images/` 永远加载失败**
+`/api/ai-image/mine` 的 SQL 写的是 `j.width, j.height`，但 `image_job` 根本没有这两列，尺寸存在 `image_asset`。SQLite 直接抛 `no such column: j.width`，接口 500，前端只会显示「加载失败，请刷新重试」或一直停在「正在加载…」。这个页面从 `f486a94` 上线起就没工作过，不是数据丢失。
+
+修复：改成 `a.width, a.height`（`LEFT JOIN image_asset` 本来就有）；并给查询包上 `try/catch` + `console.error`，以后再出错能在 Functions 日志里看到，前端显示可读错误而不是靠猜。生产用同一条 SQL 验证：返回 6 行（5 成功 1 失败），`hasAsset` 与 `image_asset` 一致。
+
+**二、站长的图传不进图库**
+`uploadGalleryImage()` 里原来有一条：`if (mode === "public" && identity.isAdmin) → 409「站长请使用专用图库上传入口」`。但生图页「上传到图库」调的**正是**前台 public 入口，所以站长每点一次都被 409 拒绝，错误只落在状态行一闪而过，表现为「怎么都传不进去」。数据可作证：`gallery_upload` 最新记录停在 **2026-11-06**，之后一条都没有。
+
+修复：前台入口识别到站长身份时按 admin 处理（新增 `effectiveMode`），直接 `status=approved`、`source=admin`、不占每日 5 张配额；普通用户与匿名仍是 `pending`、走配额、需要审核。前端按返回的 `item.status` 分成两种提示：「已上传到站内图库，已公开。」/「已提交到站内图库，审核通过后公开。」
+
+**遗留（未修，会影响观感）**：`/my-images/` 是 `<img src="/api/image/asset/{id}">` 直接加载**原图**，实测单张 PNG 6.6MB，5 张就是 33MB，移动端会长时间空白——即使接口修好，用户仍可能觉得「看不到图」。缩略图需要 Cloudflare Images 绑定或在生成时另存小图，本轮未做；临时缓解只能靠浏览器的 `loading="lazy"`。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
