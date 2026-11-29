@@ -17,11 +17,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     <div id="login-card" class="ai-card" hidden>
       <h2>登录后才能使用</h2>
-      <p class="ai-muted">
+      <p class="ai-muted" id="login-hint">
         生图消耗积分，只有登录用户可以画。登录后每天签到还能攒积分。
       </p>
       <div class="ai-actions">
         <a class="button button-primary" href="/login/">去登录</a>
+        <button type="button" class="button" id="guest-start" hidden>
+          先免费试用
+        </button>
         <a class="text-link" href="/points/">了解积分 <span aria-hidden="true">→</span></a>
       </div>
     </div>
@@ -35,6 +38,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <span id="price-chip" class="ai-chip" hidden>
           单张 <strong id="price-value">–</strong> 积分
           <span id="price-hd-hint" class="ai-price-muted"></span>
+        </span>
+        <span id="guest-chip" class="ai-chip" hidden>
+          游客体验 · 今日剩 <strong id="guest-left">–</strong> 次
         </span>
         <a href="/my-images/" class="ai-chip ai-link">我的生图历史 →</a>
       </div>
@@ -57,7 +63,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               <textarea id="prompt" rows="3" maxlength="800" required placeholder="例如：一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼"></textarea>
             </label>
             <p id="send-lang" class="ai-send-lang" hidden></p>
-            <div class="ai-translate">
+            <div class="ai-translate" id="translate-block">
               <div class="ai-translate-head">
                 <button type="button" id="translate-btn" class="ai-translate-btn">
                   翻译成英文
@@ -113,7 +119,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 </select>
               </label>
             </div>
-            <label>
+            <label id="ref-field">
               参考图（可选，上传后按参考图+提示词生图；火山方舟模型支持）
               <input id="ref-image" type="file" accept="image/png,image/jpeg,image/webp" hidden />
               <span
@@ -371,6 +377,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     color: var(--muted);
     letter-spacing: 0.01em;
   }
+  /* 游客模式下清晰度/张数被锁定：灰化让「不能点」一眼可见 */
+  #gen-form select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
   .ai-send-lang[data-lang="en"] {
     color: var(--accent);
   }
@@ -626,6 +637,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <script>
   import { uploadImageUrlToGallery } from "../lib/gallery-upload-client";
+  import { getGuestFingerprint } from "../lib/guest-fingerprint";
 
   interface ModelInfo {
     id: string;
@@ -651,6 +663,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   const $ = (id: string) => document.getElementById(id);
   const loginCard = $("login-card") as HTMLElement;
+  const loginHint = $("login-hint") as HTMLElement;
+  const guestStart = $("guest-start") as HTMLButtonElement;
+  const guestChip = $("guest-chip") as HTMLElement;
+  const guestLeft = $("guest-left") as HTMLElement;
   const app = $("app") as HTMLElement;
   const badge = $("service-badge") as HTMLElement;
   const miniStatus = $("service-badge-mini") as HTMLElement;
@@ -668,12 +684,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const batchSelect = $("batch") as HTMLSelectElement;
   const ratioSelect = $("ratio") as HTMLSelectElement;
   const refInput = $("ref-image") as HTMLInputElement;
+  const refField = $("ref-field") as HTMLElement;
   const refDrop = $("ref-drop") as HTMLElement;
   const refPreview = $("ref-preview") as HTMLElement;
   const refThumb = refPreview.querySelector("img") as HTMLImageElement;
   const refClear = refPreview.querySelector("[data-ref-clear]") as HTMLButtonElement;
   const galleryCheck = $("gallery-check") as HTMLInputElement;
   const translateBtn = $("translate-btn") as HTMLButtonElement;
+  const translateBlock = $("translate-block") as HTMLElement;
   const translatePanel = $("translate-panel") as HTMLElement;
   const translateHint = $("translate-hint") as HTMLElement;
   const translateMeta = $("translate-meta") as HTMLElement;
@@ -705,9 +723,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let englishEdited = false;
   let translatedSource: string | null = null;
   let translating = false;
+  // 游客模式：未登录但站长开了免费体验；只能 1K、单张、不能用参考图与图库上传
+  let guestMode = false;
+  let guestRemaining: number | null = null;
 
   // 1K/2K 分别计价：清晰度切换时同步更新价格提示
   const renderPrice = () => {
+    // 游客免费，显示「单张 450 积分」只会误导
+    if (guestMode) {
+      priceChip.hidden = true;
+      return;
+    }
     const hd = qualitySelect.value === "hd";
     const base = pointsCost ?? 0;
     const high = pointsHd ?? base;
@@ -729,7 +755,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     if (value === null) return;
     balance = value;
     balanceValue.textContent = String(balance);
-    balanceChip.hidden = false;
+    // 游客没有积分账户，接口回的 0 不是「余额 0」，不要显示
+    balanceChip.hidden = guestMode;
   };
 
   const setBadge = (
@@ -890,6 +917,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         pointsHd?: number;
         cooldownSeconds?: number;
         models?: ModelInfo[];
+        guest?: { enabled: boolean; dailyLimit: number };
       };
       pointsCost = data.points;
       pointsHd =
@@ -1120,6 +1148,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   function applyModelLanguageHint() {
+    if (guestMode) {
+      showTranslateHint("游客模式不支持自动翻译，登录后可用。");
+      translateBtn.disabled = true;
+      updateSendLang();
+      return;
+    }
     if (currentModel()?.prefersEnglish) {
       showTranslateHint("当前模型英文优先：不填英文框就发送中文原文。");
       updateSendLang();
@@ -1208,6 +1242,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       setStatus("先选择一个模型。");
       return;
     }
+    // 游客身份：指纹在提交时才取，失败直接拦住，避免服务端把请求当成无标识流量
+    let guestFp = "";
+    if (guestMode) {
+      guestFp = await getGuestFingerprint();
+      if (!guestFp) {
+        setStatus("当前浏览器不支持免费体验，请登录后再使用。");
+        return;
+      }
+    }
     // 先占位，翻译期间重复点击会被开头的 generating 判断挡掉
     generating = true;
     btn.disabled = true;
@@ -1218,7 +1261,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const ok = await requestTranslation();
       english = ok ? effectiveEnglish() : "";
     }
-    const count = Number(batchSelect.value);
+    const count = guestMode ? 1 : Number(batchSelect.value);
     const startedAt = Date.now();
     genTimer = window.setInterval(() => {
       const elapsed = Math.round((Date.now() - startedAt) / 1000);
@@ -1270,6 +1313,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           quality: qualitySelect.value,
           aspectRatio: ratioSelect.value,
           init_image: refDataUrl ?? undefined,
+          guest_fp: guestFp || undefined,
         }),
       })
         .then(async (response) => {
@@ -1282,21 +1326,30 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             url?: string;
             providerName?: string;
             note?: string;
+            guestRemaining?: number;
           };
           if (typeof payload.balance === "number") setBalance(payload.balance);
+          // 游客每张生成后服务端会回传剩余次数，直接更新顶部徽标
+          if (typeof payload.guestRemaining === "number") {
+            guestRemaining = payload.guestRemaining;
+            guestLeft.textContent = String(payload.guestRemaining);
+            guestChip.hidden = false;
+          }
           if (!response.ok || !payload.url) {
             slot.state = "failed";
             slot.error =
-              payload.error?.slice(0, 60) ?? "生成失败（积分已退回）";
+              payload.error?.slice(0, 60) ??
+              (guestMode ? "生成失败（免费次数已退回）" : "生成失败（积分已退回）");
             syncThumb(slot);
             if (activeSlot === slot.index) selectSlot(slot.index);
             return;
           }
           slot.state = "done";
           slot.url = payload.url;
-          slot.meta =
-            `${payload.providerName ?? ""} · ${payload.pointsCost ?? "–"} 积分` +
-            (payload.note ? ` · ${payload.note}` : "");
+          slot.meta = guestMode
+            ? `${payload.providerName ?? ""} · 免费体验`
+            : `${payload.providerName ?? ""} · ${payload.pointsCost ?? "–"} 积分` +
+              (payload.note ? ` · ${payload.note}` : "");
           syncThumb(slot);
           // 当前画布还在等待时，哪张先好就先显示哪张
           if (
@@ -1331,14 +1384,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     if (firstDone && slots[activeSlot]?.state !== "done") {
       selectSlot(firstDone.index);
     } else if (!firstDone) {
-      paintCanvas("failed", "本次没有生成成功的图片，积分已退回。");
+      paintCanvas(
+        "failed",
+        guestMode ? "没有生成成功，免费次数已退回。" : "本次没有生成成功的图片，积分已退回。",
+      );
       renderMeta(null);
     }
     const done = slots.filter((s) => s.url).length;
     setStatus(
-      done === count
-        ? `全部完成（${done}/${count}）`
-        : `完成 ${done}/${count}，失败部分积分已退回。`,
+      guestMode
+        ? done > 0
+          ? `完成 · 今日还可免费生成 ${guestRemaining ?? "–"} 次`
+          : "没有生成成功，免费次数已退回。"
+        : done === count
+          ? `全部完成（${done}/${count}）`
+          : `完成 ${done}/${count}，失败部分积分已退回。`,
     );
     void refreshService();
   });
@@ -1377,6 +1437,52 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   // ---------- 初始化 ----------
+  // 未登录访客进入免费体验：把高成本、需要账号的选项全部关掉，
+  // 服务端还会再拦一次（2K、参考图、图库上传、自动翻译都不对游客开放）。
+  function enterGuestMode(dailyLimit: number) {
+    guestMode = true;
+    guestRemaining = dailyLimit;
+    loginCard.hidden = true;
+    app.hidden = false;
+    guestChip.hidden = false;
+    guestLeft.textContent = String(dailyLimit);
+    setBalance(null);
+    balanceChip.hidden = true;
+    priceChip.hidden = true;
+
+    batchSelect.value = "1";
+    batchSelect.disabled = true;
+    qualitySelect.value = "standard";
+    qualitySelect.disabled = true;
+    refInput.disabled = true;
+    refField.hidden = true;
+    translateBlock.hidden = true;
+    galleryCheck.checked = false;
+    galleryCheck.disabled = true;
+    galleryCheck.closest("label")?.setAttribute("hidden", "");
+    translateBtn.disabled = true;
+    // 历史与积分都属于账号，游客点进去只会被要求登录
+    document
+      .querySelectorAll<HTMLElement>(".ai-statusbar .ai-link")
+      .forEach((el) => {
+        el.hidden = true;
+      });
+
+    if (guestRemaining <= 0) {
+      setStatus("今天的免费次数已经用完，登录后可用积分继续生成。");
+    } else {
+      setStatus(`游客模式：每天可免费生成 ${dailyLimit} 次（1K 单张）。`);
+    }
+    void refreshService();
+    updateSendLang();
+    window.setInterval(() => void refreshService(), 30_000);
+  }
+
+  guestStart.addEventListener("click", () => {
+    const limit = Number(guestLeft.dataset.limit ?? "1") || 1;
+    enterGuestMode(limit);
+  });
+
   async function init() {
     const session = await fetch("/api/auth/get-session", {
       credentials: "same-origin",
@@ -1386,6 +1492,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .catch(() => null);
 
     if (!session?.user) {
+      // 未登录也要问一次配置，决定是否展示「先免费试用」
+      const config = await fetch("/api/ai-image/generate", {
+        headers: { Accept: "application/json" },
+      })
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+      const guest = config?.guest as
+        | { enabled?: boolean; dailyLimit?: number }
+        | undefined;
+      if (guest?.enabled) {
+        const limit = Math.max(1, Number(guest.dailyLimit ?? 1));
+        guestStart.hidden = false;
+        guestLeft.dataset.limit = String(limit);
+        loginHint.textContent = `每天可免费生成 ${limit} 次（1K 单张）。登录后可用积分生成 2K、批量出图并保存记录。`;
+      }
       loginCard.hidden = false;
       statusEl.hidden = true;
       return;

@@ -19,6 +19,14 @@ import {
   isApiFailure,
   loadRecentAttemptOutcomes,
 } from "../../../src/lib/image-health";
+import {
+  createGuestGate,
+  guestActiveJobs,
+  guestUserId,
+  readGuestFingerprint,
+  takeGuestQuota,
+  type GuestGate,
+} from "../../../src/lib/guest-image";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -101,6 +109,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
     points: settings.studioPoints,
     pointsHd: settings.studioHdPoints,
     cooldownSeconds,
+    // 游客免费体验：只下发开关与每日次数，不下发全站剩余额度等运营数据
+    guest: {
+      enabled: settings.enabled && settings.guestEnabled,
+      dailyLimit: settings.guestDailyLimit,
+    },
     models,
   });
 };
@@ -115,8 +128,15 @@ export const onRequestPost: PagesFunction<Env> = async ({
   }
   const auth = createAuth(env, new URL(request.url));
   const session = await auth.api.getSession({ headers: request.headers });
+  // 未登录不再一律 401：站长开了游客免费体验时，走独立的配额与防刷通道
+  const guestSettings = session?.user ? null : await getImageSettings(env.DB);
   if (!session?.user) {
-    return json({ error: "请先登录后再生图。", code: "auth" }, 401);
+    if (!guestSettings?.guestEnabled) {
+      return json({ error: "请先登录后再生图。", code: "auth" }, 401);
+    }
+    if (!guestSettings.enabled) {
+      return json({ error: "生图功能当前未开放。", code: "disabled" }, 503);
+    }
   }
 
   let payload: unknown;
@@ -155,6 +175,24 @@ export const onRequestPost: PagesFunction<Env> = async ({
     );
   }
 
+  const isGuest = !session?.user;
+  // 游客只放开最低成本档：2K 单价约为 1K 的两倍，参考图会带来十几 MB 的请求体，
+  // 这两个都是刷成本/刷带宽的入口，登录后才开放。
+  if (isGuest) {
+    if (input.quality === "hd") {
+      return json(
+        { error: "免费体验仅支持 1K 标准画质，登录后可使用 2K。", code: "guest_quality" },
+        400,
+      );
+    }
+    if (initImage) {
+      return json(
+        { error: "免费体验不支持参考图，登录后可使用。", code: "guest_init_image" },
+        400,
+      );
+    }
+  }
+
   // 用户自选模型：校验其存在且对生图开放
   const model = safeText(input.model, 80);
   let chosenAdapter = "";
@@ -184,11 +222,46 @@ export const onRequestPost: PagesFunction<Env> = async ({
       ? "参考图已忽略：当前模型不支持图生图。"
       : "";
 
+  // 游客：先确认身份（IP + 浏览器指纹），再原子占用一次免费额度。
+  // 顺序很关键——指纹缺失、在途任务、额度耗尽都要在调供应商之前挡掉。
+  let guestGate: GuestGate | undefined;
+  let guestRemaining: number | undefined;
+  if (isGuest && guestSettings) {
+    const fingerprint = readGuestFingerprint(input.guest_fp);
+    if (!fingerprint) {
+      return json(
+        { error: "浏览器标识缺失，请刷新页面后重试。", code: "guest_fp" },
+        400,
+      );
+    }
+    const gate = await createGuestGate(env, request, fingerprint);
+    const guestId = guestUserId(gate);
+    if ((await guestActiveJobs(env.DB, guestId)) > 0) {
+      return json(
+        { error: "上一张还在生成中，请等它出来再继续。", code: "guest_busy" },
+        429,
+      );
+    }
+    const quota = await takeGuestQuota(env.DB, guestSettings, gate);
+    if (!quota.ok) {
+      return json(
+        {
+          error: quota.error,
+          code: "guest_limit",
+          retryAfter: quota.retryAfterSeconds,
+        },
+        quota.status,
+      );
+    }
+    guestGate = gate;
+    guestRemaining = quota.remaining;
+  }
+
   // 火山方舟 Seedream / 智谱 GLM 原生理解中文，有英文提示词就带上（适配器自行决定用不用），
   // 未带时由 image-service 在「英文优先的适配器」上兜底翻译。
   try {
     const result = await createAndRunImageJob(env, {
-      userId: session.user.id,
+      userId: session?.user.id ?? guestUserId(guestGate as GuestGate),
       requestId,
       feature: "image_studio",
       providerId: model || undefined,
@@ -199,6 +272,7 @@ export const onRequestPost: PagesFunction<Env> = async ({
       quality,
       aspectRatio: ratio,
       permission: "private",
+      guest: guestGate,
     });
     // 未指定模型时由路由器选模型：若最终选到不支持图生图的适配器，同样给出提示
     const note = [
@@ -222,6 +296,8 @@ export const onRequestPost: PagesFunction<Env> = async ({
         providerId: result.providerId,
         providerName: result.providerName,
         note: note || undefined,
+        // 游客：这张之后今天还能免费生成几次（登录用户不下发该字段）
+        guestRemaining,
       },
       201,
     );

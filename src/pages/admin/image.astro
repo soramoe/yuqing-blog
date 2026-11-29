@@ -66,6 +66,13 @@ import "../../styles/admin-story.css";
               <small>把中文提示词翻译成英文再送给模型（GPT 等英文模型需要）；关闭后只发原文，页面上的翻译按钮也会停用。</small>
             </span>
           </label>
+          <label class="admin-story-toggle">
+            <input type="checkbox" data-image-guest-enabled />
+            <span>
+              <strong>游客免费体验</strong>
+              <small>未登录访客可免费生成（仅 1K 单张，不能批量、不能传图库）。按 IP、浏览器指纹、全站总量三层限流；<strong>默认关闭，开启后每次都是真金白银的供应商成本</strong>。</small>
+            </span>
+          </label>
 
           <h3 class="admin-image-section-title">「AI 生图」定价</h3>
           <label>
@@ -102,6 +109,21 @@ import "../../styles/admin-story.css";
             <small>每位用户每天最多生成多少张；0 表示不限制。失败任务同样计数，防止「失败退款后立刻重试」刷额度。</small>
           </label>
           <label>
+            <span>每位游客每日次数</span>
+            <input type="number" min="1" max="50" data-image-guest-daily required />
+            <small>IP 与浏览器指纹各算一层，任一达到该值就拒绝。建议 1~2 次。游客失败会退回次数。</small>
+          </label>
+          <label>
+            <span>全站游客每日总量</span>
+            <input type="number" min="1" max="5000" data-image-guest-total required />
+            <small>所有游客加起来每天最多生成多少张，挡住「换 IP 分布式刷」。按 1K 单价 × 该值就是游客通道的每日成本上限。</small>
+          </label>
+          <label>
+            <span>游客两次生成间隔（秒）</span>
+            <input type="number" min="0" max="3600" data-image-guest-cooldown required />
+            <small>同一访客两次生成之间的冷却时间，挡脚本连点；0 表示不限制。</small>
+          </label>
+          <label>
             <span>每月全站预算（元）</span>
             <input type="number" min="0" max="10000" data-image-monthly-budget required />
             <small>只统计付费供应商的保守成本；<strong>0 表示不限制</strong>，不是「关闭生图」。</small>
@@ -136,6 +158,10 @@ import "../../styles/admin-story.css";
     studioHdPoints: number;
     dailyJobLimit: number;
     userDailyLimit: number;
+    guestEnabled: boolean;
+    guestDailyLimit: number;
+    guestTotalDailyLimit: number;
+    guestCooldownSeconds: number;
     monthlyBudgetCents: number;
   }
 
@@ -185,6 +211,18 @@ import "../../styles/admin-story.css";
   const imageUserDailyInput = document.querySelector<HTMLInputElement>(
     "[data-image-user-daily-limit]",
   );
+  const imageGuestEnabledInput = document.querySelector<HTMLInputElement>(
+    "[data-image-guest-enabled]",
+  );
+  const imageGuestDailyInput = document.querySelector<HTMLInputElement>(
+    "[data-image-guest-daily]",
+  );
+  const imageGuestTotalInput = document.querySelector<HTMLInputElement>(
+    "[data-image-guest-total]",
+  );
+  const imageGuestCooldownInput = document.querySelector<HTMLInputElement>(
+    "[data-image-guest-cooldown]",
+  );
   const imageBudgetInput = document.querySelector<HTMLInputElement>(
     "[data-image-monthly-budget]",
   );
@@ -218,6 +256,18 @@ import "../../styles/admin-story.css";
     }
     if (imageTranslateEnabledInput) {
       imageTranslateEnabledInput.checked = settings.translateEnabled;
+    }
+    if (imageGuestEnabledInput) {
+      imageGuestEnabledInput.checked = settings.guestEnabled;
+    }
+    if (imageGuestDailyInput) {
+      imageGuestDailyInput.value = String(settings.guestDailyLimit);
+    }
+    if (imageGuestTotalInput) {
+      imageGuestTotalInput.value = String(settings.guestTotalDailyLimit);
+    }
+    if (imageGuestCooldownInput) {
+      imageGuestCooldownInput.value = String(settings.guestCooldownSeconds);
     }
     if (imageStandardInput) {
       imageStandardInput.value = String(settings.standardPoints);
@@ -326,6 +376,10 @@ import "../../styles/admin-story.css";
             studioHdPoints: Number(imageStudioHdInput?.value),
             dailyJobLimit: Number(imageDailyInput?.value),
             userDailyLimit: Number(imageUserDailyInput?.value ?? 30),
+            guestEnabled: imageGuestEnabledInput?.checked ?? false,
+            guestDailyLimit: Number(imageGuestDailyInput?.value ?? 1),
+            guestTotalDailyLimit: Number(imageGuestTotalInput?.value ?? 20),
+            guestCooldownSeconds: Number(imageGuestCooldownInput?.value ?? 60),
             monthlyBudgetCents: Math.round(
               Number(imageBudgetInput?.value ?? 0) * 100,
             ),

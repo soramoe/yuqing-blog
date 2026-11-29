@@ -1,4 +1,5 @@
 import { chinaDateKey } from "./points";
+import { refundGuestQuota, type GuestGate } from "./guest-image";
 import {
   getImageSettings,
   listImageProviders,
@@ -29,6 +30,11 @@ export interface CreateImageJobInput {
   quality: ImageQuality;
   aspectRatio?: string;
   permission?: ImagePermission;
+  /**
+   * 游客免费生图：带上配额凭据后，任务不扣积分、图片落公开桶（游客没有登录态，
+   * 私有桶的资产接口会 401，等于生成完自己都看不到）。
+   */
+  guest?: GuestGate;
 }
 
 export interface ImageJobResult {
@@ -339,8 +345,13 @@ export async function createAndRunImageJob(
   )
     ? ((input.aspectRatio ?? "1:1") as (typeof allowedRatios)[number])
     : "1:1";
-  const permission: ImagePermission =
-    input.permission === "public" ? "public" : "private";
+  // 游客没有登录态，私有桶的 /api/image/asset 会 401，等于生成完自己都看不到，
+  // 所以游客任务一律落公开桶（key 是不可猜的 UUID，不是图库索引）
+  const permission: ImagePermission = input.guest
+    ? "public"
+    : input.permission === "public"
+      ? "public"
+      : "private";
   const settings = await getImageSettings(env.DB);
   if (!settings.enabled) {
     throw new ImageServiceError("生图功能当前未开放。", 503);
@@ -482,15 +493,17 @@ export async function createAndRunImageJob(
   // image_studio（AI 生图页）单独计价；其余沿用标准/高清价
   // AI 生图按清晰度分别计价（1K/2K）；章节插画沿用标准/高清价
   // admin_test 是站长诊断用，不扣积分
-  const pointsCost = isAdminTest
-    ? 0
-    : input.feature === "image_studio"
-      ? quality === "hd"
-        ? settings.studioHdPoints
-        : settings.studioPoints
-      : quality === "hd"
-        ? settings.hdPoints
-        : settings.standardPoints;
+  // admin_test 是站长诊断用，不扣积分；游客免费体验同样不扣（无账号可扣）
+  const pointsCost =
+    isAdminTest || input.guest
+      ? 0
+      : input.feature === "image_studio"
+        ? quality === "hd"
+          ? settings.studioHdPoints
+          : settings.studioPoints
+        : quality === "hd"
+          ? settings.hdPoints
+          : settings.standardPoints;
   const now = Date.now();
   try {
     await env.DB.prepare(
@@ -708,13 +721,21 @@ export async function createAndRunImageJob(
             pointsCost,
           )
         : balance;
+    // 游客没有积分，退的是「免费次数」；同样只在抢到收尾权时退一次
+    if (input.guest) await refundGuestQuota(env.DB, input.guest);
     await env.DB.prepare(
       `UPDATE image_job SET balance_after = ?, updated_at = ? WHERE id = ?`,
     )
       .bind(refundedBalance || balance + pointsCost, Date.now(), jobId)
       .run();
     throw new ImageServiceError(
-      pointsCost > 0 ? `${message} 本次生图积分已退回。` : message,
+      `${message}${
+        pointsCost > 0
+          ? " 本次生图积分已退回。"
+          : input.guest
+            ? " 本次免费次数已退回。"
+            : ""
+      }`,
       503,
       refundedBalance || balance + pointsCost,
     );
