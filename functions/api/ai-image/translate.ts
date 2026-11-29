@@ -103,6 +103,17 @@ export const onRequestPost: PagesFunction<Env> = async ({
     );
   }
 
+  // 这张表按「每人每天一行」增长，没有 cron，用 2% 的请求顺手清 14 天前的行
+  if (Math.random() < 0.02) {
+    try {
+      await env.DB.prepare(
+        "DELETE FROM image_translate_usage WHERE day < date('now', '-14 days')",
+      ).run();
+    } catch {
+      // 清理失败不影响本次翻译
+    }
+  }
+
   const result = await translateImagePrompt(env, prompt, {
     style,
     timeoutMs: 15_000,

@@ -103,6 +103,20 @@ export async function takeFreeTrialQuota(
     .run();
   if (!taken.meta.changes) return { ok: false, reason: "exhausted" };
 
+  // 表按「每人每天一行」增长，不清理会无限膨胀。这里做概率性懒清理
+  // （没有 cron，2% 的请求顺手删 14 天前的行，成本只多一条 DELETE）。
+  if (Math.random() < 0.02) {
+    try {
+      await db
+        .prepare(
+          "DELETE FROM image_free_trial_usage WHERE day < date('now', '-14 days')",
+        )
+        .run();
+    } catch {
+      // 清理失败不影响本次占用
+    }
+  }
+
   const used = await usedToday(db, day, userId);
   return { ok: true, remaining: Math.max(0, dailyLimit - used) };
 }
