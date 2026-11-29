@@ -135,6 +135,7 @@ Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内�
 - 注意：远端 `main` 当时已被定时任务推到 `4fbd902 chore(deals): 更新来源巡检状态`，本地 main 落后 1 个提交，直接 push 被拒；`git fetch` + `git merge origin/main` 后得到合并提交 **`cb448a4`**（只带 `src/data/deals-status.json` 的巡检数据变化）。
 - `npm run build` 本地通过（pagefind 索引 19 页）。
 - Pages 生产部署 `f4e6b604-b7da-4e12-bb4e-f097d0eea063`，source `cb448a4`，状态 **success**（2026-11-29T01:25:10Z ≈ 北京时间 09:25）。
+- 文档补记提交 `52a70d0 docs: 记录 11-29 上线执行结果…`，生产部署 `7fdb2cbf-bb18-47ed-a8cb-b96fb8ed2859`（source `52a70d0`）**Active**；特性分支已 ff 到同一提交并推送，两边一致。
 
 **D1 迁移（先代码、后迁移，顺序已遵守）**
 
