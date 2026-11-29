@@ -1331,6 +1331,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             url?: string;
             providerName?: string;
             note?: string;
+            width?: number;
+            height?: number;
           };
           if (typeof payload.balance === "number") setBalance(payload.balance);
           if (!response.ok || !payload.url) {
@@ -1343,11 +1345,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           }
           slot.state = "done";
           slot.url = payload.url;
+          // 把真实像素写进信息行：1K/2K 差别在文件里，页面上图片被 CSS 缩放，
+          // 不写出来用户只能靠猜
+          const pixels =
+            payload.width && payload.height
+              ? `${payload.width}×${payload.height} · `
+              : "";
           // pointsCost 为 0 表示这张走的是免费试用额度
           slot.meta =
             payload.pointsCost === 0
-              ? `${payload.providerName ?? ""} · 免费试用`
-              : `${payload.providerName ?? ""} · ${payload.pointsCost ?? "–"} 积分` +
+              ? `${pixels}${payload.providerName ?? ""} · 免费试用`
+              : `${pixels}${payload.providerName ?? ""} · ${payload.pointsCost ?? "–"} 积分` +
                 (payload.note ? ` · ${payload.note}` : "");
           syncThumb(slot);
           // 当前画布还在等待时，哪张先好就先显示哪张

@@ -113,16 +113,25 @@ const base64Bytes = (value: string) => {
   return bytes;
 };
 
-// 火山 Seedream 尺寸约束：总像素需在 [921600(1280x720), 8294400(2880x2880)] 区间内，超限按面积等比缩放
+// 火山 Seedream 尺寸约束：总像素需在 [921600(1280x720), 8294400(2880x2880)] 区间内
 const seedreamSize = (width?: number, height?: number) => {
   const MIN = 921_600;
   const MAX = 8_294_400;
   const w = Math.max(1, Math.round(width ?? 1024));
   const h = Math.max(1, Math.round(height ?? 1024));
   const area = w * h;
-  const scale =
-    area < MIN ? Math.sqrt(MIN / area) : area > MAX ? Math.sqrt(MAX / area) : 1;
-  return `${Math.round(w * scale)}x${Math.round(h * scale)}`;
+  // 超界要缩放，且必须朝「安全方向」取整：放大用 ceil、缩小用 floor。
+  // 用四舍五入会在边界上翻车——1K 的 21:9（1344x576）放大后是 1466.6x628.5，
+  // 各自 round 得到 1466x628=920648，比下限少 952 像素，方舟直接 400。
+  if (area < MIN) {
+    const scale = Math.sqrt(MIN / area);
+    return `${Math.ceil(w * scale)}x${Math.ceil(h * scale)}`;
+  }
+  if (area > MAX) {
+    const scale = Math.sqrt(MAX / area);
+    return `${Math.floor(w * scale)}x${Math.floor(h * scale)}`;
+  }
+  return `${w}x${h}`;
 };
 
 // 智谱 GLM-Image 尺寸约束：512–2048 且为 32 的整数倍
@@ -175,6 +184,68 @@ const detectContentType = (bytes: Uint8Array, fallback = "") => {
     return "image/webp";
   }
   return fallback.startsWith("image/") ? fallback : "image/png";
+};
+
+// 从返回的图片字节里读出真实像素。只覆盖供应商实际会返回的三种格式，
+// 读不出来时返回 null，由调用方回退到请求尺寸。
+const readImageSize = (
+  bytes: Uint8Array,
+): { width: number; height: number } | null => {
+  // PNG：IHDR 的宽高固定在第 16/20 字节
+  if (
+    bytes.length >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset);
+    const width = view.getUint32(16);
+    const height = view.getUint32(20);
+    return width && height ? { width, height } : null;
+  }
+  // JPEG：逐段跳到 SOF，段内依次是 长度(2) 精度(1) 高(2) 宽(2)
+  if (bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let index = 2;
+    while (index + 9 < bytes.length) {
+      if (bytes[index] !== 0xff) {
+        index += 1;
+        continue;
+      }
+      const marker = bytes[index + 1];
+      // 无长度字段的标记：SOI、TEM、RST0-RST7
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) {
+        index += 2;
+        continue;
+      }
+      const length = (bytes[index + 2] << 8) | bytes[index + 3];
+      if (length < 2) break;
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      ) {
+        const height = (bytes[index + 5] << 8) | bytes[index + 6];
+        const width = (bytes[index + 7] << 8) | bytes[index + 8];
+        return width && height ? { width, height } : null;
+      }
+      index += 2 + length;
+    }
+  }
+  // WebP：VP8X 扩展头里是 canvas 宽高（各 3 字节小端，存的是 实际值-1）
+  if (
+    bytes.length >= 30 &&
+    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP" &&
+    String.fromCharCode(...bytes.slice(12, 16)) === "VP8X"
+  ) {
+    const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
+    const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
+    return { width, height };
+  }
+  return null;
 };
 
 const normalizeBinary = async (
@@ -236,21 +307,15 @@ const normalizeBinary = async (
       true,
     );
   }
-  // auto 尺寸模式：调用方未传宽高时，从 PNG IHDR 头直接读出真实尺寸
-  let finalWidth = width;
-  let finalHeight = height;
-  if ((!finalWidth || !finalHeight) && detectContentType(bytes) === "image/png") {
-    if (bytes.length >= 24) {
-      const view = new DataView(bytes.buffer, bytes.byteOffset);
-      finalWidth = view.getUint32(16);
-      finalHeight = view.getUint32(20);
-    }
-  }
+  // 真实尺寸优先：供应商会按自己的取整规则/最小像素约束调整尺寸
+  // （GLM 会把 1560 取到 1568，Seedream 会把低于 921600 像素的 21:9 放大），
+  // 直接把请求值写进 image_asset 会让历史页显示一个不存在的分辨率。
+  const real = readImageSize(bytes);
   return {
     bytes,
     contentType: detectContentType(bytes, contentType),
-    width: finalWidth || width || 1024,
-    height: finalHeight || height || 1024,
+    width: real?.width || width || 1024,
+    height: real?.height || height || 1024,
   };
 };
 
@@ -356,8 +421,10 @@ async function generateWithDashScope(
   const endpoint = baseUrl.endsWith("/multimodal-generation/generation")
     ? baseUrl
     : `${baseUrl.replace(/\/+$/, "")}/api/v1/services/aigc/multimodal-generation/generation`;
+  // 比例选「自动」时没有宽高，按清晰度补默认值，否则 2K 会静默退回 1024
+  const fallbackSize = request.quality === "hd" ? 1536 : 1024;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55_000);
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -382,7 +449,7 @@ async function generateWithDashScope(
         parameters: {
           negative_prompt: request.negativePrompt || undefined,
           n: 1,
-          size: `${request.width ?? 1024}*${request.height ?? 1024}`,
+          size: `${request.width ?? fallbackSize}*${request.height ?? fallbackSize}`,
           prompt_extend: false,
           watermark: false,
         },
@@ -483,8 +550,10 @@ async function generateWithOpenAiImages(
   const endpoint = baseUrl.endsWith("/images/generations")
     ? baseUrl
     : `${baseUrl.replace(/\/+$/, "")}/images/generations`;
+  // 比例选「自动」时没有宽高，按清晰度补默认值，否则 2K 会静默退回 1024
+  const fallbackSize = request.quality === "hd" ? 1536 : 1024;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 55_000);
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(endpoint, {
@@ -501,7 +570,7 @@ async function generateWithOpenAiImages(
         // 英文优先的适配器（含将来的 GPT 图像模型）：有译文就用译文，没有就回退原文
         prompt: request.englishPrompt?.trim() || request.prompt,
         negative_prompt: request.negativePrompt || undefined,
-        image_size: `${request.width ?? 1024}x${request.height ?? 1024}`,
+        image_size: `${request.width ?? fallbackSize}x${request.height ?? fallbackSize}`,
         batch_size: 1,
         num_inference_steps: request.quality === "hd" ? 35 : 20,
       }),
