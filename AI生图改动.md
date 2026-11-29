@@ -2,7 +2,7 @@
 
 > **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。
 > **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。
-> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）。
+> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）。
 > **密钥零容忍**：本文不含任何密钥。云端模型密钥在 D1 `image_provider.api_key` / Pages 环境变量。
 
 ---
@@ -176,10 +176,31 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 2. 登录后台 `/admin/ai-config/` 用「模型测试」分别测方舟与 GLM → 确认结果里 `providerName` 就是所选项（修复前恒为优先级最高的方舟）。
 3. 前台真实出图一张（1K）确认扣 450 积分、R2 落图正常。
 
+## 7.6 2026-11-29 09:4x 生图页画布改版（commit `cd813f8`）
+
+**背景（两个用户可见问题）**
+
+1. 右侧结果区原来是 `repeat(auto-fill, minmax(200px, 1fr))` 的卡片网格，单张图被 `auto-fill` 塞进约 200px 的格子里，看起来「图太小」；且 `.slot-image-wrap { aspect-ratio:1 }` + `object-fit:cover` 会把 16:9 / 9:16 裁成方图。
+2. 「生成后上传到站内图库（公开可见）」勾选框错位：`.ai-form label { display: grid }` 与 `.ai-gallery-check { flex-direction: row !important }` 冲突——grid 容器上 `flex-direction` 不生效，勾选框单独占一行浮在文字上方。
+
+**改动（`src/pages/ai-image.astro`，纯前端，不动 API/积分）**
+
+- 结果区改为「画布 + 缩略图条」两段结构：`#result-canvas`（flex 居中，`min-height:260px`、`max-height:72vh`）+ `#result-strip`（`hidden`，仅批量 >1 张时出现）。
+- 图片按原比例完整显示：`max-width:100% / max-height:72vh / width:auto / height:auto / object-fit:contain`，宽度撑满右侧栏、高度由图片决定，不再被裁成方图；点击图片打开原图。竖图（9:16）受 72vh 限制，居中显示、不裁切、不撑破面板。
+- 缩略图切换：批量 1-4 张时下方出现 64px 缩略图，点击切换画布显示，当前项 `aria-current="true"` 高亮；生成中显示序号，失败显示 ❌。
+- 出图信息与操作下移到画布下方 `#result-meta`（`供应商 · 积分 · note` + 「打开原图 / 上传到图库」），只针对当前显示的那一张。勾了自动上传则逐张后台上传，成功后按钮变「已上传图库 ✓」并禁用（手动上传成功也会记入 `uploadedSlots`，切走再切回仍是已上传态）。
+- 生成中状态：画布显示 spinner + 「第 N 张生成中…」；某张先完成且当前画布仍在等待时，自动切到先完成的那张；全部结束后若当前这张失败，自动切到第一张成功的；全失败则画布显示 ❌ 与「本次没有生成成功的图片，积分已退回。」
+- 勾选框修复：`.ai-gallery-check { display: flex !important; flex-direction: row !important; }`，勾选框与文字同一行、垂直居中。
+- 动态创建的节点（`img` / spinner / `.ai-thumb` / `.ai-canvas-actions`）样式全部写进 `<style is:global>`——JS 创建的元素拿不到 `data-astro-cid`，放作用域样式里等于没写（§9 第一条坑）。
+
+**验证方式**：当时没有站长会话，且按用户要求不真实出图，改为「构建产物 + 无头 Edge 截图」校对：读 `dist/ai-image/index.html`，去掉脚本、解开 `#app` 的 `hidden`，注入 16:9 / 9:16 假图与 3 个缩略图后截图，确认画布贴合图片、竖图不裁切、缩略图与操作条位置正确、勾选框与文字同行。
+
+> 备注：`addToHistory()`（本次会话缩略图）目前是死代码，没有调用点；如需「本次会话」区可直接接上。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
-src/pages/ai-image.astro          生图页（左右布局工作台，~860 行）
+src/pages/ai-image.astro          生图页（左右布局工作台，右侧「画布 + 缩略图条」，~1130 行）
 src/pages/my-images.astro         我的生图历史
 src/pages/notifications.astro     站内信
 src/pages/admin/index.astro       后台首页仪表盘（站点/生图/小说状态 + 最近调用，60s 自动刷新）
@@ -201,7 +222,8 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 
 ## 9. 已踩过的坑（改代码前必读）
 
-- **Astro 作用域样式**：JS 动态创建的元素拿不到 `data-astro-cid`，样式必须放 `<style is:global>`；`global.css` 顶部已有 `[hidden] { display:none !important }`（状态行隐藏靠它）。
+- **Astro 作用域样式**：JS 动态创建的元素拿不到 `data-astro-cid`，样式必须放 `<style is:global>`；`global.css` 顶部已有 `[hidden] { display:none !important }`（状态行隐藏靠它）。生图页的画布图片、spinner、缩略图、操作按钮全部依赖这条（§7.6）。
+- **别在 grid 上改 `flex-direction`**：`.ai-form label` 是 `display:grid`，给某个 label 加 `flex-direction: row !important` 不会生效，只会让子元素继续按行堆叠——图库勾选框曾因此浮在文字上方。要横排就整条改成 `display:flex`。
 - **后台脚本选择器**：用 `data-*` 属性 + `querySelector`，别混用 `getElementById`（公告管理页曾因此「正在验证权限…」卡死）。
 - **火山方舟**：原生中文 prompt 直传、`response_format:"b64_json"`、`watermark:false`；错误详情读取必须 `(await response.text().catch(()=>"")).slice(0,100)`（括号别丢）。
 - **已下线的 Colab 坑**（Monaco 改格子、ngrok 头、SDXL 拟人词）随 2026-11-29 移除，仅需在 git 历史中查阅。
