@@ -574,6 +574,44 @@ ALTER TABLE image_job ADD COLUMN is_free_trial INTEGER NOT NULL DEFAULT 0;
 - 游客时代已生成的图仍在公开桶，不追溯删除。
 - 免费额度不吃 `image_provider_usage` 的预算？会吃——免费单同样走供应商、同样记成本，这正是必须设全站每日总量的原因。
 
+## 7.18 2026-11-29 13:2x 生图链路体检：修掉一个鉴权绕过（commit `77dbd08` + `a985bce`）
+
+站长要求「修复 AI 生图产生的 bug，保持最佳状态」，于是把整条链路重新过了一遍。生产近 7 天 13 条 failed 全是 11-28 的 Colab 遗留（`Colab GPU 服务无法连接`），不是新问题；11-29 的 `glm-image` / `ark-seedream` / `gpt-image` 都成功。
+
+### 严重：新增/删除供应商接口没有鉴权
+
+`functions/api/admin/image/index.ts` 里 `authorize()` 返回 `{ response }`（失败）或 `{ session }`（成功），但 `onRequestPost`（新增供应商）与 `onRequestDelete` 写成了：
+
+```ts
+if ("error" in authorized) return authorized.error;  // 永远为假
+```
+
+`"error" in {response}` 恒为 `false`，于是**未登录、非管理员都能新增/删除供应商**。危害不是「读不到数据」，而是可以插入一条 `adapter=openai-images`、`base_url=攻击者服务器`、`priority` 最小的供应商——一旦路由选中它，用户的提示词与出图请求会被发到第三方。已改为 `"response" in authorized`，并给这两个方法补上 Origin 校验（`authorize` 内部本来也有，双保险）。
+
+> 根因是两个 `authorize` 契约并存：`admin/image/models.ts` 自己的 `authorize` 返回 `{ error }`，`index.ts` 的返回 `{ response }`。**以后改管理接口先看该文件里 authorize 的返回结构**，别照抄隔壁文件的判断。
+
+线上验证：无 cookie `POST /api/admin/image` → 401「请先登录。」，`DELETE` 同样 401（修复前 POST 会一路执行到参数校验并返回 400）。
+
+### 免费额度占用挪到兜底翻译之后
+
+原先 `takeFreeTrialQuota` 在「限额检查之后、兜底翻译之前」调用。翻译最长要等 8 秒，这期间任何异常（虽然 `translateImagePrompt` 内部已吞错，但 DB、超时、实例中断仍可能）都会让用户白掉一次免费次数——失败退款只覆盖「任务已写入 `image_job`」之后的路径。现已移到翻译之后、`pointsCost` 计算之前。
+
+### 历史页免费单显示「0 积分」
+
+`/api/ai-image/mine` 现在返回 `isFreeTrial`，`/my-images/` 的卡片显示「免费试用」而不是「0 积分」（`points_cost=0` 只在免费试用时出现，但直接看数字容易被当成计费错误）。
+
+### 两张计数表的膨胀
+
+`image_free_trial_usage`、`image_translate_usage` 都是「每人每天一行」，没有 cron，只增不减。现在用 2% 的请求顺手 `DELETE ... WHERE day < date('now','-14 days')`，失败不影响主流程。按 1000 活跃用户估算每年多 36 万行，删旧行后稳定在当前活跃量级。
+
+### 顺带核对过、确认没问题的点
+
+- `image_job` 的 17 列 / 15 个占位符 / 15 个 bind 一一对应（历史坑：加列漏 `?` 会全站 500）；
+- `is_free_trial` 全表无 NULL（`NOT NULL DEFAULT 0` 加列生效），今日用量查询返回 0；
+- 原子占位再测一次：同一条 UPSERT 首次 `changes=1`、第二次 `changes=0`（额度守住）；
+- 前端三个页面的 DOM id 与 `data-*` 选择器全部存在，无「删了变量没删引用」的 null 风险；
+- 构建产物里已无 `guestMode` / `getGuestFingerprint` 残留，`freeTrial` 逻辑正常打包。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -606,6 +644,7 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **Astro 作用域样式**：JS 动态创建的元素拿不到 `data-astro-cid`，样式必须放 `<style is:global>`；`global.css` 顶部已有 `[hidden] { display:none !important }`（状态行隐藏靠它）。生图页的画布图片、spinner、缩略图、操作按钮全部依赖这条（§7.6）。
 - **别在 grid 上改 `flex-direction`**：`.ai-form label` 是 `display:grid`，给某个 label 加 `flex-direction: row !important` 不会生效，只会让子元素继续按行堆叠——图库勾选框曾因此浮在文字上方。要横排就整条改成 `display:flex`。
 - **后台脚本选择器**：用 `data-*` 属性 + `querySelector`，别混用 `getElementById`（公告管理页曾因此「正在验证权限…」卡死）。
+- **管理接口的 authorize 契约**：`functions/api/admin/image/index.ts` 的 `authorize` 返回 `{ response }`（失败用 `authorized.response`），而 `admin/image/models.ts` 的返回 `{ error }`（失败用 `authorized.error`）。判断写错不会报错，只会**静默放行**——`index.ts` 的 POST/DELETE 曾因此允许匿名新增/删除供应商（§7.18）。新增管理接口前，先看本文件 `authorize` 的 `return` 到底返回什么。
 - **火山方舟**：原生中文 prompt 直传、`response_format:"b64_json"`、`watermark:false`；错误详情读取必须 `(await response.text().catch(()=>"")).slice(0,100)`（括号别丢）。
 - **已下线的 Colab 坑**（Monaco 改格子、ngrok 头、SDXL 拟人词）随 2026-11-29 移除，仅需在 git 历史中查阅。
 - **前后端字段脱节**：页面新增字段（`init_image`、新比例）必须同步改 `functions/api/ai-image/generate.ts` 的白名单/解析，脚本层 `image-service.ts` 支持不代表 API 层会转发——曾因此让参考图和 6 种比例静默失效。改页面表单时先看 API 的入参白名单。
