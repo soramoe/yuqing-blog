@@ -256,23 +256,28 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 站长要求：模型名后面不再跟「· 在线」，模型是否在线、是否配置正确、接口是否报错，全部由页面顶部的服务状态灯表达。
 
-**状态灯三态（`#service-badge`）**
+**状态灯三态（`#service-badge`）——跟随「当前选中的模型」**
 
-| 灯 | 条件 | 颜色 | 依据 |
+> 重要口径：**不是整体聚合**。下拉里已不显示状态，如果灯按“只要有一个模型正常就亮绿”来算，用户选中一个坏模型也会看到绿灯。所以灯 = `selectedModelId` 对应模型的 `status`；其他模型的情况只在 `title` 里附带（「另有 N 个模型可用」/「其他 N 个模型也异常」）。切换模型会立即重算灯与提示语。
+
+| 灯 | 当前模型状态 | 颜色 | 依据 |
 |---|---|---|---|
-| `● 服务在线` | 至少一个模型 `status=ready` | 绿 | 配置齐全且最近一次调用没有接口错误 |
-| `● 服务异常` | 没有可用模型，或模型全部未配置 | 琥珀 | `isProviderConfigured()` 为假（缺 API key / base_url），或 `image_studio` 下没有任何启用供应商 |
-| `● 服务离线` | 模型最近一次调用失败于接口侧错误，或全部处于冷却 | 红 | `image_attempt.error_code` ∈ `quota-exhausted`（余额/额度）、`rate-limited`（线路堵塞）、`provider-unavailable`、`timeout`、`invalid-response`；或 `cooldown_until` 未到 |
+| `● 服务在线` | `ready` | 绿 | 配置齐全且最近一次调用没有接口错误 |
+| `● 服务异常` | `unconfigured`，或没有任何可用模型 | 琥珀 | `isProviderConfigured()` 为假（缺 API key / base_url），或 `image_studio` 下没有启用供应商 |
+| `● 服务离线` | `error` 或 `cooldown` | 红 | `image_attempt.error_code` ∈ `quota-exhausted`（余额/额度）、`rate-limited`（线路堵塞）、`provider-unavailable`、`timeout`、`invalid-response`；或该模型 `cooldown_until` 未到 |
 
 **实现**
 
 - 新增 `src/lib/image-health.ts`：`loadRecentAttemptOutcomes(db)` 取**近 30 分钟**每个供应商**最近一次** `image_attempt` 结果（按时间倒序去重，成功会覆盖失败，故障自愈不用手工清）；`isApiFailure()` 判定是否属于接口侧错误。
-- `GET /api/ai-image/generate` 的每个 model 状态优先级改为 **未配置 > 接口报错(`error`) > 冷却 > 正常**，并新增 `error` 状态值；`listImageProviders` 与 attempt 查询用 `Promise.all` 并行，不增加串行延迟。
-- 前端 `renderModels()` 只输出 `m.name`，删掉 `statusLabel` 映射；`refreshService()` 按上表聚合三态，`setBadge` 多传一个 `detail` 写进 `title`（悬停可看原因）；移动端 mini 状态同步为 在线 / 异常 / 离线。
-- 当前模型接口异常时，`modelHint` 追加「 · 接口异常，建议先换模型」；冷却时仍提示「冷却中，稍后可生成」。
+- `GET /api/ai-image/generate` 的每个 model 状态优先级为 **未配置 > 接口报错(`error`) > 冷却 > 正常**，新增 `error` 状态值，并下发 `cooldownUntil` 供页面算该模型的剩余冷却分钟；`listImageProviders` 与 attempt 查询用 `Promise.all` 并行，不增加串行延迟。
+- 前端 `renderModels()` 只输出 `m.name`，删掉 `statusLabel` 映射；`updateServiceBadge()` 按**当前选中模型**给灯（`title` 里带其他模型概况），`currentStatusMessage()` 给状态行文案；`modelSelect` 的 `change` 会调用两者，切模型立刻看到该模型的真实状态。
+- `refreshService()` 每 30 秒刷新一次模型状态（生成结束也会刷一次），但**生成中不覆盖**「已等待 N 秒」的进度文案。
+- 当前模型接口异常时，`modelHint` 追加「 · 接口异常，建议先换模型」；冷却时提示「冷却中，稍后可生成」。
 - 迁移 `0033_attempt_created_index.sql` 给 `image_attempt(created_at DESC)` 建索引——状态灯每次进页面都要查这个时间窗，避免随记录增长变全表扫描（已执行并登记）。
 
-**验证**：`npm run build` 通过；用构建产物注入三种状态截图核对——绿色「服务在线」、琥珀「服务异常」（下拉隐藏）、红色「服务离线」，模型下拉均只显示名字。部署后线上 `GET /api/ai-image/generate` 返回 `ark-seedream` / `glm-image` 均 `ready`，页面脚本含三态文案且已无 `statusLabel`。**线上真实故障态未人为制造**（不往生产 `image_attempt` 插假失败记录），逻辑依据是 `error_code`，等下次接口真报错时可在页面直接观察。
+**验证**：`npm run build` 通过；用构建产物注入当前模型的三种状态截图核对——绿色「服务在线」、琥珀「服务异常」（下拉隐藏）、红色「服务离线」（含「另有 1 个模型可用」的 title），模型下拉均只显示名字。线上 `GET /api/ai-image/generate` 返回 `ark-seedream` / `glm-image` 均 `ready` 且带 `cooldownUntil`。**线上真实故障态未人为制造**（不往生产 `image_attempt` 插假失败记录），逻辑依据是 `error_code`，等下次接口真报错时可在页面直接观察。
+
+> 演进备注：本功能第一版（`89a9a0d`）是**整体聚合**（任一模型 ready 即绿灯），站长追问后改为**跟随当前选中模型**（同一提交链的后续提交），别再按旧口径理解。
 
 ## 8. 文件地图（全部相对仓库根）
 
@@ -316,7 +321,7 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **云端供应商 base_url**：后台可能填基础地址，也可能填完整 `/images/generations`（方舟行就是完整地址）；适配器统一走 `imagesEndpoint()` 拼接，别再手写 `${base}/images/generations`。
 - **Workers AI 返回结构不统一**：`env.AI.run()` 对纯文本模型返回 `{ response }`，对 chat 模板可能返回 OpenAI 结构 `choices[0].message.content`；两种都要解析，否则拿到空串会被误判成翻译失败。实测 REST 调 `llama-3.3-70b-instruct-fp8-fast` 返回的是 OpenAI 结构（`model` 字段还会显示成 `...-sd` 别名），模型名仍按原 id 传。
 - **翻译只是增强，不能阻断生图**：任何失败/超时都回退原文并照常生成；超时预算要按「总时长」算，别让 70B 和 8B 各等一个完整超时。`english_prompt` 只在真拿到译文时写入，别把中文塞进去冒充。
-- **服务灯看的是真实调用结果，不是配置**：`GET /api/ai-image/generate` 的 `status` 现在有 `ready / cooldown / unconfigured / error` 四值，`error` 来自近 30 分钟 `image_attempt` 里最近一次的 `error_code`（`quota-exhausted` 余额、`rate-limited` 限流、`provider-unavailable` 连不上、`timeout`、`invalid-response`）。一个成功调用会立刻覆盖故障，不用人工清；不要用 `enabled` 或有无密钥来判断“在线”，那只是配置层。新增状态值记得同步前端 `ModelInfo` 联合类型与 `refreshService()` 的三态聚合。
+- **服务灯看的是真实调用结果，不是配置**：`GET /api/ai-image/generate` 的 `status` 现在有 `ready / cooldown / unconfigured / error` 四值，`error` 来自近 30 分钟 `image_attempt` 里最近一次的 `error_code`（`quota-exhausted` 余额、`rate-limited` 限流、`provider-unavailable` 连不上、`timeout`、`invalid-response`）。一个成功调用会立刻覆盖故障，不用人工清；不要用 `enabled` 或有无密钥来判断“在线”，那只是配置层。**灯跟随当前选中模型，不要改回“任一模型可用就亮绿”的整体聚合**——那样选中坏模型仍显示绿灯；其他模型情况放 `title`。新增状态值记得同步前端 `ModelInfo` 联合类型与 `updateServiceBadge()` 分支。
 
 ## 10. 常用验证命令
 

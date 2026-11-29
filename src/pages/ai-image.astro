@@ -621,6 +621,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     model: string;
     adapter: string;
     status: "ready" | "cooldown" | "offline" | "unconfigured" | "error";
+    cooldownUntil?: number | null;
     supportsInitImage?: boolean;
     prefersEnglish?: boolean;
   }
@@ -679,6 +680,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let pointsHd: number | null = null;
   let models: ModelInfo[] = [];
   let selectedModelId: string | null = null;
+  // 总开关状态，服务灯要跟着它显示「生图未开放」
+  let serviceEnabled = true;
   let refDataUrl: string | null = null;
   let generating = false;
   let genTimer: number | undefined;
@@ -745,8 +748,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     if (!usable.length) {
       modelSelect.hidden = true;
       modelHint.hidden = true;
-      setBadge("busy", "● 服务异常", "模型的接口或密钥尚未正确配置。");
-      setStatus("模型尚未完成配置，请联系站长。");
       return;
     }
     modelSelect.hidden = false;
@@ -773,10 +774,88 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       : "";
   }
 
+  // 服务灯跟随「当前选中的模型」，而不是整体聚合：
+  // 下拉里已经不显示状态了，如果灯还按整体算，选中一个坏模型也会亮绿灯。
+  function updateServiceBadge() {
+    if (!serviceEnabled) {
+      setBadge("busy", "● 生图未开放", "站长暂时关闭了生图功能。");
+      return;
+    }
+    const usable = models.filter((m) => m.status !== "unconfigured");
+    if (!usable.length) {
+      setBadge(
+        "busy",
+        "● 服务异常",
+        models.length
+          ? "模型尚未完成配置（缺密钥或接口地址）。"
+          : "没有任何启用的生图模型。",
+      );
+      return;
+    }
+    const current =
+      models.find((m) => m.id === selectedModelId) ?? usable[0];
+    const others = usable.filter((m) => m.id !== current.id);
+    const othersReady = others.filter((m) => m.status === "ready").length;
+    const othersDown = others.filter(
+      (m) => m.status === "error" || m.status === "cooldown",
+    ).length;
+    const extra = othersReady
+      ? `；另有 ${othersReady} 个模型可用`
+      : othersDown
+        ? `；其他 ${othersDown} 个模型也异常`
+        : "";
+    if (current.status === "ready") {
+      setBadge("online", "● 服务在线", `${current.name}：可正常生成${extra}`);
+    } else if (current.status === "cooldown") {
+      const mins = current.cooldownUntil
+        ? Math.max(1, Math.ceil((current.cooldownUntil - Date.now()) / 60000))
+        : 0;
+      setBadge(
+        "offline",
+        "● 服务离线",
+        `${current.name}：连续失败冷却中${mins ? `（约 ${mins} 分钟）` : ""}${extra}`,
+      );
+    } else if (current.status === "error") {
+      setBadge(
+        "offline",
+        "● 服务离线",
+        `${current.name}：接口报错（余额不足、限流或线路堵塞）${extra}`,
+      );
+    } else {
+      setBadge("busy", "● 服务异常", `${current.name}：尚未完成配置${extra}`);
+    }
+  }
+
+  // 状态灯下方的提示语，同样只描述当前选中的模型
+  function currentStatusMessage() {
+    if (!serviceEnabled) return "站长暂时关闭了生图功能。";
+    if (!models.length) return "模型尚未完成配置，请联系站长。";
+    if (!models.some((m) => m.status !== "unconfigured")) {
+      return "模型尚未完成配置，请联系站长。";
+    }
+    const current = models.find((m) => m.id === selectedModelId);
+    if (!current) return "选择模型，填好提示词，点「开始生成」。";
+    if (current.status === "error") {
+      return "当前模型接口异常（余额不足、限流或线路堵塞），可先换一个模型。";
+    }
+    if (current.status === "cooldown") {
+      const mins = current.cooldownUntil
+        ? Math.max(1, Math.ceil((current.cooldownUntil - Date.now()) / 60000))
+        : 0;
+      return `当前模型冷却中${mins ? `（约 ${mins} 分钟）` : ""}，可先换一个模型或稍后再试。`;
+    }
+    if (current.status === "unconfigured") {
+      return "当前模型尚未完成配置，请联系站长。";
+    }
+    return "选择模型，填好提示词，点「开始生成」。";
+  }
+
   modelSelect.addEventListener("change", () => {
     selectedModelId = modelSelect.value;
     renderModels();
     applyModelLanguageHint();
+    updateServiceBadge();
+    if (!generating) setStatus(currentStatusMessage());
     // 切到英文优先的模型时，有描述就顺手翻一次，省一次点击
     if (
       currentModel()?.prefersEnglish &&
@@ -804,48 +883,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         typeof data.pointsHd === "number" ? data.pointsHd : data.points;
       renderPrice();
       models = data.models ?? [];
+      serviceEnabled = data.enabled;
       renderModels();
       applyModelLanguageHint();
-      if (!data.enabled) {
-        setBadge("busy", "● 生图未开放");
-        setStatus("站长暂时关闭了生图功能。");
-        return;
-      }
-      const anyReady = models.some((m) => m.status === "ready");
-      const anyApiError = models.some(
-        (m) => m.status === "error" || m.status === "cooldown",
-      );
-      const allCooldown =
-        models.length > 0 && models.every((m) => m.status === "cooldown");
-      if (anyReady) {
-        setBadge("online", "● 服务在线");
-        setStatus("选择模型，填好提示词，点「开始生成」。");
-      } else if (!models.length) {
-        setBadge("busy", "● 服务异常", "没有任何可用的生图模型。");
-        setStatus("模型尚未完成配置，请联系站长。");
-      } else if (allCooldown) {
-        const secs = data.cooldownSeconds ?? 0;
-        setBadge(
-          "offline",
-          "● 服务离线",
-          "模型连续失败进入冷却保护，冷却结束后自动恢复。",
-        );
-        setStatus(
-          `模型接口连续失败，进入冷却保护${secs ? `（约 ${Math.ceil(secs / 60)} 分钟）` : ""}，稍后自动恢复。`,
-        );
-      } else if (anyApiError) {
-        setBadge(
-          "offline",
-          "● 服务离线",
-          "模型接口返回错误：余额不足、限流或线路不可用。",
-        );
-        setStatus(
-          "模型接口异常（余额不足、限流或线路堵塞），稍后会自动重试。",
-        );
-      } else {
-        setBadge("busy", "● 服务异常", "模型的接口或密钥尚未正确配置。");
-        setStatus("模型尚未完成配置，请联系站长。");
-      }
+      updateServiceBadge();
+      // 生成中别用状态灯文案覆盖「已等待 N 秒」的进度提示
+      if (!generating) setStatus(currentStatusMessage());
     } catch {
       setBadge("busy", "● 服务异常", "状态接口请求失败。");
     }

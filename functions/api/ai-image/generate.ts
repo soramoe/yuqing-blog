@@ -81,6 +81,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         model: p.model,
         adapter: p.adapter,
         status,
+        // 单个模型的冷却截止时间：页面据此显示「当前模型冷却约 N 分钟」
+        cooldownUntil: p.cooldownUntil ?? null,
         supportsInitImage: providerSupportsInitImage(p.adapter),
         prefersEnglish: providerPrefersEnglish(p.adapter),
       };
