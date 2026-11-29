@@ -1117,7 +1117,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       englishInput.value = payload.english;
       englishEdited = false;
       translatedSource = prompt;
-      translateMeta.textContent = `已翻译 · ${payload.engine ?? "workers-ai"} · ${(
+      translateMeta.textContent = `已翻译 · 用时 ${(
         (payload.ms ?? 0) / 1000
       ).toFixed(1)} 秒`;
       showTranslateHint("英文会随请求一起发给模型，可手动修改。");
