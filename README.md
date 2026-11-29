@@ -92,7 +92,7 @@ STORY_AI_MODEL=deepseek-flash
 
 生图开关、积分定价、每日限额与月度预算在 `/admin/image/` 管理；供应商适配器、API 密钥绑定与用量在 `/admin/ai-config/` 管理。云端模型密钥可以直接绑定在 D1 `image_provider`，也可以使用 Pages 环境变量（见 `.dev.vars.example`）。
 
-部署本次 Colab 移除改动时，先发布代码，再依次执行：
+部署本次 Colab 移除改动时，先发布代码，再依次执行（**已于 2026-11-29 在生产执行完毕**，以下命令留作备查/重建环境）：
 
 ```powershell
 pnpm exec wrangler d1 execute yuqing-auth --remote --file migrations/0030_remove_colab.sql

@@ -1,8 +1,8 @@
-# AI 生图改动（2026-11-28 交接文档，2026-11-29 更新）
+# AI 生图改动（2026-11-28 交接文档，2026-11-29 09:30 更新：已上线）
 
 > **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。
 > **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。
-> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**。
+> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）。
 > **密钥零容忍**：本文不含任何密钥。云端模型密钥在 D1 `image_provider.api_key` / Pages 环境变量。
 
 ---
@@ -11,9 +11,9 @@
 
 用户在 `/ai-image/`（登录 + 积分墙）提交中文提示词 → `POST /api/ai-image/generate` 预扣积分并落 `image_job` → `src/lib/image-service.ts` 调 `image-router.ts` 按 **features 白名单** 选择供应商适配器 → 云端适配器出图 → 存 R2 `ai/images/` → 失败自动退积分。
 
-## 0.5 2026-11-29：Colab 已完全移除（当前状态以此节为准）
+## 0.5 2026-11-29：Colab 已完全移除（**已上线**，当前状态以此节为准）
 
-Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内信与定时探活 Worker 已整体下线。**下文与 Colab 相关的内容仅作历史记录。**
+Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内信与定时探活 Worker 已整体下线，代码、迁移、环境变量均已在生产落地（详见 §7.5）。**下文与 Colab 相关的内容仅作历史记录。**
 
 - 适配器：仅保留 `workers-ai` / `dashscope-images` / `openai-images` / `ark-images` / `bigmodel-image`（`IMAGE_PROVIDER_ADAPTERS`）。`colab-sdxl` 已从类型、路由、后台新增表单和前台模型列表中移除；后台供应商列表与 PATCH 也会过滤/拒绝对应的遗留行。
 - 已删除：`src/lib/translate.ts`、`src/lib/system-notify.ts`、`functions/api/ai-image/queue.ts`、`functions/api/ai-image/health.ts`、`colab-probe-worker/`，以及 `IMAGE_COLAB_URL` / `IMAGE_COLAB_KEY` / `IMAGE_TRANSLATE_API_KEY` 环境变量。
@@ -69,6 +69,8 @@ Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内�
 
 **后台首页仪表盘（2026-11-28 傍晚）**：`ddd5ae7` + `29960af` + `9041a14`（供应商徽标以探活结果为准，Colab 离线时不再误显示「就绪」）。去掉与 AdminNav 重复的 8 张入口卡片，改为运行状态：站点在线+API 延迟、生图总开关、互动小说插画开关、Colab 探活；生图面板（今日任务/成功失败、1K·2K 单价、本月预算、供应商状态）；互动小说面板（站点 Key、回合积分/上限、试玩额度）；最近 8 次生图调用。数据来自 `/api/admin/status`、`/api/admin/image`、`/api/ai-image/generate`、`/api/story/status`，60 秒自动刷新。注意动态 DOM 样式必须写在 `<style is:global>`。
 
+**2026-11-29 提交（Colab 移除 + 上线）**：`3154fb2` 移除适配器/排队插队/翻译链路 → `fce38b0` 移除前台与后台 Colab 入口 → `a2f2b43` 新增 0030/0031 迁移 → `b1fc55d` 记录移除与上线顺序 → `a47afcc` README 补现状 → `3da5dad` **修复后台模型测试忽略 `providerId`** → `cb448a4` 合入远端 deals 巡检后的 main 合并提交（生产部署点）。
+
 > 同日另有 deals 数据巡检合并（PR #2 等），与生图无关。
 
 ## 4. 今天完成但不在 git 里的改动
@@ -93,20 +95,22 @@ Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内�
 | cloudflare-workers-ai | workers-ai | @cf/black-forest-labs/flux-1-schnell | **0** | story_chapter, admin_test | EMPTY（env 兜底） |
 | qwen-image | dashscope-images | qwen-image-2.1-turbo | **0** | story_chapter, admin_test | EMPTY |
 | siliconflow-image | openai-images | Qwen/Qwen-Image | **0** | story_chapter, admin_test | EMPTY |
-| colab-sdxl | colab-sdxl | sd_xl_base_1.0 | **0**（0030 迁移后停用，行保留供历史关联） | image_studio, admin_test | EMPTY（环境变量已移除） |
+| colab-sdxl | colab-sdxl | sd_xl_base_1.0 | **0**（0030 已于 11-29 执行，行保留供历史关联） | image_studio, admin_test, story_chapter | EMPTY（环境变量已从 Pages 删除） |
 | ark-seedream | ark-images | doubao-seedream-5-5-261028 | 1 | **image_studio**, admin_test | **SET** ✅（`base_url` 直接填了完整 `/api/v3/images/generations`） |
 | glm-image | bigmodel-image | glm-image | 1 | **image_studio**, admin_test | **SET** ✅（已绑定智谱密钥） |
 
-`image_setting`（id=global）：`enabled=1`，`story_enabled=0`（站长已在后台关闭互动小说插画），`studio_points=500`，`studio_hd_points=1000`，`standard_points=500`，`hd_points=1000`，`daily_job_limit=100`，`monthly_budget_cents=5000`，`point_value_cents=1`。原 `queue_jump_points=60` 已由迁移 `0031` 删除。
+`image_setting`（id=global，2026-11-29 09:2x 迁移后复核）：`enabled=1`，`story_enabled=0`（站长已在后台关闭互动小说插画），`studio_points=450`，`studio_hd_points=850`，`standard_points=500`，`hd_points=1000`，`daily_job_limit=100`，`monthly_budget_cents=5000`，`point_value_cents=1`。⚠️ 1K/2K 单价已被站长从 500/1000 下调为 **450/850**（原文档写的 500/1000 已过时）；原 `queue_jump_points`（当时值 100）已由迁移 `0031` 删除，`image_setting` 现有 12 列，不含该列。
 
-已开放的三个供应商（colab-sdxl / ark-seedream / glm-image）features 均已追加 `story_chapter`（0028 迁移）。2026-11-29 起 colab-sdxl 停用，实际生图在方舟与 GLM 之间按优先级路由。
+已开放的三个供应商（colab-sdxl / ark-seedream / glm-image）features 均已追加 `story_chapter`（0028 迁移）。2026-11-29 起 colab-sdxl 停用，实际生图只在 **方舟（优先级在前）与 GLM** 之间路由；线上 `GET /api/ai-image/generate` 返回的 `models` 数组也只剩这两个。
 
 ## 6. 端点地图
 
 - **前台**：`GET/POST /api/ai-image/generate`（GET=配置+模型列表；POST=生图）、`GET /api/ai-image/mine`（我的历史）、`POST /api/gallery/upload`（图库上传）；页面 `/ai-image/`、`/my-images`、`/notifications`
 - **后台**（需站长会话）：`GET/PATCH/POST/DELETE /api/admin/image`（settings 与 providers 拆分提交）、`POST /api/admin/image/models`（按 base_url 拉模型列表）、`POST /api/admin/image/cooldown`（清零冷却）；页面 `/admin/`、`/admin/ai-config/`、`/admin/image/`、公告管理页
 
-## 7. 2026-11-29 上线清单（Colab 移除）
+## 7. 2026-11-29 上线清单（Colab 移除）— **已全部执行完成**
+
+> 逐条结果见 §7.5。以下保留为历史清单，便于回溯顺序要求。
 
 1. 部署本批代码（main 推送后自动构建 Pages）。
 2. 远程 D1 执行 `migrations/0030_remove_colab.sql`：停用 `colab-sdxl` 供应商行（可重复执行）。
@@ -116,10 +120,60 @@ Colab SDXL 自建管线、排队/付费插队、提示词翻译、掉线站内�
 6. 验证：
    - 前台 `/ai-image/` 模型下拉只剩方舟 / GLM；
    - 后台首页不再有「Colab 生图服务」卡片；
-   - `GET /api/ai-image/generate` 不再返回 `ok` / `queueJumpPoints` / `failures`；
+   - `GET /api/ai-image/generate` 不再返回 `queueJumpPoints` / `failures`（**`ok` 字段仍在**，它是该接口的成功标志，不是 Colab 遗留）；
    - 后台生图页保存设置成功（确认 INSERT 已不再引用 `queue_jump_points`）。
 
-**已知小 bug（仍未修）**：后台「模型测试」面板会提交 `providerId`，但 `functions/api/admin/image/test.ts` 没有读取它，永远按优先级路由。与 Colab 无关，需要时单独修。
+~~**已知小 bug（仍未修）**：后台「模型测试」面板会提交 `providerId`，但 `functions/api/admin/image/test.ts` 没有读取它，永远按优先级路由。~~
+
+**已修复（2026-11-29，commit `3da5dad`）**：`functions/api/admin/image/test.ts` 现在读取 `providerId`，校验「存在 + `enabled` + 适配器受支持 + features 含 `admin_test`」后传给 `createAndRunImageJob`，未指定时才退回按优先级路由。后台测试面板选哪个模型就测哪个，冷却/未绑密钥等错误由 `image-router` 精确返回。
+
+## 7.5 2026-11-29 09:2x 上线执行记录（本轮，已完成）
+
+**代码（分支 → main → 自动部署）**
+
+- 修复提交：`3da5dad fix(admin): 模型测试按所选供应商出图，不再忽略 providerId`，先推到 `refactor/remove-colab`（触发 Preview 构建），再 `git merge --ff-only` 到 `main`。
+- 注意：远端 `main` 当时已被定时任务推到 `4fbd902 chore(deals): 更新来源巡检状态`，本地 main 落后 1 个提交，直接 push 被拒；`git fetch` + `git merge origin/main` 后得到合并提交 **`cb448a4`**（只带 `src/data/deals-status.json` 的巡检数据变化）。
+- `npm run build` 本地通过（pagefind 索引 19 页）。
+- Pages 生产部署 `f4e6b604-b7da-4e12-bb4e-f097d0eea063`，source `cb448a4`，状态 **success**（2026-11-29T01:25:10Z ≈ 北京时间 09:25）。
+
+**D1 迁移（先代码、后迁移，顺序已遵守）**
+
+| 迁移 | 结果 |
+|---|---|
+| `0030_remove_colab.sql` | 执行成功，`changes=1`；`colab-sdxl.enabled=0`。执行前该行已是 0（此前手工停用过），0030 幂等无副作用 |
+| `0031_drop_queue_jump_points.sql` | 执行成功；`image_setting` 现 12 列，`queue_jump_points` 已不存在（`PRAGMA table_info` 复核） |
+
+- **迁移登记已补齐**：`d1_migrations` 原本只登记到 `0026`（0027-0029 手工执行未登记），本轮用 `INSERT OR IGNORE` 一次性补登记 `0027_glm_image.sql`、`0028_story_image_switch.sql`、`0029_studio_hd_points.sql`、`0030_remove_colab.sql`、`0031_drop_queue_jump_points.sql`（`changes=5`）。**此后 `wrangler d1 migrations apply` 可以正常跑，不会再卡在 0027 重复 INSERT。**
+
+**Pages 环境变量（API 直接改项目配置）**
+
+- 已删除：`IMAGE_COLAB_KEY`、`IMAGE_TRANSLATE_API_KEY`；`IMAGE_COLAB_URL` 本就不存在。
+- 保留：`IMAGE_QWEN_API_KEY`、`IMAGE_SILICONFLOW_API_KEY`（对应适配器仍在代码里，只是供应商行 `enabled=0`，将来重新启用可直接用；如确定不再使用可另行清理）。
+- 其余变量（`BETTER_AUTH_SECRET` / `COMMENT_ADMIN_USER_IDS` / `EMAIL_FROM` / `GITHUB_CLIENT_*` / `RESEND_API_KEY` / `STORY_AI_*`）未动。
+- 操作方式：`PATCH /accounts/{account_id}/pages/projects/yuqing-blog`，`deployment_configs.production.env_vars` 里把目标键置 `null` 即删除（account_id `7403063f14f3cd4b75b4e28bce4db57e`）。
+
+**探活 Worker**
+
+- `GET /accounts/{account_id}/workers/scripts` 返回空数组 —— 账号下**已没有任何 Worker**，`yuqing-probe` 早已不存在，无需删除；其 cron 也随脚本一并消失。
+
+**线上验证（2026-11-29 09:2x）**
+
+```
+curl -sL https://xhz6.com/ai-image/ | grep -c ai-layout      → 1（新版工作台）
+curl -s  https://xhz6.com/api/ai-image/generate              → 200
+  {"ok":true,"enabled":true,"points":450,"pointsHd":850,"cooldownSeconds":0,
+   "models":[{"id":"ark-seedream",...},{"id":"glm-image",...}]}
+   → 只剩方舟 / GLM，无 queueJumpPoints / failures
+curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":"请先登录。"}（端点存在且已带新逻辑）
+```
+
+- 代码层复查：`grep -ri "queue_jump_points|IMAGE_COLAB|IMAGE_TRANSLATE|colab_url"` 在 `src/`、`functions/` 中已无引用（仅 `functions/api/admin/image/index.ts` 一句注释提到 `colab-sdxl` 被过滤）。
+
+**仍需人工点一次（无站长会话，脚本无法代替）**
+
+1. 登录后台 `/admin/image/` 保存一次设置 → 确认不再因 `queue_jump_points` 报 500（代码已无该列引用，理论安全）。
+2. 登录后台 `/admin/ai-config/` 用「模型测试」分别测方舟与 GLM → 确认结果里 `providerName` 就是所选项（修复前恒为优先级最高的方舟）。
+3. 前台真实出图一张（1K）确认扣 450 积分、R2 落图正常。
 
 ## 8. 文件地图（全部相对仓库根）
 
@@ -137,7 +191,7 @@ src/lib/image-providers.ts        5 个适配器（workers-ai / dashscope / open
 src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_POINTS=40 仅为兜底，实际以 D1 为准）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
 functions/api/ai-image/*.ts       generate / mine
-functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）
+functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
 migrations/0023-0031*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points；0030 停用 colab-sdxl，0031 删除 queue_jump_points
 public/_headers                   安全响应头（X-Frame-Options 等）
@@ -153,7 +207,10 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **前后端字段脱节**：页面新增字段（`init_image`、新比例）必须同步改 `functions/api/ai-image/generate.ts` 的白名单/解析，脚本层 `image-service.ts` 支持不代表 API 层会转发——曾因此让参考图和 6 种比例静默失效。改页面表单时先看 API 的入参白名单。
 - **SQL 占位符与列数**：给 `INSERT` 加列时务必同步补 `?`（`015a2b5` 加 `english_prompt` 漏了一个，导致全站生图 500 且无任何日志行）。现象：前端「生图任务创建失败。」、D1 无 job/attempt——先数 VALUES 个数，别怀疑供应商。
 - **排障入口**：D1 `image_job`/`image_attempt` 无记录 = 请求没走到路由（常见于入库失败、参数 400、401/403）；有 attempt 无 asset = 供应商侧失败。`console.error` 已加在入库 catch 里。
-- **迁移顺序与记录**：新代码若 SELECT 了新列，必须**先应用迁移再部署**（老代码忽略新列，反序会 500）；删除列则相反，**先部署不再引用该列的代码，再执行 DROP**（`0031` 即如此）。另外 `d1_migrations` 里**没有 0027**（GLM 那行当时是手工 SQL 写入的），直接跑 `wrangler d1 migrations apply` 会在 0027 重复 INSERT 处失败；后续迁移用 `wrangler d1 execute --remote --file migrations/00xx.sql` 手工执行并自行登记。
+- **迁移顺序与记录**：新代码若 SELECT 了新列，必须**先应用迁移再部署**（老代码忽略新列，反序会 500）；删除列则相反，**先部署不再引用该列的代码，再执行 DROP**（`0031` 即如此）。`d1_migrations` 原本只登记到 `0026`（0027-0029 是手工执行未登记的），2026-11-29 已把 0027-0031 全部 `INSERT OR IGNORE` 补登记，现在 `wrangler d1 migrations apply` 可以正常跑。若再手工执行迁移，记得同步补登记，否则下次 apply 会重复执行。
+- **部署分支与 main 同步**：线上只认 `main`（GitHub 集成 → Pages 自动构建）。特性分支 `refactor/remove-colab` 只出 Preview 环境。`main` 上有定时任务（deals 巡检）会自动提交，push 前先 `git fetch origin`，被拒就用 `git merge origin/main` 合一次再推，别 `--force`。
+- **Pages 环境变量只能走 API**：`wrangler pages secret` 只管 secret，普通 vars 没有 CLI 删除命令；用 `PATCH /accounts/{account_id}/pages/projects/yuqing-blog`，在 `deployment_configs.production.env_vars` 里把键置 `null` 即删除（只写要删的键，不会影响其他变量）。account_id `7403063f14f3cd4b75b4e28bce4db57e`，OAuth token 在 `%APPDATA%\xdg.config\.wrangler\config\default.toml`。
+- **后台「模型测试」指定供应商**：`providerId` 必须校验 `enabled` + 适配器受支持 + features 含 `admin_test`，再交给 `createAndRunImageJob`；否则前端选了模型也会被静默换成优先级最高的供应商（该 bug 于 `3da5dad` 修复）。
 - **云端供应商 base_url**：后台可能填基础地址，也可能填完整 `/images/generations`（方舟行就是完整地址）；适配器统一走 `imagesEndpoint()` 拼接，别再手写 `${base}/images/generations`。
 
 ## 10. 常用验证命令
@@ -162,7 +219,10 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 # 线上生图页是否为新版（应有 ai-layout 标记）
 curl -sL https://xhz6.com/ai-image/ | grep -c ai-layout
 
-# Colab 移除迁移（务必先部署代码；0031 必须在 0030 之后）
+# 线上模型列表（应只剩 ark-seedream / glm-image，且无 queueJumpPoints）
+curl -s https://xhz6.com/api/ai-image/generate
+
+# Colab 移除迁移（已执行完毕，仅备查；务必先部署代码，0031 在 0030 之后）
 npx wrangler d1 execute yuqing-auth --remote --file migrations/0030_remove_colab.sql
 npx wrangler d1 execute yuqing-auth --remote --file migrations/0031_drop_queue_jump_points.sql
 
@@ -172,6 +232,14 @@ npm run build
 # 查远程 D1 供应商状态（colab-sdxl 应为 enabled=0）
 npx wrangler d1 execute yuqing-auth --remote --json --command "SELECT id,adapter,enabled,features FROM image_provider"
 
-# 确认插队积分列已删除（应报 no such column）
-npx wrangler d1 execute yuqing-auth --remote --command "SELECT queue_jump_points FROM image_setting LIMIT 1"
+# 确认插队积分列已删除（应报 no such column，wrangler 会以错误码退出）
+npx wrangler d1 execute yuqing-auth --remote --command "PRAGMA table_info(image_setting)"
+
+# 确认迁移登记完整（应能看到 0027-0031）
+npx wrangler d1 execute yuqing-auth --remote --json --command "SELECT name FROM d1_migrations ORDER BY id"
+
+# Pages 部署状态（生产 Source 应为最新 main 提交且 success）
+npx wrangler pages deployment list --project-name yuqing-blog
 ```
+
+> 后台操作类的验证（保存生图设置、模型测试、真实出图）需要站长会话，无法用脚本代劳，见 §7.5 末尾「仍需人工点一次」。
