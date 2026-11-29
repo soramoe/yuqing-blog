@@ -228,6 +228,8 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 
 **引擎**：`@cf/meta/llama-3.3-70b-instruct-fp8-fast` → 失败/超时降级 `@cf/meta/llama-3.1-8b-instruct` → 仍失败返回空串，调用方回退原文，**绝不阻断生图**。总预算 12s（接口侧 15s），只处理含中文的文本。风格默认 `natural`（自然语言，适合 GPT/Seedream/GLM），预留 `keywords`（SD 系）。
 
+> 已过时：模型链在 §7.10 改为 `llama-4-scout-17b-16e-instruct` → `llama-3.3-70b`，8B 因质量更差被移除，`max_tokens` 提到 700。本节其余内容（接口、适配器、开关、存储）仍然有效。
+
 实测（同账号直接调 Workers AI REST）：输入「一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼」→ `An orange-white cat dressed in ancient official attire stands on a snow-covered Jiangnan stone bridge, holding a glowing red lantern in its paws.`；消耗 8.9 neurons/次（免费额度 1 万/天 ≈ 1100 次）。
 
 **适配器**：新增 `providerPrefersEnglish(adapter)`（目前只有 `openai-images`），并把它请求体里的 `prompt` 改成 `englishPrompt || prompt`。**不改这一行，翻好的英文根本不会生效**——这是接 GPT 前最容易被漏掉的一步。
@@ -278,6 +280,54 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 **验证**：`npm run build` 通过；用构建产物注入当前模型的三种状态截图核对——绿色「服务在线」、琥珀「服务异常」（下拉隐藏）、红色「服务离线」（含「另有 1 个模型可用」的 title），模型下拉均只显示名字。线上 `GET /api/ai-image/generate` 返回 `ark-seedream` / `glm-image` 均 `ready` 且带 `cooldownUntil`。**线上真实故障态未人为制造**（不往生产 `image_attempt` 插假失败记录），逻辑依据是 `error_code`，等下次接口真报错时可在页面直接观察。
 
 > 演进备注：本功能第一版（`89a9a0d`）是**整体聚合**（任一模型 ready 即绿灯），站长追问后改为**跟随当前选中模型**（同一提交链的后续提交），别再按旧口径理解。
+
+## 7.10 2026-11-29 11:1x 翻译质量复核：换主模型 + 修 system prompt + 否定项兜底（commit `734e56e`）
+
+站长追问「你确定 Workers AI 能翻译准确中文吗」，于是用**生产同一套 system prompt、同参数**（`max_tokens 420`、`temperature 0.25`）直接打 Workers AI REST，拿 6 条难句做对照。结论：llama-3.3-70b **能翻但不准**，有可复现的系统性错误，所以本节不是“调参”，是修 bug。
+
+**实测发现的四类错**（llama-3.3-70b，改前）
+
+| 原文 | 错误输出 | 性质 |
+|---|---|---|
+| 水墨远山 | **watercolor** painting | 画种错（水墨≠水彩） |
+| 三个穿JK制服的**女孩** | Three **anthropomorphic** girls | 把拟人化套到真人，最严重的出图事故 |
+| 45度**俯拍** | lit by a softbox with a 45-degree angle | 机位理解成布光角度 |
+| 画面不要出现文字、水印 | the image **should not include** any text… | 否定项写成散文句，被模型当正向描述 |
+| 赛博朋克雨夜… | 追加 The scene is set in a **futuristic**… | 自行脑补，违背“不加原文没有的元素” |
+
+anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是穿着衣物或拟人化的动物」，模型泛化成“穿衣服的都加”。
+
+**模型横向对比（同一批用例）**
+
+- `@cf/meta/llama-3.3-70b-instruct-fp8-fast`：2~6s，中文语感偏弱，上面四类错全中。**降为备选。**
+- `@cf/qwen/qwen3.8-27b`：**中文理解最准**（水墨=ink wash、留白=negative space、工笔=gongbi、真人不会误加 anthropomorphic），但它是 reasoning 模型，耗时 6~44s 抖动大，且 `max_tokens 420` 会被思维链吃光导致译文截断（「题字」那句断在 Du Diao Han）。预算 12s 下会频繁超时，暂不用作默认，留作长文本/高精度场景的候选（需预算 ≥25s、`max_tokens ≥700`）。
+- `@cf/meta/llama-4-scout-17b-16e-instruct`：3~7s，质量接近 Qwen，水墨/工笔/留白/俯拍都对，真人不会被加 anthropomorphic。**选为主模型。**
+- `@cf/meta/llama-3.1-8b-instruct`：比 70B 更差（水墨→watercolor、真人加 anthropomorphic），**从降级链删除**，留着只会用更差的结果覆盖失败。
+- `@cf/zai-org/glm-4.7-flash`：REST 返回结构不同（`content: null`，正文在思维链里），要额外适配，本轮不接。
+
+**改动（`src/lib/prompt-translate.ts`）**
+
+1. `PRIMARY_MODEL` = `@cf/meta/llama-4-scout-17b-16e-instruct`，`FALLBACK_MODEL` = llama-3.3-70b；`engine` 取值改为 `workers-ai-scout` / `workers-ai-70b` / `none`（前端已改成只显示「已翻译 · 用时 N 秒」，不再暴露模型 id）。
+2. `max_tokens` 420 → **700**，防思维链/长译文截断；`temperature` 保持 0.25。
+3. system prompt 重写：anthropomorphic **只准用于动物**、人类角色明确禁止；加固定译法（水墨/工笔/写意/留白/逆光）；强调“只翻译原文已有信息，不加氛围词、评价句、否定项”；画面里的文字要给英文意译或音译。
+4. 新增 `stripUnrequestedNegatives()`：原文**没有**否定词（`不要/不能/避免/禁止/无…`）时，把译文里的 `no …` / `without …` 片段剪掉。原因很直接——prompt 里写了“原文没提就别加”，实测 scout 仍会给纯风景图补 `no text, no watermark`，这类指令遵循不稳，只能上确定性兜底；原文确有否定要求时（如“无阴影”）一律放行，不动。
+
+**改后实测（scout + 新 prompt + 兜底，7 条全过）**
+
+- 水墨远山…题字“独钓寒江雪” → `Ink wash painting of distant mountains with vast negative space, a lone boat on the river, and the calligraphy "A Lone Angler on the Cold River, with Snow" inscribed within the scene.`（多余的 `no extra elements` 被兜底剪掉）
+- 三个穿JK制服的女孩 → `Three girls wearing JK uniforms looking back at Shibuya Crossing, film grain, candid shot.`（不再 anthropomorphic，也没乱加 no text）
+- 汉服橘猫 → `An orange cat wearing traditional Chinese Hanfu sits in front of a moon gate in a Suzhou garden, holding a folding fan, backlit, in a detailed gongbi painting style.`
+- 产品图 45 度俯拍无阴影 → `…photographed at a 45-degree angle from above with softbox lighting, no shadows.`（原文有“无阴影”，保留否定项）
+- 纯否定句 → `no text, no watermark, no extra fingers`
+- keywords 模式（老人抽旱烟）→ `old man, sitting on bamboo chair, smoking, afternoon sunlight, documentary style, film photography`（“旱烟”细节丢失，可接受）
+
+**仍然存在的局限（别以为是完美翻译）**
+
+- scout 偶尔仍会轻微润色（把“回头”写成 looking back at the camera），长句、多主体、画面内中文长句仍是弱项；
+- 译文只保证“可用”，**专有名词与画面文字必须人工过一眼**，所以英文框永远是可见可编辑的，不做后台静默替换；
+- 生产侧无法自动验证：`/api/ai-image/translate` 要登录会话，改后只验证了构建通过 + 部署成功，**真实点击效果需站长登录取一次**（顺带确认 `image_job.english_prompt` 落库）。
+
+**验证**：`npm run build` 通过（99 页）；提交 `734e56e` 推送 main 自动部署。回归口径：只要出现“真人被加 anthropomorphic”“水墨变 watercolor”“风景图凭空多出 no text”，就是又回退到旧模型/旧 prompt 了。
 
 ## 8. 文件地图（全部相对仓库根）
 
