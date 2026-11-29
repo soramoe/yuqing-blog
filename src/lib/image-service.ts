@@ -451,8 +451,11 @@ export async function createAndRunImageJob(
         429,
       );
     }
-    // 失败任务同样计数：否则「失败退款 → 立刻重试」就能无限占用全站额度
+    // 失败任务同样计数：否则「失败退款 → 立刻重试」就能无限占用全站额度。
+    // 游客共用同一个系统账号，日额度由 guest_total_daily_limit 单独控制，
+    // 不能套用户级上限，否则所有访客加起来会被这个数字卡死。
     if (
+      !input.guest &&
       settings.userDailyLimit > 0 &&
       Number(userToday?.total ?? 0) >= settings.userDailyLimit
     ) {

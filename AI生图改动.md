@@ -476,7 +476,7 @@ anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是�
 2. **指纹层**：前端采集 UA、语言、时区、屏幕、DPR、CPU 核数、内存、Canvas 与 WebGL 渲染特征，本地 SHA-256 后上报。它天然可伪造，只作为「同一台设备换 IP」的辅助维度，**不承担主要防线**。
 3. **全站层**：`image_job WHERE user_id LIKE 'guest:%'` 当天计数，这是唯一能挡住「代理池 + 随机指纹」的闸门。
 4. **冷却**：同一访客 60 秒内只能提交一次，挡脚本连点。
-5. **在途限制**：同一游客同时只允许 1 张（只统计最近 10 分钟仍在更新的任务，避免平台中断留下的 `processing` 永久锁死该访客）。
+5. **原子占位**：占用额度用带守卫的条件自增（`ON CONFLICT ... WHERE count < limit`），并发提交不会同时穿透额度；第二层（指纹）失败会把第一层（IP）减回去。全站游客并发仍受 `MAX_CONCURRENT_JOBS=4` 约束。
 6. **失败退还**：生成失败会把 IP 与指纹的计数各减 1，避免供应商抖动白吃游客额度。注意 `sweepStaleJobs` 判超时时**不退还**（那条路径只处理积分），属于已知取舍。
 
 IP 与指纹都不落明文：统一 HMAC-SHA256（密钥用 `BETTER_AUTH_SECRET`）后只存前 32 位十六进制，表 `image_guest_usage(day, subject, count, last_at)`，`subject` 形如 `ip:<hash>` / `fp:<hash>`。
@@ -489,7 +489,11 @@ IP 与指纹都不落明文：统一 HMAC-SHA256（密钥用 `BETTER_AUTH_SECRET
 - **不能上传图库**（需要账号），勾选框隐藏；
 - 看不到积分余额、价格与「我的生图历史」。
 
-游客任务的 `user_id` 是 `guest:<ip前12位>-<指纹前8位>`（`image_job.user_id` 是 NOT NULL，用一个不可登录的虚拟 ID），`points_cost=0`，`feature` 仍是 `image_studio` 以便复用模型白名单。
+游客任务统一挂在系统账号 `guest-image` 下（`migrations/0036`），`points_cost=0`，`feature` 仍是 `image_studio` 以便复用模型白名单。
+
+**这里踩过一个坑**：最早用 `guest:<ip前12位>-<指纹前8位>` 当 `user_id`，实测直接报 `FOREIGN KEY constraint failed` —— `image_job.user_id` 有外键指向 `user(id)`（`ON DELETE CASCADE`），不是随便什么字符串都能写。改成固定系统账号后，该账号没有 `account` 记录（无密码、无第三方绑定），不存在登录路径；`user` 表里会多一个名字为「游客」的账号，属正常现象，不要删。
+
+副作用：所有游客共用一个 `user_id`，所以没法按任务行区分访客（要看配额表 `image_guest_usage`）；同时 `userDailyLimit` 对游客**不生效**（代码里显式跳过），否则全站游客会被「单用户 30 次/天」一起卡死。
 
 **图片落公开桶**：游客没有登录态，私有桶走 `/api/image/asset` 会 401，等于生成完自己都看不到。公开桶的 key 是 UUID，不可枚举；代价是这些图不会随任务删除而清理，属于可接受的存储成本（每天上限 20 张）。
 
@@ -527,11 +531,13 @@ src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_
 src/lib/prompt-translate.ts       中文提示词→英文（llama-4-scout→70B 降级、700 tokens、否定项兜底，见 §7.10）
 src/lib/image-health.ts          供应商接口健康度：近 30 分钟最近一次 attempt → 服务灯三态（§7.9）
 src/lib/gallery-upload-client.ts 浏览器端图库上传：取图 → 480/960/1920 三档 WebP → POST /api/gallery/upload（生图页与历史页共用，§7.15）
+src/lib/guest-image.ts           游客免费生图：IP/指纹 HMAC、三层配额与原子占位、失败退还（§7.16）
+src/lib/guest-fingerprint.ts     浏览器端指纹采集（Canvas/WebGL/屏幕/时区等，本地 SHA-256）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
 functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0034*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage
+migrations/0023-0036*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage、0035 游客额度 4 列 + image_guest_usage、0036 系统游客账号
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```

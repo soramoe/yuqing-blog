@@ -21,8 +21,7 @@ import {
 } from "../../../src/lib/image-health";
 import {
   createGuestGate,
-  guestActiveJobs,
-  guestUserId,
+  GUEST_IMAGE_USER_ID,
   readGuestFingerprint,
   takeGuestQuota,
   type GuestGate,
@@ -235,13 +234,6 @@ export const onRequestPost: PagesFunction<Env> = async ({
       );
     }
     const gate = await createGuestGate(env, request, fingerprint);
-    const guestId = guestUserId(gate);
-    if ((await guestActiveJobs(env.DB, guestId)) > 0) {
-      return json(
-        { error: "上一张还在生成中，请等它出来再继续。", code: "guest_busy" },
-        429,
-      );
-    }
     const quota = await takeGuestQuota(env.DB, guestSettings, gate);
     if (!quota.ok) {
       return json(
@@ -261,7 +253,7 @@ export const onRequestPost: PagesFunction<Env> = async ({
   // 未带时由 image-service 在「英文优先的适配器」上兜底翻译。
   try {
     const result = await createAndRunImageJob(env, {
-      userId: session?.user.id ?? guestUserId(guestGate as GuestGate),
+      userId: session?.user.id ?? GUEST_IMAGE_USER_ID,
       requestId,
       feature: "image_studio",
       providerId: model || undefined,

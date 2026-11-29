@@ -16,8 +16,12 @@ import type { ImageSettings } from "./image-settings";
 import { chinaDateKey } from "./points";
 
 const FINGERPRINT_PATTERN = /^[a-f0-9]{16,64}$/i;
-/** 游客任务的 user_id 前缀；image_job.user_id 是 NOT NULL，用一个不可登录的虚拟 ID */
-export const GUEST_USER_PREFIX = "guest:";
+/**
+ * 游客任务挂在同一个系统账号下。
+ * image_job.user_id 有外键指向 user(id)，不能拿「guest:xxx」这种虚拟 ID 直接插入
+ * （FOREIGN KEY constraint failed）。这个账号没有 account 记录，无法登录。
+ */
+export const GUEST_IMAGE_USER_ID = "guest-image";
 
 export interface GuestGate {
   ipHash: string;
@@ -83,11 +87,23 @@ export async function createGuestGate(
   return { ipHash, fpHash, day: chinaDateKey() };
 }
 
-export const guestUserId = (gate: GuestGate) =>
-  `${GUEST_USER_PREFIX}${gate.ipHash.slice(0, 12)}-${gate.fpHash.slice(0, 8)}`;
-
 const ipSubject = (gate: GuestGate) => `ip:${gate.ipHash}`;
 const fpSubject = (gate: GuestGate) => `fp:${gate.fpHash}`;
+
+/**
+ * 条件自增：count 已达上限时 WHERE 不成立，changes=0。
+ * 这样「检查 + 占用」是一条原子 SQL，并发提交不会同时穿透额度。
+ */
+const UPSERT_GUARDED = `INSERT INTO image_guest_usage (day, subject, count, last_at)
+VALUES (?, ?, 1, ?)
+ON CONFLICT(day, subject) DO UPDATE SET
+  count = count + 1,
+  last_at = excluded.last_at
+WHERE count < ?`;
+
+const DECREMENT = `UPDATE image_guest_usage
+SET count = MAX(count - 1, 0)
+WHERE day = ? AND subject = ?`;
 
 export async function takeGuestQuota(
   db: D1Database,
@@ -108,10 +124,10 @@ export async function takeGuestQuota(
       .prepare(
         `SELECT COUNT(*) AS total
          FROM image_job
-         WHERE user_id LIKE 'guest:%'
+         WHERE user_id = ?
            AND date(created_at / 1000, 'unixepoch', '+8 hours') = ?`,
       )
-      .bind(gate.day)
+      .bind(GUEST_IMAGE_USER_ID, gate.day)
       .first<{ total: number }>(),
   ]);
 
@@ -125,11 +141,9 @@ export async function takeGuestQuota(
 
   const ipRow = usage.results.find((row) => row.subject === ipSubject(gate));
   const fpRow = usage.results.find((row) => row.subject === fpSubject(gate));
-  const ipCount = Number(ipRow?.count ?? 0);
-  const fpCount = Number(fpRow?.count ?? 0);
   if (
-    ipCount >= settings.guestDailyLimit ||
-    fpCount >= settings.guestDailyLimit
+    Number(ipRow?.count ?? 0) >= settings.guestDailyLimit ||
+    Number(fpRow?.count ?? 0) >= settings.guestDailyLimit
   ) {
     return {
       ok: false,
@@ -153,68 +167,52 @@ export async function takeGuestQuota(
     };
   }
 
-  // 两行分别自增；D1 batch 是事务性的，不会出现只加了一半
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO image_guest_usage (day, subject, count, last_at)
-         VALUES (?, ?, 1, ?)
-         ON CONFLICT(day, subject) DO UPDATE SET
-           count = count + 1,
-           last_at = excluded.last_at`,
-      )
-      .bind(gate.day, ipSubject(gate), now),
-    db
-      .prepare(
-        `INSERT INTO image_guest_usage (day, subject, count, last_at)
-         VALUES (?, ?, 1, ?)
-         ON CONFLICT(day, subject) DO UPDATE SET
-           count = count + 1,
-           last_at = excluded.last_at`,
-      )
-      .bind(gate.day, fpSubject(gate), now),
-  ]);
+  // 两层分别原子占用；第二层失败就把第一层减回去，避免「IP 被计一次但没生成」
+  const ipTaken = await db
+    .prepare(UPSERT_GUARDED)
+    .bind(gate.day, ipSubject(gate), now, settings.guestDailyLimit)
+    .run();
+  if (!ipTaken.meta.changes) {
+    return {
+      ok: false,
+      status: 429,
+      error: `免费体验每天 ${settings.guestDailyLimit} 次，今天的次数已经用完。`,
+    };
+  }
+  const fpTaken = await db
+    .prepare(UPSERT_GUARDED)
+    .bind(gate.day, fpSubject(gate), now, settings.guestDailyLimit)
+    .run();
+  if (!fpTaken.meta.changes) {
+    await db.prepare(DECREMENT).bind(gate.day, ipSubject(gate)).run();
+    return {
+      ok: false,
+      status: 429,
+      error: `免费体验每天 ${settings.guestDailyLimit} 次，今天的次数已经用完。`,
+    };
+  }
 
-  // 两个维度取剩余更少的那个展示，避免「IP 还有次数但指纹已用完」时给出错误预期
-  const remaining = Math.max(
-    0,
-    settings.guestDailyLimit - Math.max(ipCount, fpCount) - 1,
-  );
-  return { ok: true, remaining };
+  const used = await db
+    .prepare(
+      `SELECT MAX(count) AS used
+       FROM image_guest_usage
+       WHERE day = ? AND subject IN (?, ?)`,
+    )
+    .bind(gate.day, ipSubject(gate), fpSubject(gate))
+    .first<{ used: number }>();
+  return {
+    ok: true,
+    remaining: Math.max(
+      0,
+      settings.guestDailyLimit - Number(used?.used ?? 1),
+    ),
+  };
 }
 
 /** 生图失败时把次数退回去：否则供应商一抖动，游客的免费额度就被白吃掉 */
 export async function refundGuestQuota(db: D1Database, gate: GuestGate) {
   await db.batch([
-    db
-      .prepare(
-        `UPDATE image_guest_usage
-         SET count = MAX(count - 1, 0)
-         WHERE day = ? AND subject = ?`,
-      )
-      .bind(gate.day, ipSubject(gate)),
-    db
-      .prepare(
-        `UPDATE image_guest_usage
-         SET count = MAX(count - 1, 0)
-         WHERE day = ? AND subject = ?`,
-      )
-      .bind(gate.day, fpSubject(gate)),
+    db.prepare(DECREMENT).bind(gate.day, ipSubject(gate)),
+    db.prepare(DECREMENT).bind(gate.day, fpSubject(gate)),
   ]);
-}
-
-/** 同一游客在途任务数：游客只能一张一张来，防止并发刷。
- *  只统计最近 10 分钟仍在更新的任务——否则一次平台中断留下的 processing 会
- *  永久挡住这个访客（入口处的在途检查发生在懒清扫之前）。 */
-export async function guestActiveJobs(db: D1Database, userId: string) {
-  const row = await db
-    .prepare(
-      `SELECT COUNT(*) AS total
-       FROM image_job
-       WHERE user_id = ? AND status IN ('pending', 'processing')
-         AND updated_at >= ?`,
-    )
-    .bind(userId, Date.now() - 10 * 60 * 1000)
-    .first<{ total: number }>();
-  return Number(row?.total ?? 0);
 }
