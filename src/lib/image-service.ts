@@ -476,20 +476,6 @@ export async function createAndRunImageJob(
     }
   }
 
-  // 登录用户免费试用：只有「AI 生图」的 1K 标准图参与，额度用完自动回落到积分计费。
-  // 放在所有前置校验之后、任务落库之前：额度一旦被占住，任何后续失败都必须退回去。
-  let freeTrialGate: FreeTrialGate | null = null;
-  if (
-    !isAdminTest &&
-    input.feature === "image_studio" &&
-    quality === "standard"
-  ) {
-    const quota = await takeFreeTrialQuota(env.DB, settings, input.userId);
-    if (quota.ok) {
-      freeTrialGate = { day: chinaDateKey(), userId: input.userId };
-    }
-  }
-
   const jobId = crypto.randomUUID();
   // 兜底翻译：前端未提供英文、但目标适配器英文优先时，入库前翻一次。
   // 放在重复请求校验之后，重试同一 requestId 不会再花一次翻译。
@@ -512,6 +498,20 @@ export async function createAndRunImageJob(
         timeoutMs: 8_000,
       });
       if (translation.english) englishPrompt = translation.english;
+    }
+  }
+  // 登录用户免费试用：只有「AI 生图」的 1K 标准图参与，额度用完自动回落到积分计费。
+  // 放在兜底翻译之后、任务落库之前：翻译最多要 8 秒，若先占额度，翻译期间任何异常
+  // 都会让用户白白损失一次免费次数（失败退款只覆盖「任务已创建」之后的路径）。
+  let freeTrialGate: FreeTrialGate | null = null;
+  if (
+    !isAdminTest &&
+    input.feature === "image_studio" &&
+    quality === "standard"
+  ) {
+    const quota = await takeFreeTrialQuota(env.DB, settings, input.userId);
+    if (quota.ok) {
+      freeTrialGate = { day: chinaDateKey(), userId: input.userId };
     }
   }
   // image_studio（AI 生图页）单独计价；其余沿用标准/高清价

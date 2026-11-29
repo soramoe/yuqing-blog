@@ -29,6 +29,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     status: string;
     prompt: string;
     pointsCost: number;
+    isFreeTrial: number;
     errorMessage: string | null;
     width: number | null;
     height: number | null;
@@ -38,7 +39,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   try {
     result = await env.DB.prepare(
       `SELECT j.id, j.status, j.prompt, j.points_cost AS pointsCost,
-              j.error_message AS errorMessage, a.width, a.height,
+              j.error_message AS errorMessage, j.is_free_trial AS isFreeTrial,
+              a.width, a.height,
               j.created_at AS createdAt,
               a.r2_key IS NOT NULL AS hasAsset
        FROM image_job j
@@ -54,6 +56,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         status: string;
         prompt: string;
         pointsCost: number;
+        isFreeTrial: number;
         errorMessage: string | null;
         width: number | null;
         height: number | null;
@@ -71,6 +74,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     status: row.status,
     prompt: row.prompt,
     pointsCost: Number(row.pointsCost),
+    isFreeTrial: Boolean(row.isFreeTrial),
     errorMessage: row.errorMessage,
     width: row.width ? Number(row.width) : null,
     height: row.height ? Number(row.height) : null,

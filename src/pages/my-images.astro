@@ -171,6 +171,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     status: string;
     prompt: string;
     pointsCost: number;
+    /** 免费试用单：points_cost 为 0，展示成「免费试用」而不是「0 积分」 */
+    isFreeTrial?: boolean;
     errorMessage: string | null;
     width: number | null;
     height: number | null;
@@ -260,7 +262,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       meta.textContent =
         `${new Date(item.createdAt).toLocaleString("zh-CN")} · ` +
         `${item.width ? item.width + "×" + item.height + " · " : ""}` +
-        `${item.pointsCost} 积分`;
+        `${item.isFreeTrial ? "免费试用" : `${item.pointsCost} 积分`}`;
       info.appendChild(meta);
 
       if (item.status === "succeeded" && item.url) {

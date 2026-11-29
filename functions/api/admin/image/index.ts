@@ -471,8 +471,15 @@ export const onRequestPatch: PagesFunction<Env> = async ({
 
 // 新增供应商：写入一行 provider 配置，后台与前台自动出现
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  // 与其它管理接口一致：先拒跨站来源，再验管理员
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return json({ error: "请求来源不受信任。" }, 403);
+  }
   const authorized = await authorize(request, env);
-  if ("error" in authorized) return authorized.error;
+  // authorize 返回的是 { response }，写成 "error" in authorized 会让判断恒为假，
+  // 等于把「新增供应商」这条写接口对整个互联网开放（2026-11-29 修复）
+  if ("response" in authorized) return authorized.response;
 
   const input = await parseBody(request);
   if (!input) return json({ error: "请求内容格式无效。" }, 400);
@@ -522,8 +529,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
 // 删除供应商：有关联生成记录时拒绝（可改为停用）
 export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return json({ error: "请求来源不受信任。" }, 403);
+  }
   const authorized = await authorize(request, env);
-  if ("error" in authorized) return authorized.error;
+  if ("response" in authorized) return authorized.response;
 
   const input = await parseBody(request);
   if (!input) return json({ error: "请求内容格式无效。" }, 400);
