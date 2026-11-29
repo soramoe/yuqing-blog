@@ -1,10 +1,13 @@
 import { chinaDateKey } from "./points";
 import {
   getImageSettings,
+  listImageProviders,
   type ImageFeature,
   type ImagePermission,
   type ImageQuality,
 } from "./image-settings";
+import { providerPrefersEnglish } from "./image-providers";
+import { hasCjk, translateImagePrompt } from "./prompt-translate";
 import {
   routeImageGeneration,
   type ImageRouterEnv,
@@ -283,7 +286,7 @@ export async function createAndRunImageJob(
     throw new ImageServiceError("章节生图缺少章节标识。", 400);
   }
   const prompt = input.prompt.trim().slice(0, 3000);
-  const englishPrompt = input.englishPrompt?.trim().slice(0, 2000) || null;
+  let englishPrompt = input.englishPrompt?.trim().slice(0, 2000) || null;
   const negativePrompt = (input.negativePrompt ?? "").trim().slice(0, 1000);
   if (prompt.length < 6) {
     throw new ImageServiceError("图片描述过短。", 400);
@@ -366,6 +369,29 @@ export async function createAndRunImageJob(
   }
 
   const jobId = crypto.randomUUID();
+  // 兜底翻译：前端未提供英文、但目标适配器英文优先时，入库前翻一次。
+  // 放在重复请求校验之后，重试同一 requestId 不会再花一次翻译。
+  if (!englishPrompt && settings.translateEnabled && hasCjk(prompt)) {
+    const providers = await listImageProviders(env.DB);
+    const inFeature = (features: string) => {
+      const list = features.split(",").map((s) => s.trim()).filter(Boolean);
+      return !list.length || list.includes(input.feature);
+    };
+    const chosen = input.providerId
+      ? providers.find((p) => p.id === input.providerId)
+      : undefined;
+    const needsEnglish = chosen
+      ? providerPrefersEnglish(chosen.adapter)
+      : providers.some(
+          (p) => p.enabled && inFeature(p.features) && providerPrefersEnglish(p.adapter),
+        );
+    if (needsEnglish) {
+      const translation = await translateImagePrompt(env, prompt, {
+        timeoutMs: 8_000,
+      });
+      if (translation.english) englishPrompt = translation.english;
+    }
+  }
   // image_studio（AI 生图页）单独计价；其余沿用标准/高清价
   // AI 生图按清晰度分别计价（1K/2K）；章节插画沿用标准/高清价
   const pointsCost =

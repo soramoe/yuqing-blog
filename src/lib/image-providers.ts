@@ -145,6 +145,12 @@ const IMG2IMG_ADAPTERS = new Set(["ark-images"]);
 export const providerSupportsInitImage = (adapter: string) =>
   IMG2IMG_ADAPTERS.has(adapter);
 
+// 英文优先的适配器：这些服务上用英文提示词更贴描述（尤其 GPT 图像模型）。
+// 注意这只影响「有英文就用英文」，没翻译成功时仍回退原文，不会阻断生图。
+const ENGLISH_FIRST_ADAPTERS = new Set(["openai-images"]);
+export const providerPrefersEnglish = (adapter: string) =>
+  ENGLISH_FIRST_ADAPTERS.has(adapter);
+
 const detectContentType = (bytes: Uint8Array, fallback = "") => {
   if (
     bytes.length >= 8 &&
@@ -488,7 +494,8 @@ async function generateWithOpenAiImages(
       },
       body: JSON.stringify({
         model: provider.model,
-        prompt: request.prompt,
+        // 英文优先的适配器（含将来的 GPT 图像模型）：有译文就用译文，没有就回退原文
+        prompt: request.englishPrompt?.trim() || request.prompt,
         negative_prompt: request.negativePrompt || undefined,
         image_size: `${request.width ?? 1024}x${request.height ?? 1024}`,
         batch_size: 1,

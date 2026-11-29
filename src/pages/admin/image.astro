@@ -59,6 +59,13 @@ import "../../styles/admin-story.css";
               <small>独立开关：关闭后互动小说不再生成章节插画，但「AI 生图」页面不受影响；需总开关同时开启。</small>
             </span>
           </label>
+          <label class="admin-story-toggle">
+            <input type="checkbox" data-image-translate-enabled />
+            <span>
+              <strong>提示词英译</strong>
+              <small>把中文提示词翻译成英文再送给模型（GPT 等英文模型需要）；关闭后只发原文，页面上的翻译按钮也会停用。</small>
+            </span>
+          </label>
 
           <h3 class="admin-image-section-title">「AI 生图」定价</h3>
           <label>
@@ -117,6 +124,7 @@ import "../../styles/admin-story.css";
   interface AdminImageConfig {
     enabled: boolean;
     storyEnabled: boolean;
+    translateEnabled: boolean;
     standardPoints: number;
     hdPoints: number;
     studioPoints: number;
@@ -149,6 +157,9 @@ import "../../styles/admin-story.css";
   );
   const imageStoryEnabledInput = document.querySelector<HTMLInputElement>(
     "[data-image-story-enabled]",
+  );
+  const imageTranslateEnabledInput = document.querySelector<HTMLInputElement>(
+    "[data-image-translate-enabled]",
   );
   const imageStandardInput = document.querySelector<HTMLInputElement>(
     "[data-image-standard-points]",
@@ -195,6 +206,9 @@ import "../../styles/admin-story.css";
     if (imageStoryEnabledInput) {
       imageStoryEnabledInput.checked = settings.storyEnabled;
       imageStoryEnabledInput.disabled = !settings.enabled;
+    }
+    if (imageTranslateEnabledInput) {
+      imageTranslateEnabledInput.checked = settings.translateEnabled;
     }
     if (imageStandardInput) {
       imageStandardInput.value = String(settings.standardPoints);
@@ -293,6 +307,7 @@ import "../../styles/admin-story.css";
           settings: {
             enabled: imageEnabledInput?.checked ?? false,
             storyEnabled: imageStoryEnabledInput?.checked ?? true,
+            translateEnabled: imageTranslateEnabledInput?.checked ?? true,
             standardPoints: Number(imageStandardInput?.value),
             hdPoints: Number(imageHdInput?.value),
             studioPoints: Number(imageStudioInput?.value),

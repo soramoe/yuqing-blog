@@ -39,6 +39,8 @@ export interface ImageSettings {
   enabled: boolean;
   /** 互动小说章节插画独立开关：总开关关闭时仍然整体不开放 */
   storyEnabled: boolean;
+  /** 提示词英译总开关：关闭后前端隐藏翻译入口，服务端也不再兜底翻译 */
+  translateEnabled: boolean;
   pointValueCents: number;
   standardPoints: number;
   hdPoints: number;
@@ -79,6 +81,7 @@ export interface ImageProviderConfig {
 export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   enabled: false,
   storyEnabled: true,
+  translateEnabled: true,
   pointValueCents: IMAGE_POINT_VALUE_CENTS,
   standardPoints: IMAGE_STANDARD_POINTS,
   hdPoints: IMAGE_HD_POINTS,
@@ -112,6 +115,9 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
     // 旧客户端不传该字段时保持开启，避免一次普通保存把小说插画关掉
     storyEnabled:
       typeof input.storyEnabled === "boolean" ? input.storyEnabled : true,
+    // 同理：没传就保持开启，否则老表单保存会把翻译关掉
+    translateEnabled:
+      typeof input.translateEnabled === "boolean" ? input.translateEnabled : true,
     pointValueCents: clampInteger(
       input.pointValueCents,
       1,
@@ -160,6 +166,7 @@ export async function getImageSettings(db: D1Database) {
       `SELECT
         enabled,
         story_enabled AS storyEnabled,
+        translate_enabled AS translateEnabled,
         point_value_cents AS pointValueCents,
         standard_points AS standardPoints,
         hd_points AS hdPoints,
@@ -175,6 +182,7 @@ export async function getImageSettings(db: D1Database) {
     .first<{
       enabled: number;
       storyEnabled: number;
+      translateEnabled: number;
       pointValueCents: number;
       standardPoints: number;
       hdPoints: number;
@@ -189,6 +197,7 @@ export async function getImageSettings(db: D1Database) {
   return {
     enabled: Boolean(row.enabled),
     storyEnabled: Boolean(row.storyEnabled),
+    translateEnabled: Boolean(row.translateEnabled),
     pointValueCents: Number(row.pointValueCents),
     standardPoints: Number(row.standardPoints),
     hdPoints: Number(row.hdPoints),
