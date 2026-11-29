@@ -2,7 +2,7 @@
 
 > **读者**：接手本项目的 AI 助手 / 开发者。读完本文即可继续开发，无需考古对话记录。
 > **项目**：xhz6.com 博客（Astro，Cloudflare Pages + D1 + R2），仓库 `soramoe/yuqing-blog`，main 分支推送即自动部署 Pages。
-> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）；10:2x 新增**提示词英译**、适配器英文优先与后台总开关（§7.8）。
+> **本文覆盖**：2026-11-28 当天完成的全部 AI 生图系统改动（42+1 个 commit）+ Colab 侧改动 + 生产环境实况 + 待办与坑；2026-11-29 补充 **Colab 完全移除**，并在当天 09:2x **完成上线**（代码部署 + D1 迁移 + 环境变量清理 + 线上验证，记录见 §7.5）；09:4x 又把右侧结果区改成**画布 + 缩略图**并修掉图库勾选框错位（§7.6）；随后去掉生图相关界面的全部 emoji，改为纯文字（§7.7）；10:2x 新增**提示词英译**、适配器英文优先与后台总开关（§7.8）；10:3x 模型下拉去掉状态后缀，在线/异常/离线统一由服务灯表达（§7.9）。
 > **密钥零容忍**：本文不含任何密钥。云端模型密钥在 D1 `image_provider.api_key` / Pages 环境变量。
 
 ---
@@ -252,6 +252,28 @@ curl -sX POST https://xhz6.com/api/admin/image/test -d '{...}' → 401 {"error":
 3. 保存后即生效：`providerPrefersEnglish("openai-images")=true` → 前台模型标注「英文提示词优先」、切换模型自动翻译、生成前若无译文再兜底翻一次，请求体发 `englishPrompt || prompt`。
 4. 若翻译配额吃紧，去 `/admin/image/` 取消「提示词英译」，翻译接口立即返回 503，出图回退为直接发原文（GPT 对中文理解还行，但质量会降）。
 
+## 7.9 2026-11-29 10:3x 模型下拉去状态后缀，状态统一到服务灯
+
+站长要求：模型名后面不再跟「· 在线」，模型是否在线、是否配置正确、接口是否报错，全部由页面顶部的服务状态灯表达。
+
+**状态灯三态（`#service-badge`）**
+
+| 灯 | 条件 | 颜色 | 依据 |
+|---|---|---|---|
+| `● 服务在线` | 至少一个模型 `status=ready` | 绿 | 配置齐全且最近一次调用没有接口错误 |
+| `● 服务异常` | 没有可用模型，或模型全部未配置 | 琥珀 | `isProviderConfigured()` 为假（缺 API key / base_url），或 `image_studio` 下没有任何启用供应商 |
+| `● 服务离线` | 模型最近一次调用失败于接口侧错误，或全部处于冷却 | 红 | `image_attempt.error_code` ∈ `quota-exhausted`（余额/额度）、`rate-limited`（线路堵塞）、`provider-unavailable`、`timeout`、`invalid-response`；或 `cooldown_until` 未到 |
+
+**实现**
+
+- 新增 `src/lib/image-health.ts`：`loadRecentAttemptOutcomes(db)` 取**近 30 分钟**每个供应商**最近一次** `image_attempt` 结果（按时间倒序去重，成功会覆盖失败，故障自愈不用手工清）；`isApiFailure()` 判定是否属于接口侧错误。
+- `GET /api/ai-image/generate` 的每个 model 状态优先级改为 **未配置 > 接口报错(`error`) > 冷却 > 正常**，并新增 `error` 状态值；`listImageProviders` 与 attempt 查询用 `Promise.all` 并行，不增加串行延迟。
+- 前端 `renderModels()` 只输出 `m.name`，删掉 `statusLabel` 映射；`refreshService()` 按上表聚合三态，`setBadge` 多传一个 `detail` 写进 `title`（悬停可看原因）；移动端 mini 状态同步为 在线 / 异常 / 离线。
+- 当前模型接口异常时，`modelHint` 追加「 · 接口异常，建议先换模型」；冷却时仍提示「冷却中，稍后可生成」。
+- 迁移 `0033_attempt_created_index.sql` 给 `image_attempt(created_at DESC)` 建索引——状态灯每次进页面都要查这个时间窗，避免随记录增长变全表扫描（已执行并登记）。
+
+**验证**：`npm run build` 通过；用构建产物注入三种状态截图核对——绿色「服务在线」、琥珀「服务异常」（下拉隐藏）、红色「服务离线」，模型下拉均只显示名字。**线上真实故障态未人为制造**（不往生产 `image_attempt` 插假失败记录），逻辑依据是 `error_code`，等下次接口真报错时可在页面直接观察。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -267,11 +289,12 @@ src/lib/image-router.ts           features 白名单路由 + 指定模型精确�
 src/lib/image-providers.ts        5 个适配器（workers-ai / dashscope / openai-images / ark / bigmodel）
 src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_POINTS=40 仅为兜底，实际以 D1 为准）
 src/lib/prompt-translate.ts       中文提示词→英文（Workers AI 70B→8B 降级、总预算超时、失败返回空）
+src/lib/image-health.ts          供应商接口健康度：近 30 分钟最近一次 attempt → 服务灯三态（§7.9）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
 functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0032*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled
+migrations/0023-0033*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```
@@ -293,6 +316,7 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 - **云端供应商 base_url**：后台可能填基础地址，也可能填完整 `/images/generations`（方舟行就是完整地址）；适配器统一走 `imagesEndpoint()` 拼接，别再手写 `${base}/images/generations`。
 - **Workers AI 返回结构不统一**：`env.AI.run()` 对纯文本模型返回 `{ response }`，对 chat 模板可能返回 OpenAI 结构 `choices[0].message.content`；两种都要解析，否则拿到空串会被误判成翻译失败。实测 REST 调 `llama-3.3-70b-instruct-fp8-fast` 返回的是 OpenAI 结构（`model` 字段还会显示成 `...-sd` 别名），模型名仍按原 id 传。
 - **翻译只是增强，不能阻断生图**：任何失败/超时都回退原文并照常生成；超时预算要按「总时长」算，别让 70B 和 8B 各等一个完整超时。`english_prompt` 只在真拿到译文时写入，别把中文塞进去冒充。
+- **服务灯看的是真实调用结果，不是配置**：`GET /api/ai-image/generate` 的 `status` 现在有 `ready / cooldown / unconfigured / error` 四值，`error` 来自近 30 分钟 `image_attempt` 里最近一次的 `error_code`（`quota-exhausted` 余额、`rate-limited` 限流、`provider-unavailable` 连不上、`timeout`、`invalid-response`）。一个成功调用会立刻覆盖故障，不用人工清；不要用 `enabled` 或有无密钥来判断“在线”，那只是配置层。新增状态值记得同步前端 `ModelInfo` 联合类型与 `refreshService()` 的三态聚合。
 
 ## 10. 常用验证命令
 
@@ -300,7 +324,7 @@ C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客�
 # 线上生图页是否为新版（应有 ai-layout 标记）
 curl -sL https://xhz6.com/ai-image/ | grep -c ai-layout
 
-# 线上模型列表（应只剩 ark-seedream / glm-image，且无 queueJumpPoints；含 prefersEnglish）
+# 线上模型列表（应只剩 ark-seedream / glm-image，且无 queueJumpPoints；含 prefersEnglish 与 status: ready/cooldown/unconfigured/error）
 curl -s https://xhz6.com/api/ai-image/generate
 
 # 提示词翻译接口（未登录应 401；登录后应返回 english）

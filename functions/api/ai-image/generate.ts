@@ -15,6 +15,10 @@ import {
   providerPrefersEnglish,
   providerSupportsInitImage,
 } from "../../../src/lib/image-providers";
+import {
+  isApiFailure,
+  loadRecentAttemptOutcomes,
+} from "../../../src/lib/image-health";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -49,8 +53,12 @@ const parseInitImage = (value: unknown) => {
 // 配置 + 模型列表：供生图页渲染模型下拉框（当前仅火山方舟 / 智谱 GLM）
 export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
   const settings = await getImageSettings(env.DB);
-  const providers = await listImageProviders(env.DB);
   const now = Date.now();
+  const [providers, recentAttempts] = await Promise.all([
+    listImageProviders(env.DB),
+    // 最近一次真实调用结果：用来把「余额不足 / 限流 / 连不上」这类接口错误反映到状态灯
+    loadRecentAttemptOutcomes(env.DB, now),
+  ]);
   const models = providers
     .filter((p) => {
       if (!p.enabled || !isSupportedImageAdapter(p.adapter)) return false;
@@ -58,9 +66,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
       return list.includes("image_studio");
     })
     .map((p) => {
+      // 优先级：未配置 > 接口报错 > 冷却 > 正常
       let status = "ready";
       if (!isProviderConfigured(env, p)) {
         status = "unconfigured";
+      } else if (isApiFailure(recentAttempts.get(p.id))) {
+        status = "error";
       } else if (p.cooldownUntil && p.cooldownUntil > now) {
         status = "cooldown";
       }

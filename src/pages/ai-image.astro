@@ -620,7 +620,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     name: string;
     model: string;
     adapter: string;
-    status: "ready" | "cooldown" | "offline" | "unconfigured";
+    status: "ready" | "cooldown" | "offline" | "unconfigured" | "error";
     supportsInitImage?: boolean;
     prefersEnglish?: boolean;
   }
@@ -719,9 +719,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const setBadge = (
     state: "online" | "cooldown" | "busy" | "offline" | "checking",
     text: string,
+    detail = "",
   ) => {
     badge.dataset.state = state;
     badge.textContent = text;
+    badge.title = detail;
     if (miniStatus) {
       miniStatus.textContent =
         state === "online"
@@ -729,26 +731,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           : state === "cooldown"
             ? "● 冷却中"
             : state === "busy"
-              ? "● 忙碌"
-              : "● 检查中";
+              ? "● 异常"
+              : state === "offline"
+                ? "● 离线"
+                : "● 检查中";
     }
   };
 
-  const statusLabel: Record<string, string> = {
-    ready: "在线",
-    cooldown: "冷却中",
-    offline: "离线",
-    unconfigured: "未配置",
-  };
-
+  // 模型下拉只显示名字：在线/未配置/接口异常等状态统一由「服务在线」灯表达
   function renderModels() {
     modelSelect.replaceChildren();
     const usable = models.filter((m) => m.status !== "unconfigured");
     if (!usable.length) {
       modelSelect.hidden = true;
       modelHint.hidden = true;
-      setBadge("offline", "● 服务离线");
-      setStatus("暂无可用模型，请联系站长配置。");
+      setBadge("busy", "● 服务异常", "模型的接口或密钥尚未正确配置。");
+      setStatus("模型尚未完成配置，请联系站长。");
       return;
     }
     modelSelect.hidden = false;
@@ -760,8 +758,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       if (m.status === "unconfigured") continue;
       const opt = document.createElement("option");
       opt.value = m.id;
-      opt.textContent = `${m.name} · ${statusLabel[m.status] ?? m.status}`;
-      opt.disabled = m.status === "offline";
+      opt.textContent = m.name;
       opt.selected = m.id === selectedModelId;
       modelSelect.appendChild(opt);
     }
@@ -771,7 +768,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       ? `当前模型 ${current.model}` +
         (current.supportsInitImage ? " · 支持参考图" : " · 不支持参考图（将忽略）") +
         (current.prefersEnglish ? " · 英文提示词优先" : "") +
-        (current.status === "cooldown" ? " · 冷却中，稍后可生成" : "")
+        (current.status === "cooldown" ? " · 冷却中，稍后可生成" : "") +
+        (current.status === "error" ? " · 接口异常，建议先换模型" : "")
       : "";
   }
 
@@ -814,24 +812,42 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         return;
       }
       const anyReady = models.some((m) => m.status === "ready");
+      const anyApiError = models.some(
+        (m) => m.status === "error" || m.status === "cooldown",
+      );
       const allCooldown =
         models.length > 0 && models.every((m) => m.status === "cooldown");
       if (anyReady) {
         setBadge("online", "● 服务在线");
         setStatus("选择模型，填好提示词，点「开始生成」。");
-      } else if (allCooldown && models.length > 0) {
+      } else if (!models.length) {
+        setBadge("busy", "● 服务异常", "没有任何可用的生图模型。");
+        setStatus("模型尚未完成配置，请联系站长。");
+      } else if (allCooldown) {
         const secs = data.cooldownSeconds ?? 0;
         setBadge(
-          "cooldown",
-          `● 冷却中${secs ? `（约 ${Math.ceil(secs / 60)} 分钟）` : ""}`,
+          "offline",
+          "● 服务离线",
+          "模型连续失败进入冷却保护，冷却结束后自动恢复。",
         );
-        setStatus("模型连续失败进入冷却保护，稍后自动恢复。");
+        setStatus(
+          `模型接口连续失败，进入冷却保护${secs ? `（约 ${Math.ceil(secs / 60)} 分钟）` : ""}，稍后自动恢复。`,
+        );
+      } else if (anyApiError) {
+        setBadge(
+          "offline",
+          "● 服务离线",
+          "模型接口返回错误：余额不足、限流或线路不可用。",
+        );
+        setStatus(
+          "模型接口异常（余额不足、限流或线路堵塞），稍后会自动重试。",
+        );
       } else {
-        setBadge("busy", "● 服务正忙");
-        setStatus("模型暂时都不可用，稍后再来看看（积分不会白扣）。");
+        setBadge("busy", "● 服务异常", "模型的接口或密钥尚未正确配置。");
+        setStatus("模型尚未完成配置，请联系站长。");
       }
     } catch {
-      setBadge("busy", "● 服务正忙");
+      setBadge("busy", "● 服务异常", "状态接口请求失败。");
     }
   }
 
