@@ -54,6 +54,8 @@ export interface ImageSettings {
   freeTrialEnabled: boolean;
   /** 每个登录用户每天可免费生成几次（仅 1K 标准图） */
   freeTrialDailyLimit: number;
+  /** 每个登录用户累计最多免费几张（跨天累加）；0 表示不限 */
+  freeTrialUserTotalLimit: number;
   /** 全站每天免费总量，兜住批量注册账号刷额度 */
   freeTrialTotalDailyLimit: number;
   monthlyBudgetCents: number;
@@ -97,6 +99,7 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   userDailyLimit: 30,
   freeTrialEnabled: false,
   freeTrialDailyLimit: 1,
+  freeTrialUserTotalLimit: 0,
   freeTrialTotalDailyLimit: 20,
   monthlyBudgetCents: 5000,
   updatedAt: null,
@@ -169,6 +172,11 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
       typeof input.freeTrialEnabled === "boolean" ? input.freeTrialEnabled : false,
     // 不允许配成 0（0 在这里等于「无限免费」，风险太高）
     freeTrialDailyLimit: clampInteger(input.freeTrialDailyLimit, 1, 50, 1),
+    // 累计上限 0 是合法值（不限），不能像每日次数那样把 0 当缺省
+    freeTrialUserTotalLimit:
+      Number(input.freeTrialUserTotalLimit) === 0
+        ? 0
+        : clampInteger(input.freeTrialUserTotalLimit, 1, 1000, 0),
     freeTrialTotalDailyLimit: clampInteger(
       input.freeTrialTotalDailyLimit,
       1,
@@ -202,6 +210,7 @@ export async function getImageSettings(db: D1Database) {
         user_daily_limit AS userDailyLimit,
         free_trial_enabled AS freeTrialEnabled,
         free_trial_daily_limit AS freeTrialDailyLimit,
+        free_trial_user_total_limit AS freeTrialUserTotalLimit,
         free_trial_total_daily_limit AS freeTrialTotalDailyLimit,
         monthly_budget_cents AS monthlyBudgetCents,
         updated_at AS updatedAt,
@@ -222,6 +231,7 @@ export async function getImageSettings(db: D1Database) {
       userDailyLimit: number;
       freeTrialEnabled: number;
       freeTrialDailyLimit: number;
+      freeTrialUserTotalLimit: number;
       freeTrialTotalDailyLimit: number;
       monthlyBudgetCents: number;
       updatedAt: number;
@@ -241,6 +251,7 @@ export async function getImageSettings(db: D1Database) {
     userDailyLimit: Number(row.userDailyLimit ?? 30),
     freeTrialEnabled: Boolean(row.freeTrialEnabled),
     freeTrialDailyLimit: Number(row.freeTrialDailyLimit ?? 1),
+    freeTrialUserTotalLimit: Number(row.freeTrialUserTotalLimit ?? 0),
     freeTrialTotalDailyLimit: Number(row.freeTrialTotalDailyLimit ?? 20),
     monthlyBudgetCents: Number(row.monthlyBudgetCents),
     updatedAt: Number(row.updatedAt),

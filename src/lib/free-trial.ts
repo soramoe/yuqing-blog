@@ -16,13 +16,15 @@ export interface FreeTrialGate {
 }
 
 export type FreeTrialQuota =
-  | { ok: true; remaining: number }
+  | { ok: true; remaining: number; totalRemaining: number | null }
   | { ok: false; reason: "disabled" | "exhausted" };
 
 export interface FreeTrialStatus {
   enabled: boolean;
   dailyLimit: number;
   remaining: number;
+  /** 累计还剩几次；null 表示站长没设累计上限 */
+  totalRemaining: number | null;
 }
 
 const subject = (userId: string) => `user:${userId}`;
@@ -42,12 +44,32 @@ const DECREMENT = `UPDATE image_free_trial_usage
 SET count = MAX(count - 1, 0)
 WHERE day = ? AND subject = ?`;
 
+// 累计计数与每日计数分开存：每日表有 14 天懒清理，累计不能跟着被削掉
+const TOTAL_INCREASE = `INSERT INTO image_free_trial_total (subject, count, updated_at)
+VALUES (?, 1, ?)
+ON CONFLICT(subject) DO UPDATE SET
+  count = count + 1,
+  updated_at = excluded.updated_at`;
+
+const TOTAL_DECREMENT = `UPDATE image_free_trial_total
+SET count = MAX(count - 1, 0), updated_at = ?
+WHERE subject = ?`;
+
 async function usedToday(db: D1Database, day: string, userId: string) {
   const row = await db
     .prepare(
       "SELECT count FROM image_free_trial_usage WHERE day = ? AND subject = ?",
     )
     .bind(day, subject(userId))
+    .first<{ count: number }>();
+  return Number(row?.count ?? 0);
+}
+
+/** 该用户从开始试用至今用掉的次数（跨天累加，不受每日表清理影响） */
+async function usedTotal(db: D1Database, userId: string) {
+  const row = await db
+    .prepare("SELECT count FROM image_free_trial_total WHERE subject = ?")
+    .bind(subject(userId))
     .first<{ count: number }>();
   return Number(row?.count ?? 0);
 }
@@ -60,13 +82,18 @@ export async function readFreeTrialStatus(
 ): Promise<FreeTrialStatus> {
   const dailyLimit = settings.freeTrialDailyLimit;
   if (!settings.freeTrialEnabled || dailyLimit <= 0) {
-    return { enabled: false, dailyLimit: 0, remaining: 0 };
+    return { enabled: false, dailyLimit: 0, remaining: 0, totalRemaining: 0 };
   }
+  const totalLimit = settings.freeTrialUserTotalLimit;
   const used = await usedToday(db, chinaDateKey(), userId);
   return {
     enabled: true,
     dailyLimit,
     remaining: Math.max(0, dailyLimit - used),
+    totalRemaining:
+      totalLimit > 0
+        ? Math.max(0, totalLimit - (await usedTotal(db, userId)))
+        : null,
   };
 }
 
@@ -97,11 +124,21 @@ export async function takeFreeTrialQuota(
     return { ok: false, reason: "exhausted" };
   }
 
+  // 累计口径：一个账号在试用期内总共只能拿 N 张，跨天不清零。
+  // 这里是先查后占，并发下最多多放出一张，量级与上面的全站总量判断相同。
+  const totalLimit = settings.freeTrialUserTotalLimit;
+  if (totalLimit > 0 && (await usedTotal(db, userId)) >= totalLimit) {
+    return { ok: false, reason: "exhausted" };
+  }
+
   const taken = await db
     .prepare(UPSERT_GUARDED)
     .bind(day, subject(userId), Date.now(), dailyLimit)
     .run();
   if (!taken.meta.changes) return { ok: false, reason: "exhausted" };
+
+  // 每日额度拿到后再记累计：先记累计的话，每日守卫失败会把累计永久抬高
+  await db.prepare(TOTAL_INCREASE).bind(subject(userId), Date.now()).run();
 
   // 表按「每人每天一行」增长，不清理会无限膨胀。这里做概率性懒清理
   // （没有 cron，2% 的请求顺手删 14 天前的行，成本只多一条 DELETE）。
@@ -118,7 +155,14 @@ export async function takeFreeTrialQuota(
   }
 
   const used = await usedToday(db, day, userId);
-  return { ok: true, remaining: Math.max(0, dailyLimit - used) };
+  return {
+    ok: true,
+    remaining: Math.max(0, dailyLimit - used),
+    totalRemaining:
+      totalLimit > 0
+        ? Math.max(0, totalLimit - (await usedTotal(db, userId)))
+        : null,
+  };
 }
 
 /** 生成失败时把次数退回去：否则供应商一抖动，用户的免费额度就被白吃掉 */
@@ -127,4 +171,5 @@ export async function refundFreeTrialQuota(
   gate: FreeTrialGate,
 ) {
   await db.prepare(DECREMENT).bind(gate.day, subject(gate.userId)).run();
+  await db.prepare(TOTAL_DECREMENT).bind(Date.now(), subject(gate.userId)).run();
 }

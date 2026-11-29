@@ -111,13 +111,21 @@ import "../../styles/admin-story.css";
           <label>
             <span>每位用户每日免费次数</span>
             <input type="number" min="1" max="50" data-image-free-trial-daily required />
-            <small>每个登录用户每天可以免费生成几张 1K 标准图。建议 1~3 次；失败会退回次数。</small>
+            <small>每个登录用户每天可以免费生成几张 1K 标准图，可填 1~50。建议 1~3 次；失败会退回次数。</small>
+          </label>
+          <label>
+            <span>每位用户累计上限（0 = 不限）</span>
+            <input type="number" min="0" max="1000" data-image-free-trial-user-total required />
+            <small>一个账号从开始试用到现在，总共最多能免费拿几张，跨天累加、不清零。想「每人只送一次」就填 1；填 0 表示只按每日次数限制。</small>
           </label>
           <label>
             <span>全站每日免费总量</span>
             <input type="number" min="1" max="5000" data-image-free-trial-total required />
             <small>所有用户加起来每天最多免费生成多少张，兜住批量注册账号刷额度。</small>
           </label>
+          <p class="admin-story-empty" data-image-free-trial-usage>
+            今日免费试用：尚未开始。
+          </p>
           <label>
             <span>每月全站预算（元）</span>
             <input type="number" min="0" max="10000" data-image-monthly-budget required />
@@ -155,6 +163,7 @@ import "../../styles/admin-story.css";
     userDailyLimit: number;
     freeTrialEnabled: boolean;
     freeTrialDailyLimit: number;
+    freeTrialUserTotalLimit: number;
     freeTrialTotalDailyLimit: number;
     monthlyBudgetCents: number;
   }
@@ -211,6 +220,12 @@ import "../../styles/admin-story.css";
   const imageFreeTrialDailyInput = document.querySelector<HTMLInputElement>(
     "[data-image-free-trial-daily]",
   );
+  const imageFreeTrialUserTotalInput = document.querySelector<HTMLInputElement>(
+    "[data-image-free-trial-user-total]",
+  );
+  const imageFreeTrialUsageEl = document.querySelector<HTMLElement>(
+    "[data-image-free-trial-usage]",
+  );
   const imageFreeTrialTotalInput = document.querySelector<HTMLInputElement>(
     "[data-image-free-trial-total]",
   );
@@ -254,6 +269,11 @@ import "../../styles/admin-story.css";
     if (imageFreeTrialDailyInput) {
       imageFreeTrialDailyInput.value = String(settings.freeTrialDailyLimit);
     }
+    if (imageFreeTrialUserTotalInput) {
+      imageFreeTrialUserTotalInput.value = String(
+        settings.freeTrialUserTotalLimit,
+      );
+    }
     if (imageFreeTrialTotalInput) {
       imageFreeTrialTotalInput.value = String(
         settings.freeTrialTotalDailyLimit,
@@ -294,6 +314,31 @@ import "../../styles/admin-story.css";
     }
   });
 
+  // 今日免费试用用量：站长最需要确认的是「设置有没有真的生效」
+  const renderFreeTrialUsage = (
+    settings: AdminImageConfig,
+    today?: { freeTrialUsed?: number; freeTrialUsers?: number },
+  ) => {
+    if (!imageFreeTrialUsageEl) return;
+    if (!settings.freeTrialEnabled) {
+      imageFreeTrialUsageEl.textContent =
+        "今日免费试用：开关未开启，当前不发放任何免费次数。";
+      return;
+    }
+    if (!settings.enabled) {
+      imageFreeTrialUsageEl.textContent =
+        "今日免费试用：生图总开关关闭，免费试用也不会生效。";
+      return;
+    }
+    const used = Number(today?.freeTrialUsed ?? 0);
+    const users = Number(today?.freeTrialUsers ?? 0);
+    const lifetime = settings.freeTrialUserTotalLimit;
+    imageFreeTrialUsageEl.textContent =
+      `今日免费试用：已用 ${used} / ${settings.freeTrialTotalDailyLimit} 张，` +
+      `${users} 个账号参与；当前规则：每人每天 ${settings.freeTrialDailyLimit} 次` +
+      (lifetime > 0 ? `，累计最多 ${lifetime} 次。` : "，累计不限。");
+  };
+
   const loadImageConfig = async () => {
     const response = await fetch("/api/admin/image", {
       credentials: "same-origin",
@@ -308,12 +353,14 @@ import "../../styles/admin-story.css";
     }
     const payload = (await response.json()) as {
       settings?: AdminImageConfig;
+      today?: { freeTrialUsed?: number; freeTrialUsers?: number };
       error?: string;
     };
     if (!payload.settings) {
       throw new Error(payload.error || "生图设置读取失败。");
     }
     fillImageConfig(payload.settings);
+    renderFreeTrialUsage(payload.settings, payload.today);
   };
 
   // 供应商连续失败进入冷却后，可一键清零立刻恢复可用
@@ -370,6 +417,9 @@ import "../../styles/admin-story.css";
             freeTrialDailyLimit: Number(
               imageFreeTrialDailyInput?.value ?? 1,
             ),
+            freeTrialUserTotalLimit: Number(
+              imageFreeTrialUserTotalInput?.value ?? 0,
+            ),
             freeTrialTotalDailyLimit: Number(
               imageFreeTrialTotalInput?.value ?? 20,
             ),
@@ -388,6 +438,8 @@ import "../../styles/admin-story.css";
       }
       fillImageConfig(payload.settings);
       setImageConfigMessage("生图控制已保存。", "success");
+      // 重新拉一次，让「今日已用 / 上限」反映刚保存的规则
+      void loadImageConfig().catch(() => undefined);
     } catch (error) {
       setImageConfigMessage(
         error instanceof Error ? error.message : "生图控制保存失败。",

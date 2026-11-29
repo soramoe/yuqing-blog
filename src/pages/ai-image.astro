@@ -721,6 +721,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   // 登录用户免费试用：每天若干张 1K 标准图不扣积分，用完自动回落到积分计费
   let freeTrialEnabled = false;
   let freeRemaining: number | null = null;
+  // 累计上限：站长可以设「一个账号总共只能免费 N 张」，跨天不清零
+  let freeTotalRemaining: number | null = null;
+
+  // 实际还能免费几张：每日剩余与累计剩余取小，累计未设上限时只看每日
+  const freeLeftCount = () =>
+    freeTotalRemaining === null
+      ? (freeRemaining ?? 0)
+      : Math.min(freeRemaining ?? 0, freeTotalRemaining);
 
   // 1K/2K 分别计价：清晰度切换时同步更新价格提示
   const renderPrice = () => {
@@ -729,7 +737,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const high = pointsHd ?? base;
     const batch = Math.max(1, Number(batchSelect.value) || 1);
     // 免费额度是按张占用的：整批都覆盖才显示「免费」，只覆盖一部分要说清几张免费
-    const freeCount = hd ? 0 : Math.min(freeRemaining ?? 0, batch);
+    const freeCount = hd ? 0 : Math.min(freeLeftCount(), batch);
     if (freeTrialEnabled && freeCount >= batch) {
       priceValue.textContent = "免费";
       priceHdHint.textContent = high > base ? `（2K ${high}）` : "";
@@ -922,6 +930,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           enabled: boolean;
           dailyLimit: number;
           remaining: number | null;
+          totalRemaining: number | null;
         };
       };
       pointsCost = data.points;
@@ -932,14 +941,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         typeof data.freeTrial?.remaining === "number"
           ? data.freeTrial.remaining
           : null;
-      // 顶部徽标只显示个人剩余次数；未登录时接口给 null，不显示
+      freeTotalRemaining =
+        typeof data.freeTrial?.totalRemaining === "number"
+          ? data.freeTrial.totalRemaining
+          : null;
+      // 顶部徽标显示真正还能免费用几张（每日与累计取小）；未登录时接口给 null
+      const left = freeLeftCount();
       if (freeTrialEnabled && freeRemaining !== null) {
         freeChip.hidden = false;
-        freeLeft.textContent = String(freeRemaining);
+        freeLeft.textContent = String(left);
         freeChip.title =
-          freeRemaining > 0
-            ? `今日还可免费生成 ${freeRemaining} 张 1K 标准图`
-            : "今日免费次数已用完，继续生成会消耗积分";
+          left > 0
+            ? freeTotalRemaining !== null
+              ? `今日还可免费 ${freeRemaining ?? 0} 张，试用累计还剩 ${freeTotalRemaining} 张`
+              : `今日还可免费生成 ${left} 张 1K 标准图`
+            : "免费次数已用完，继续生成会消耗积分";
       } else {
         freeChip.hidden = true;
       }

@@ -106,9 +106,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         `SELECT
            COUNT(*) AS jobs,
            SUM(CASE WHEN status = 'succeeded' THEN 1 ELSE 0 END) AS succeeded,
-           SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
+           SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+           SUM(CASE WHEN is_free_trial = 1 THEN 1 ELSE 0 END) AS freeTrial
          FROM image_job
          WHERE date(created_at / 1000, 'unixepoch', '+8 hours') = ?`,
+      )
+        .bind(today)
+        .first();
+      // 免费试用今日用量：次数按 usage 表（失败已退回，不会虚高），人数按 subject 去重
+      const freeTrialUsage = await env.DB.prepare(
+        `SELECT COALESCE(SUM(count), 0) AS used, COUNT(*) AS users
+         FROM image_free_trial_usage WHERE day = ?`,
       )
         .bind(today)
         .first();
@@ -127,6 +135,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         jobs: Number(jobs?.jobs ?? 0),
         succeeded: Number(jobs?.succeeded ?? 0),
         failed: Number(jobs?.failed ?? 0),
+        freeTrial: Number(jobs?.freeTrial ?? 0),
+        freeTrialUsed: Number(freeTrialUsage?.used ?? 0),
+        freeTrialUsers: Number(freeTrialUsage?.users ?? 0),
         byProvider: attempts.results.map((row) => ({
           ...row,
           attempts: Number(row.attempts),
@@ -209,7 +220,12 @@ export const onRequestPatch: PagesFunction<Env> = async ({
   const now = Date.now();
 
   if (hasSettings) {
-    const nextSettings = sanitizeImageSettings(input.settings);
+    // 以库里的现值为底再合并入参：表单漏传某个字段（历史上漏过 pointValueCents）
+    // 时保持原值，而不是静默回落到默认值把运营参数改掉。
+    const nextSettings = sanitizeImageSettings({
+      ...beforeSettings,
+      ...(input.settings as Record<string, unknown>),
+    });
     statements.push(
       env.DB.prepare(
         `INSERT INTO image_setting
@@ -217,9 +233,10 @@ export const onRequestPatch: PagesFunction<Env> = async ({
            standard_points, hd_points, studio_points, studio_hd_points,
            daily_job_limit, user_daily_limit,
            free_trial_enabled, free_trial_daily_limit,
-           free_trial_total_daily_limit, monthly_budget_cents,
+           free_trial_user_total_limit, free_trial_total_daily_limit,
+           monthly_budget_cents,
            updated_by, updated_at)
-         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            enabled = excluded.enabled,
            story_enabled = excluded.story_enabled,
@@ -233,6 +250,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({
            user_daily_limit = excluded.user_daily_limit,
            free_trial_enabled = excluded.free_trial_enabled,
            free_trial_daily_limit = excluded.free_trial_daily_limit,
+           free_trial_user_total_limit = excluded.free_trial_user_total_limit,
            free_trial_total_daily_limit = excluded.free_trial_total_daily_limit,
            monthly_budget_cents = excluded.monthly_budget_cents,
            updated_by = excluded.updated_by,
@@ -250,6 +268,7 @@ export const onRequestPatch: PagesFunction<Env> = async ({
         nextSettings.userDailyLimit,
         nextSettings.freeTrialEnabled ? 1 : 0,
         nextSettings.freeTrialDailyLimit,
+        nextSettings.freeTrialUserTotalLimit,
         nextSettings.freeTrialTotalDailyLimit,
         nextSettings.monthlyBudgetCents,
         authorized.session.user.id,

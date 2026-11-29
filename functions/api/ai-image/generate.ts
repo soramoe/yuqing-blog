@@ -107,9 +107,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     enabled: boolean;
     dailyLimit: number;
     remaining: number | null;
+    /** 累计还剩几次；null 表示没设累计上限 */
+    totalRemaining: number | null;
   };
   if (!settings.enabled || !settings.freeTrialEnabled) {
-    freeTrial = { enabled: false, dailyLimit: 0, remaining: 0 };
+    freeTrial = { enabled: false, dailyLimit: 0, remaining: 0, totalRemaining: 0 };
   } else if (session?.user) {
     const status: FreeTrialStatus = await readFreeTrialStatus(
       env.DB,
@@ -120,12 +122,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       enabled: status.enabled,
       dailyLimit: status.dailyLimit,
       remaining: status.remaining,
+      totalRemaining: status.totalRemaining,
     };
   } else {
     freeTrial = {
       enabled: true,
       dailyLimit: settings.freeTrialDailyLimit,
       remaining: null,
+      totalRemaining: null,
     };
   }
   return json({
