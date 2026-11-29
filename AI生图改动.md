@@ -687,6 +687,33 @@ GLM 的 16:9/9:16 因为 720 不是 32 的倍数（`Math.round(720/32)*32 = 736`
 | 每天 3 次 + 累计 5 | 每人每天最多 3 张，但一个账号总共只能拿 5 张 |
 | 每天 1 次 + 累计 1 | 「新用户只送一张」 |
 
+## 7.21 2026-11-30 06:4x 删除供应商被外键永久锁死 → 改为归档（迁移 `0039`，commit `14d993b`）
+
+站长反馈：「AI 配置无法删除供应商」。根因不是权限也不是前端，是建表时的外键声明：
+
+```sql
+-- migrations/0014
+FOREIGN KEY (provider_id) REFERENCES image_provider(id) ON DELETE restrict   -- image_attempt
+FOREIGN KEY (provider_id) REFERENCES image_provider(id) ON DELETE set null   -- image_job
+```
+
+`image_attempt` 是 **restrict**：供应商只要被调用过一次（成功或失败都算），物理删除就撞外键，`onRequestDelete` 的 `catch` 吞掉异常返回 409「该模型存在关联的生成记录，无法删除；建议改为停用」。而「改为停用」在后台只有 enabled 勾选，供应商仍然留在列表里——等于删不掉。生产 7 个供应商中 6 个跑过图，只有刚新建、还没调用过的那个能删。`image_job` 是 SET NULL，硬删还会把历史任务的供应商溯源抹成 NULL。
+
+### 改法
+
+- **迁移 `0039`**：`image_provider` 加 `deleted_at`（NULL = 正常）。加列向后兼容，旧代码不受影响——这也是「先迁移后部署」这次安全的原因（与 `0037` 的 RENAME 相反）。
+- **`listImageProviders` 加 `WHERE deleted_at IS NULL`**：这是唯一的供应商查询入口，后台列表、`routeImageGeneration` 路由、模型可用性校验、冷却重置全部自动排除归档项。
+- **DELETE 分两条路**：先查该 id 的 `image_attempt` / `image_job` 引用数——0 条走物理删除（刚建的、没跑过的直接消失）；有引用则 `deleted_at=now, enabled=0, name=name||'（已删除）'` 归档，返回 `mode:"archived"`。
+- **归档幂等**：UPDATE 带 `AND deleted_at IS NULL`，重复点不会重复追加后缀；实测 `changes` 1 → 0。
+- **物理删除失败的兜底**：并发下若删除瞬间刚产生 attempt，外键仍会拦住，`catch` 改为归档而不是报 409。
+- **前端**：确认框文案改为「调用过的供应商会从列表移除并停用，历史生成记录保留」；成功提示按 `mode` 区分。用量条里归档项显示「原名（已删除）」，因为 `image_provider_usage` 是 CASCADE 但归档不删它。
+
+### 为什么不直接改外键
+
+把 `image_attempt.provider_id` 改成 `ON DELETE set null` 需要重建表（SQLite 改不了列上的外键），而 `provider_id` 是 `NOT NULL`，还要连带改列约束——为了「删一条供应商」冒整表重建的风险不划算。归档既满足「从列表消失」，又保住 `image_attempt` 的审计价值（失败率、成本核对都靠它）。
+
+**验证**：生产临时行实测归档 `changes=1`、重复执行 `changes=0`、名称只加一次后缀、`deleted_at IS NULL` 过滤后不可见；测试行已删除。线上 `/admin/ai-config/` 与 `/api/ai-image/generate` 部署后均 200。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -709,7 +736,7 @@ src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型�
 functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0037*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage、0035 游客额度 4 列 + image_guest_usage、0036 系统游客账号、0037 免费试用改按用户 + image_job.is_free_trial
+migrations/0023-0039*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage、0035 游客额度 4 列 + image_guest_usage、0036 系统游客账号、0037 免费试用改按用户 + image_job.is_free_trial、0038 free_trial_user_total_limit + image_free_trial_total、0039 image_provider.deleted_at（删供应商改归档）
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```
