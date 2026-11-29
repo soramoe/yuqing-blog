@@ -56,13 +56,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               主体描述（必填）
               <textarea id="prompt" rows="3" maxlength="800" required placeholder="例如：一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼"></textarea>
             </label>
+            <p id="send-lang" class="ai-send-lang" hidden></p>
             <div class="ai-translate">
               <div class="ai-translate-head">
                 <button type="button" id="translate-btn" class="ai-translate-btn">
                   翻译成英文
                 </button>
                 <span id="translate-hint" class="ai-translate-hint">
-                  可选。英文模型（如 GPT）用英文提示词更稳，翻译后可手动修改。
+                  可选。英文框有内容就优先发给模型（中文模型同样生效）；不填则发送原文。
                 </span>
               </div>
               <div id="translate-panel" class="ai-translate-panel" hidden>
@@ -363,6 +364,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-translate {
     display: grid;
     gap: 0.45rem;
+  }
+  .ai-send-lang {
+    margin: -0.4rem 0 0;
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  .ai-send-lang[data-lang="en"] {
+    color: var(--accent);
   }
   .ai-translate-head {
     display: flex;
@@ -667,6 +677,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const translateMeta = $("translate-meta") as HTMLElement;
   const translateClear = $("translate-clear") as HTMLButtonElement;
   const englishInput = $("english-prompt") as HTMLTextAreaElement;
+  const sendLangEl = $("send-lang") as HTMLElement;
   const statusEl = $("status") as HTMLElement;
   const resultCanvas = $("result-canvas") as HTMLElement;
   const resultMeta = $("result-meta") as HTMLElement;
@@ -1067,7 +1078,34 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   // ---------- 提示词翻译 ----------
   const currentModel = () => models.find((m) => m.id === selectedModelId);
 
-  const hintDefault = "可选。英文模型（如 GPT）用英文提示词更稳，翻译后可手动修改。";
+  const hintDefault =
+    "可选。英文框有内容就优先发给模型（中文模型同样生效）；不填则发送原文。";
+
+  // 实际会随请求发出去的英文：手填过就一直用；没手改过则原文变了就作废
+  function effectiveEnglish(): string {
+    const value = englishInput.value.trim();
+    if (!value) return "";
+    if (translatedSource !== promptInput.value.trim() && !englishEdited) return "";
+    return value;
+  }
+
+  // 把「这次到底发中文还是英文」显式写在界面上，避免用户以为填了没生效
+  function updateSendLang() {
+    const text = promptInput.value.trim();
+    if (!text) {
+      sendLangEl.hidden = true;
+      return;
+    }
+    sendLangEl.hidden = false;
+    if (effectiveEnglish()) {
+      sendLangEl.textContent = "将发送：英文（英文框内容优先）";
+      sendLangEl.dataset.lang = "en";
+      return;
+    }
+    const cjk = /[\u4e00-\u9fff]/.test(text);
+    sendLangEl.textContent = cjk ? "将发送：中文原文" : "将发送：英文原文";
+    sendLangEl.dataset.lang = "zh";
+  }
 
   function showTranslateHint(text: string) {
     translateHint.textContent = text;
@@ -1081,10 +1119,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   function applyModelLanguageHint() {
     if (currentModel()?.prefersEnglish) {
-      showTranslateHint("当前模型英文优先：建议先翻译再生成，否则直接发中文原文。");
+      showTranslateHint("当前模型英文优先：不填英文框就发送中文原文。");
+      updateSendLang();
       return;
     }
     if (!englishInput.value.trim()) showTranslateHint(hintDefault);
+    updateSendLang();
   }
 
   async function requestTranslation(): Promise<boolean> {
@@ -1121,6 +1161,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         (payload.ms ?? 0) / 1000
       ).toFixed(1)} 秒`;
       showTranslateHint("英文会随请求一起发给模型，可手动修改。");
+      updateSendLang();
       return true;
     } catch {
       showTranslateHint("网络异常，翻译失败；可直接用原文生成。");
@@ -1137,7 +1178,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   englishInput.addEventListener("input", () => {
     englishEdited = englishInput.value.trim().length > 0;
     translateMeta.textContent = englishEdited ? "已手动修改" : "";
+    updateSendLang();
   });
+
+  promptInput.addEventListener("input", updateSendLang);
 
   translateClear.addEventListener("click", () => {
     englishInput.value = "";
@@ -1146,6 +1190,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     translateMeta.textContent = "";
     translatePanel.hidden = true;
     showTranslateHint("已清空英文提示词，只发送中文原文。");
+    updateSendLang();
   });
 
   // ---------- 批量生成 ----------
@@ -1164,18 +1209,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     // 先占位，翻译期间重复点击会被开头的 generating 判断挡掉
     generating = true;
     btn.disabled = true;
-    // 英文提示词：英文优先的模型尽量补齐译文；其他模型有译文就用，过期就丢弃
-    let english = englishInput.value.trim();
-    const stale = translatedSource !== prompt;
-    if (
-      currentModel()?.prefersEnglish &&
-      (!english || (stale && !englishEdited))
-    ) {
+    // 英文提示词：英文框有内容就优先发送（对所有模型生效），空的才回退原文
+    let english = effectiveEnglish();
+    if (currentModel()?.prefersEnglish && !english) {
       setStatus("正在翻译提示词…");
       const ok = await requestTranslation();
-      english = ok ? englishInput.value.trim() : "";
-    } else if (english && stale && !englishEdited) {
-      english = "";
+      english = ok ? effectiveEnglish() : "";
     }
     const count = Number(batchSelect.value);
     const startedAt = Date.now();
@@ -1387,6 +1426,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .catch(() => undefined);
 
     await refreshService();
+    updateSendLang();
     window.setInterval(() => void refreshService(), 30_000);
   }
 

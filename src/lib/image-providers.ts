@@ -374,7 +374,8 @@ async function generateWithDashScope(
           messages: [
             {
               role: "user",
-              content: [{ text: request.prompt }],
+              // 英文框有内容就用英文（用户显式意图），没有才发原文
+              content: [{ text: request.englishPrompt?.trim() || request.prompt }],
             },
           ],
         },
@@ -591,8 +592,9 @@ async function generateWithArk(
       },
       body: JSON.stringify({
         model: provider.model,
-        // Seedream 原生理解中文，直接用原文（比翻译成英文更贴合描述）
-        prompt: request.prompt,
+        // Seedream 原生理解中文，默认发原文（比翻译更贴描述）；
+        // 但用户在英文框里填了英文就按英文发——显式意图优先于默认策略
+        prompt: request.englishPrompt?.trim() || request.prompt,
         // Seedream 5.x 支持参考图（Base64[]），按官方"单图生图/图像编辑"语义重绘
         ...(request.initImage
           ? { image: [stripDataUrl(request.initImage)] }
@@ -702,8 +704,9 @@ async function generateWithBigModel(
       },
       body: JSON.stringify({
         model: provider.model,
-        // GLM-Image 原生中文；官方文档 prompt 上限 1000 字符
-        prompt: request.prompt.slice(0, 1000),
+        // GLM-Image 原生中文；官方文档 prompt 上限 1000 字符。
+        // 英文框有内容则按英文发，长度同样截到 1000
+        prompt: (request.englishPrompt?.trim() || request.prompt).slice(0, 1000),
         size: glmSize(
           request.width ?? fallbackSize,
           request.height ?? fallbackSize,
