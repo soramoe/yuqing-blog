@@ -1,5 +1,5 @@
 import { chinaDateKey } from "./points";
-import { refundGuestQuota, type GuestGate } from "./guest-image";
+import { refundFreeTrialQuota, takeFreeTrialQuota, type FreeTrialGate } from "./free-trial";
 import {
   getImageSettings,
   listImageProviders,
@@ -30,11 +30,6 @@ export interface CreateImageJobInput {
   quality: ImageQuality;
   aspectRatio?: string;
   permission?: ImagePermission;
-  /**
-   * 游客免费生图：带上配额凭据后，任务不扣积分、图片落公开桶（游客没有登录态，
-   * 私有桶的资产接口会 401，等于生成完自己都看不到）。
-   */
-  guest?: GuestGate;
 }
 
 export interface ImageJobResult {
@@ -249,14 +244,22 @@ async function sweepStaleJobs(db: D1Database, userId: string) {
   const now = Date.now();
   const stale = await db
     .prepare(
-      `SELECT id, request_id AS requestId, points_cost AS pointsCost
+      `SELECT id, request_id AS requestId, points_cost AS pointsCost,
+              is_free_trial AS isFreeTrial,
+              date(created_at / 1000, 'unixepoch', '+8 hours') AS day
        FROM image_job
        WHERE user_id = ? AND status IN ('pending', 'processing')
          AND updated_at < ?
        LIMIT 20`,
     )
     .bind(userId, now - STALE_JOB_MS)
-    .all<{ id: string; requestId: string; pointsCost: number }>();
+    .all<{
+      id: string;
+      requestId: string;
+      pointsCost: number;
+      isFreeTrial: number;
+      day: string;
+    }>();
   for (const row of stale.results) {
     const marked = await db
       .prepare(
@@ -265,11 +268,21 @@ async function sweepStaleJobs(db: D1Database, userId: string) {
              error_message = ?, completed_at = ?, updated_at = ?
          WHERE id = ? AND status IN ('pending', 'processing')`,
       )
-      .bind("生成超时中断，积分已退回。", now, now, row.id)
+      .bind(
+        Number(row.isFreeTrial)
+          ? "生成超时中断，免费次数已退回。"
+          : "生成超时中断，积分已退回。",
+        now,
+        now,
+        row.id,
+      )
       .run();
     if (!marked.meta.changes) continue;
     const cost = Number(row.pointsCost ?? 0);
-    if (cost > 0) {
+    if (Number(row.isFreeTrial)) {
+      // 免费单退的是「次数」，按任务创建当天记回，避免跨天计数错位
+      await refundFreeTrialQuota(db, { day: row.day, userId });
+    } else if (cost > 0) {
       await refundImageJob(db, userId, row.requestId, cost);
     }
   }
@@ -345,13 +358,9 @@ export async function createAndRunImageJob(
   )
     ? ((input.aspectRatio ?? "1:1") as (typeof allowedRatios)[number])
     : "1:1";
-  // 游客没有登录态，私有桶的 /api/image/asset 会 401，等于生成完自己都看不到，
-  // 所以游客任务一律落公开桶（key 是不可猜的 UUID，不是图库索引）
-  const permission: ImagePermission = input.guest
-    ? "public"
-    : input.permission === "public"
-      ? "public"
-      : "private";
+  // 免费试用任务也属于登录用户，图照旧落私有桶
+  const permission: ImagePermission =
+    input.permission === "public" ? "public" : "private";
   const settings = await getImageSettings(env.DB);
   if (!settings.enabled) {
     throw new ImageServiceError("生图功能当前未开放。", 503);
@@ -452,10 +461,8 @@ export async function createAndRunImageJob(
       );
     }
     // 失败任务同样计数：否则「失败退款 → 立刻重试」就能无限占用全站额度。
-    // 游客共用同一个系统账号，日额度由 guest_total_daily_limit 单独控制，
-    // 不能套用户级上限，否则所有访客加起来会被这个数字卡死。
+    // 免费试用任务也计入，免费不等于不限次。
     if (
-      !input.guest &&
       settings.userDailyLimit > 0 &&
       Number(userToday?.total ?? 0) >= settings.userDailyLimit
     ) {
@@ -466,6 +473,20 @@ export async function createAndRunImageJob(
     }
     if (Number(todayJobs?.total ?? 0) >= settings.dailyJobLimit) {
       throw new ImageServiceError("今天的全站生图次数已经用完。", 429);
+    }
+  }
+
+  // 登录用户免费试用：只有「AI 生图」的 1K 标准图参与，额度用完自动回落到积分计费。
+  // 放在所有前置校验之后、任务落库之前：额度一旦被占住，任何后续失败都必须退回去。
+  let freeTrialGate: FreeTrialGate | null = null;
+  if (
+    !isAdminTest &&
+    input.feature === "image_studio" &&
+    quality === "standard"
+  ) {
+    const quota = await takeFreeTrialQuota(env.DB, settings, input.userId);
+    if (quota.ok) {
+      freeTrialGate = { day: chinaDateKey(), userId: input.userId };
     }
   }
 
@@ -495,10 +516,9 @@ export async function createAndRunImageJob(
   }
   // image_studio（AI 生图页）单独计价；其余沿用标准/高清价
   // AI 生图按清晰度分别计价（1K/2K）；章节插画沿用标准/高清价
-  // admin_test 是站长诊断用，不扣积分
-  // admin_test 是站长诊断用，不扣积分；游客免费体验同样不扣（无账号可扣）
+  // admin_test 是站长诊断用，不扣积分；免费试用任务同样不扣（占用的是免费次数）
   const pointsCost =
-    isAdminTest || input.guest
+    isAdminTest || freeTrialGate
       ? 0
       : input.feature === "image_studio"
         ? quality === "hd"
@@ -513,8 +533,8 @@ export async function createAndRunImageJob(
       `INSERT INTO image_job
         (id, request_id, user_id, feature, source_id, prompt,
          english_prompt, negative_prompt, quality, aspect_ratio, points_cost,
-         status, permission, attempts, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?)`,
+         status, permission, attempts, is_free_trial, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?, ?)`,
     )
       .bind(
         jobId,
@@ -529,11 +549,14 @@ export async function createAndRunImageJob(
         ratio,
         pointsCost,
         permission,
+        freeTrialGate ? 1 : 0,
         now,
         now,
       )
       .run();
   } catch (error) {
+    // 任务没建成，占住的免费次数必须还回去，否则用户白掉一次额度
+    if (freeTrialGate) await refundFreeTrialQuota(env.DB, freeTrialGate);
     const raced = await existingJob(env.DB, input.userId, input.requestId);
     if (raced) throw new ImageServiceError("该生图请求已经存在。", 409);
     console.error("[image-job] insert failed:", error);
@@ -724,8 +747,8 @@ export async function createAndRunImageJob(
             pointsCost,
           )
         : balance;
-    // 游客没有积分，退的是「免费次数」；同样只在抢到收尾权时退一次
-    if (input.guest) await refundGuestQuota(env.DB, input.guest);
+    // 免费试用没有扣积分，退的是「免费次数」；同样只在抢到收尾权时退一次
+    if (freeTrialGate) await refundFreeTrialQuota(env.DB, freeTrialGate);
     await env.DB.prepare(
       `UPDATE image_job SET balance_after = ?, updated_at = ? WHERE id = ?`,
     )
@@ -735,7 +758,7 @@ export async function createAndRunImageJob(
       `${message}${
         pointsCost > 0
           ? " 本次生图积分已退回。"
-          : input.guest
+          : freeTrialGate
             ? " 本次免费次数已退回。"
             : ""
       }`,

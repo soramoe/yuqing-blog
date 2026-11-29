@@ -50,14 +50,12 @@ export interface ImageSettings {
   dailyJobLimit: number;
   /** 单用户每日生图次数上限；0 表示不限制 */
   userDailyLimit: number;
-  /** 游客（未登录）免费生图总开关 */
-  guestEnabled: boolean;
-  /** 每个游客（IP 与指纹各算一层）每天可免费生成几次 */
-  guestDailyLimit: number;
-  /** 全站游客每天总次数，防止换 IP 分布式刷 */
-  guestTotalDailyLimit: number;
-  /** 同一游客两次生成的最小间隔（秒） */
-  guestCooldownSeconds: number;
+  /** 登录用户免费试用总开关（未登录不参与） */
+  freeTrialEnabled: boolean;
+  /** 每个登录用户每天可免费生成几次（仅 1K 标准图） */
+  freeTrialDailyLimit: number;
+  /** 全站每天免费总量，兜住批量注册账号刷额度 */
+  freeTrialTotalDailyLimit: number;
   monthlyBudgetCents: number;
   updatedAt: number | null;
   updatedBy: string | null;
@@ -97,10 +95,9 @@ export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   studioHdPoints: IMAGE_STUDIO_HD_POINTS,
   dailyJobLimit: 100,
   userDailyLimit: 30,
-  guestEnabled: false,
-  guestDailyLimit: 1,
-  guestTotalDailyLimit: 20,
-  guestCooldownSeconds: 60,
+  freeTrialEnabled: false,
+  freeTrialDailyLimit: 1,
+  freeTrialTotalDailyLimit: 20,
   monthlyBudgetCents: 5000,
   updatedAt: null,
   updatedBy: null,
@@ -167,22 +164,17 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
       Number(input.userDailyLimit) === 0
         ? 0
         : clampInteger(input.userDailyLimit, 1, 500, 30),
-    // 游客免费生图默认关闭：这是直接花钱的功能，不能因为表单漏字段就打开
-    guestEnabled:
-      typeof input.guestEnabled === "boolean" ? input.guestEnabled : false,
+    // 免费试用默认关闭：这是直接花钱的功能，不能因为表单漏字段就打开
+    freeTrialEnabled:
+      typeof input.freeTrialEnabled === "boolean" ? input.freeTrialEnabled : false,
     // 不允许配成 0（0 在这里等于「无限免费」，风险太高）
-    guestDailyLimit: clampInteger(input.guestDailyLimit, 1, 50, 1),
-    guestTotalDailyLimit: clampInteger(
-      input.guestTotalDailyLimit,
+    freeTrialDailyLimit: clampInteger(input.freeTrialDailyLimit, 1, 50, 1),
+    freeTrialTotalDailyLimit: clampInteger(
+      input.freeTrialTotalDailyLimit,
       1,
       5000,
       20,
     ),
-    // 0 是合法值：不要求两次之间冷却
-    guestCooldownSeconds:
-      Number(input.guestCooldownSeconds) === 0
-        ? 0
-        : clampInteger(input.guestCooldownSeconds, 5, 3600, 60),
     monthlyBudgetCents: clampInteger(
       input.monthlyBudgetCents,
       0,
@@ -208,10 +200,9 @@ export async function getImageSettings(db: D1Database) {
         studio_hd_points AS studioHdPoints,
         daily_job_limit AS dailyJobLimit,
         user_daily_limit AS userDailyLimit,
-        guest_enabled AS guestEnabled,
-        guest_daily_limit AS guestDailyLimit,
-        guest_total_daily_limit AS guestTotalDailyLimit,
-        guest_cooldown_seconds AS guestCooldownSeconds,
+        free_trial_enabled AS freeTrialEnabled,
+        free_trial_daily_limit AS freeTrialDailyLimit,
+        free_trial_total_daily_limit AS freeTrialTotalDailyLimit,
         monthly_budget_cents AS monthlyBudgetCents,
         updated_at AS updatedAt,
         updated_by AS updatedBy
@@ -229,10 +220,9 @@ export async function getImageSettings(db: D1Database) {
       studioHdPoints: number;
       dailyJobLimit: number;
       userDailyLimit: number;
-      guestEnabled: number;
-      guestDailyLimit: number;
-      guestTotalDailyLimit: number;
-      guestCooldownSeconds: number;
+      freeTrialEnabled: number;
+      freeTrialDailyLimit: number;
+      freeTrialTotalDailyLimit: number;
       monthlyBudgetCents: number;
       updatedAt: number;
       updatedBy: string | null;
@@ -249,10 +239,9 @@ export async function getImageSettings(db: D1Database) {
     studioHdPoints: Number(row.studioHdPoints),
     dailyJobLimit: Number(row.dailyJobLimit),
     userDailyLimit: Number(row.userDailyLimit ?? 30),
-    guestEnabled: Boolean(row.guestEnabled),
-    guestDailyLimit: Number(row.guestDailyLimit ?? 1),
-    guestTotalDailyLimit: Number(row.guestTotalDailyLimit ?? 20),
-    guestCooldownSeconds: Number(row.guestCooldownSeconds ?? 60),
+    freeTrialEnabled: Boolean(row.freeTrialEnabled),
+    freeTrialDailyLimit: Number(row.freeTrialDailyLimit ?? 1),
+    freeTrialTotalDailyLimit: Number(row.freeTrialTotalDailyLimit ?? 20),
     monthlyBudgetCents: Number(row.monthlyBudgetCents),
     updatedAt: Number(row.updatedAt),
     updatedBy: row.updatedBy,

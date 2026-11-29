@@ -20,12 +20,9 @@ import {
   loadRecentAttemptOutcomes,
 } from "../../../src/lib/image-health";
 import {
-  createGuestGate,
-  GUEST_IMAGE_USER_ID,
-  readGuestFingerprint,
-  takeGuestQuota,
-  type GuestGate,
-} from "../../../src/lib/guest-image";
+  readFreeTrialStatus,
+  type FreeTrialStatus,
+} from "../../../src/lib/free-trial";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -58,7 +55,9 @@ const parseInitImage = (value: unknown) => {
 };
 
 // 配置 + 模型列表：供生图页渲染模型下拉框（当前仅火山方舟 / 智谱 GLM）
-export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  const auth = createAuth(env, new URL(request.url));
+  const session = await auth.api.getSession({ headers: request.headers });
   const settings = await getImageSettings(env.DB);
   const now = Date.now();
   const [providers, recentAttempts] = await Promise.all([
@@ -102,17 +101,40 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
       return until > now ? Math.ceil((until - now) / 1000) : 0;
     }),
   );
+  // 免费试用只对登录用户生效：未登录只下发「开没开、每天几次」，
+  // 不发个人剩余次数（也没有个人可言），页面据此提示登录后能领几次。
+  let freeTrial: {
+    enabled: boolean;
+    dailyLimit: number;
+    remaining: number | null;
+  };
+  if (!settings.enabled || !settings.freeTrialEnabled) {
+    freeTrial = { enabled: false, dailyLimit: 0, remaining: 0 };
+  } else if (session?.user) {
+    const status: FreeTrialStatus = await readFreeTrialStatus(
+      env.DB,
+      settings,
+      session.user.id,
+    );
+    freeTrial = {
+      enabled: status.enabled,
+      dailyLimit: status.dailyLimit,
+      remaining: status.remaining,
+    };
+  } else {
+    freeTrial = {
+      enabled: true,
+      dailyLimit: settings.freeTrialDailyLimit,
+      remaining: null,
+    };
+  }
   return json({
     ok: true,
     enabled: settings.enabled,
     points: settings.studioPoints,
     pointsHd: settings.studioHdPoints,
     cooldownSeconds,
-    // 游客免费体验：只下发开关与每日次数，不下发全站剩余额度等运营数据
-    guest: {
-      enabled: settings.enabled && settings.guestEnabled,
-      dailyLimit: settings.guestDailyLimit,
-    },
+    freeTrial,
     models,
   });
 };
@@ -127,15 +149,9 @@ export const onRequestPost: PagesFunction<Env> = async ({
   }
   const auth = createAuth(env, new URL(request.url));
   const session = await auth.api.getSession({ headers: request.headers });
-  // 未登录不再一律 401：站长开了游客免费体验时，走独立的配额与防刷通道
-  const guestSettings = session?.user ? null : await getImageSettings(env.DB);
+  // 游客通道已下线：免费试用只发给登录用户，未登录一律先登录
   if (!session?.user) {
-    if (!guestSettings?.guestEnabled) {
-      return json({ error: "请先登录后再生图。", code: "auth" }, 401);
-    }
-    if (!guestSettings.enabled) {
-      return json({ error: "生图功能当前未开放。", code: "disabled" }, 503);
-    }
+    return json({ error: "请先登录后再生图。", code: "auth" }, 401);
   }
 
   let payload: unknown;
@@ -174,24 +190,6 @@ export const onRequestPost: PagesFunction<Env> = async ({
     );
   }
 
-  const isGuest = !session?.user;
-  // 游客只放开最低成本档：2K 单价约为 1K 的两倍，参考图会带来十几 MB 的请求体，
-  // 这两个都是刷成本/刷带宽的入口，登录后才开放。
-  if (isGuest) {
-    if (input.quality === "hd") {
-      return json(
-        { error: "免费体验仅支持 1K 标准画质，登录后可使用 2K。", code: "guest_quality" },
-        400,
-      );
-    }
-    if (initImage) {
-      return json(
-        { error: "免费体验不支持参考图，登录后可使用。", code: "guest_init_image" },
-        400,
-      );
-    }
-  }
-
   // 用户自选模型：校验其存在且对生图开放
   const model = safeText(input.model, 80);
   let chosenAdapter = "";
@@ -221,39 +219,11 @@ export const onRequestPost: PagesFunction<Env> = async ({
       ? "参考图已忽略：当前模型不支持图生图。"
       : "";
 
-  // 游客：先确认身份（IP + 浏览器指纹），再原子占用一次免费额度。
-  // 顺序很关键——指纹缺失、在途任务、额度耗尽都要在调供应商之前挡掉。
-  let guestGate: GuestGate | undefined;
-  let guestRemaining: number | undefined;
-  if (isGuest && guestSettings) {
-    const fingerprint = readGuestFingerprint(input.guest_fp);
-    if (!fingerprint) {
-      return json(
-        { error: "浏览器标识缺失，请刷新页面后重试。", code: "guest_fp" },
-        400,
-      );
-    }
-    const gate = await createGuestGate(env, request, fingerprint);
-    const quota = await takeGuestQuota(env.DB, guestSettings, gate);
-    if (!quota.ok) {
-      return json(
-        {
-          error: quota.error,
-          code: "guest_limit",
-          retryAfter: quota.retryAfterSeconds,
-        },
-        quota.status,
-      );
-    }
-    guestGate = gate;
-    guestRemaining = quota.remaining;
-  }
-
   // 火山方舟 Seedream / 智谱 GLM 原生理解中文，有英文提示词就带上（适配器自行决定用不用），
   // 未带时由 image-service 在「英文优先的适配器」上兜底翻译。
   try {
     const result = await createAndRunImageJob(env, {
-      userId: session?.user.id ?? GUEST_IMAGE_USER_ID,
+      userId: session.user.id,
       requestId,
       feature: "image_studio",
       providerId: model || undefined,
@@ -264,7 +234,6 @@ export const onRequestPost: PagesFunction<Env> = async ({
       quality,
       aspectRatio: ratio,
       permission: "private",
-      guest: guestGate,
     });
     // 未指定模型时由路由器选模型：若最终选到不支持图生图的适配器，同样给出提示
     const note = [
@@ -288,8 +257,6 @@ export const onRequestPost: PagesFunction<Env> = async ({
         providerId: result.providerId,
         providerName: result.providerName,
         note: note || undefined,
-        // 游客：这张之后今天还能免费生成几次（登录用户不下发该字段）
-        guestRemaining,
       },
       201,
     );
