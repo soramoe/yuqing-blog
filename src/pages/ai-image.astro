@@ -374,7 +374,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     color: var(--muted);
     letter-spacing: 0.01em;
   }
-  /* 游客模式下清晰度/张数被锁定：灰化让「不能点」一眼可见 */
+  /* 不可操作的下拉框统一灰化，让「不能点」一眼可见 */
   #gen-form select:disabled {
     opacity: 0.5;
     cursor: not-allowed;

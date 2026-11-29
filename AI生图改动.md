@@ -455,6 +455,8 @@ anthropomorphic 那一半责任在我们自己：旧规则写「如果主体是�
 
 ## 7.16 2026-11-29 13:0x 游客免费生图（迁移 `0035`）
 
+> **已被 §7.17 取代（同日 13:1x）**：游客通道整体下线，免费试用改为只发给登录用户。以下内容仅作历史记录，代码里的 `guest-*` 模块已删除。
+
 站长要求：在生图控制里增加「游客免费生图」控制器，可控制未登录用户（新访客）的生成次数，防刷规则自行设计。
 
 **默认关闭**（`guest_enabled=0`）。这是直接产生供应商成本的功能，不能默认开；后台勾选后才对未登录访客展示入口。
@@ -514,6 +516,64 @@ IP 与指纹都不落明文：统一 HMAC-SHA256（密钥用 `BETTER_AUTH_SECRET
 - 游客图不参与「我的生图历史」，也就没有删除入口；
 - 游客任务同样占用全站 `daily_job_limit`（默认 100），极端情况下会挤占登录用户的额度。
 
+## 7.17 2026-11-29 13:1x 免费试用从游客改为登录用户（迁移 `0037`，commit `05bd0ec`）
+
+站长决定：**「游客还是算了，太危险」，把游客免费试用换成登录用户免费试用。**
+
+### 为什么废弃游客通道
+
+游客通道的三层限流（IP / 浏览器指纹 / 全站总量）里，前两层都是「提高成本」而不是「确定性约束」：指纹是前端算的，改一行 JS 就是新访客；IP 换代理池即可。真正兜底的只有全站每日总量，那等于「谁先来谁把全站免费额度吃光」，对正常用户不公平，对刷子只是一天换一批号/一批 IP 的事。更关键的是**没有账号就没有追责对象**。
+
+登录用户没有这些问题：一个账号一天 N 次，注册成本由站长控制（邮箱/第三方绑定），计数天然按人。
+
+### 数据库（迁移 `0037_login_free_trial.sql`）
+
+```sql
+ALTER TABLE image_setting RENAME COLUMN guest_enabled TO free_trial_enabled;
+ALTER TABLE image_setting RENAME COLUMN guest_daily_limit TO free_trial_daily_limit;
+ALTER TABLE image_setting RENAME COLUMN guest_total_daily_limit TO free_trial_total_daily_limit;
+ALTER TABLE image_setting DROP COLUMN guest_cooldown_seconds;   -- 每人每天次数已是硬上限，冷却没意义
+ALTER TABLE image_guest_usage RENAME TO image_free_trial_usage; -- subject 改为 'user:<id>'
+DELETE FROM image_free_trial_usage;                             -- 旧数据是游客维度，与 user id 不通用
+ALTER TABLE image_job ADD COLUMN is_free_trial INTEGER NOT NULL DEFAULT 0;
+```
+
+`is_free_trial` 是必需的：免费单 `points_cost=0`，退款路径只看金额就分不清「免费单」和「后台测试单」，失败/超时必须据此把**次数**退回去，而不是退 0 积分。
+
+> ⚠️ **顺序踩坑**：本轮是先执行迁移再部署（改列名后线上旧代码 SELECT 旧列会 500，窗口约 3 分钟）。正确顺序应是**先部署不再引用旧列的代码，再改列名**——与 §9「迁移顺序与记录」里 DROP 的规则一致，RENAME 同样适用。
+
+### 后台可配三项
+
+| 字段 | 默认 | 作用 |
+|---|---|---|
+| `free_trial_enabled` | 0 | 总开关，**只对登录用户生效** |
+| `free_trial_daily_limit` | 1 | 每个账号每天几张（1~50，不允许 0=无限） |
+| `free_trial_total_daily_limit` | 1~5000，默认 20 | 全站每天免费总量，兜住批量注册账号 |
+
+成本上限 = `free_trial_total_daily_limit × 1K 单价`，默认即每天最多 20 张。冷却项已删除。
+
+### 判定流程（`src/lib/free-trial.ts` + `image-service.ts`）
+
+1. 未登录：`POST /api/ai-image/generate` 直接 401（不再有游客分支，`guest-image.ts` / `guest-fingerprint.ts` 已删）。
+2. 登录后，**只有 `feature=image_studio` 且 `quality=standard`** 才会尝试占用免费额度；`admin_test`、`story_chapter`、2K 一律按原价。
+3. 占额度用带守卫的条件自增（`ON CONFLICT(day,subject) DO UPDATE ... WHERE count < limit`），并发批量提交只有额度内的张数能拿到免费，其余自然走积分。
+4. **额度用完不报错**：`takeFreeTrialQuota` 返回 `ok:false`，调用方当作没有免费额度、正常算积分。这是和游客通道最关键的行为差异——游客额度用完直接 429，登录用户不该被免费额度挡住付费使用。
+5. 全站总量用 `SUM(count)` 粗查（非原子，窗口极小）；单账号那层是原子的。
+6. 失败退次数：生成失败（catch）与超时懒清扫（`sweepStaleJobs`）都按 `is_free_trial` 退，且都只在抢到收尾权时退一次。
+
+### 接口与前端
+
+- `GET /api/ai-image/generate` 的 `guest` 字段改成 `freeTrial: { enabled, dailyLimit, remaining }`；`remaining` 对未登录返回 `null`（没有个人可言），登录后按 `readFreeTrialStatus()` 实算。
+- 未登录：只显示登录卡，提示「登录后每天可免费生成 N 张 1K 标准图」；**页面不再放开任何生图控件**，「先免费试用」按钮删除。
+- 登录：顶部「免费试用 · 今日剩 N 次」；价格位在整批都能覆盖时显示「免费」，部分覆盖时显示「（本次 N 张免费）」。
+- 生成结果按 `pointsCost === 0` 标「免费试用」，不再依赖响应里的剩余次数（生成完统一 `refreshService()` 拉最新）。
+
+### 保留与遗留
+
+- 迁移 `0036` 的系统账号 `guest-image`（`user` 表一行）**保留**，历史游客任务仍引用它；它没有 `account` 记录，无法登录，不要删。
+- 游客时代已生成的图仍在公开桶，不追溯删除。
+- 免费额度不吃 `image_provider_usage` 的预算？会吃——免费单同样走供应商、同样记成本，这正是必须设全站每日总量的原因。
+
 ## 8. 文件地图（全部相对仓库根）
 
 ```
@@ -531,13 +591,12 @@ src/lib/image-settings.ts         运营参数默认值与读写（IMAGE_STUDIO_
 src/lib/prompt-translate.ts       中文提示词→英文（llama-4-scout→70B 降级、700 tokens、否定项兜底，见 §7.10）
 src/lib/image-health.ts          供应商接口健康度：近 30 分钟最近一次 attempt → 服务灯三态（§7.9）
 src/lib/gallery-upload-client.ts 浏览器端图库上传：取图 → 480/960/1920 三档 WebP → POST /api/gallery/upload（生图页与历史页共用，§7.15）
-src/lib/guest-image.ts           游客免费生图：IP/指纹 HMAC、三层配额与原子占位、失败退还（§7.16）
-src/lib/guest-fingerprint.ts     浏览器端指纹采集（Canvas/WebGL/屏幕/时区等，本地 SHA-256）
+src/lib/free-trial.ts           登录用户免费试用：按 user_id 原子占位、全站每日总量、失败退还（§7.17）
 src/types/worker-env.d.ts         functions 用的全局 Env（无 astro 类型依赖）
 functions/api/ai-image/*.ts       generate（GET 配置+模型 / POST 出图）/ translate（提示词英译）/ mine
 functions/api/admin/image/*.ts    index（CRUD）/ models（拉列表）/ cooldown（清零）/ test（指定供应商测试，已读 providerId）
 functions/tsconfig.json           functions 独立类型检查（ES2022 + workers-types，无 DOM）
-migrations/0023-0036*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage、0035 游客额度 4 列 + image_guest_usage、0036 系统游客账号
+migrations/0023-0037*.sql         notification、english_prompt、api_key/base_url/features、ark/GLM 行、story_enabled + story_chapter、studio_hd_points、0030 停用 colab-sdxl、0031 删 queue_jump_points、0032 加 translate_enabled、0033 给 image_attempt.created_at 加索引、0034 加 user_daily_limit + image_translate_usage、0035 游客额度 4 列 + image_guest_usage、0036 系统游客账号、0037 免费试用改按用户 + image_job.is_free_trial
 public/_headers                   安全响应头（X-Frame-Options 等）
 C:\Users\14055\.zcode\workspace\default\generate.py            本地生图客户端（调 /api/ai-image/generate）
 ```
