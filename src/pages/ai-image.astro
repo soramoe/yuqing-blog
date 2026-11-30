@@ -8,134 +8,174 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   bodyClass="page-ai-image"
   noindex
 >
-  <main class="ai-shell">
-    <p class="eyebrow">AI IMAGE STUDIO</p>
-    <h1>AI 生图</h1>
-    <p class="ai-lead">
-      火山方舟 / 智谱 GLM 双模型。左侧配置，右侧出图。失败自动退积分。
-    </p>
+  <main class="ai-shell container">
+    <header class="ai-head">
+      <p class="eyebrow">AI 生图工作台 / IMAGE STUDIO</p>
+      <h1>AI 生图</h1>
+      <p class="ai-deck">
+        火山方舟与智谱 GLM 双模型。左侧配置，右侧出图；失败自动退回积分。
+      </p>
+    </header>
 
-    <div id="login-card" class="ai-card" hidden>
+    <div id="login-card" class="ai-login" hidden>
       <h2>登录后才能使用</h2>
-      <p class="ai-muted" id="login-hint">
+      <p class="ai-login-hint" id="login-hint">
         生图消耗积分，只有登录用户可以画。登录后每天签到还能攒积分。
       </p>
       <div class="ai-actions">
-        <a class="button button-primary" href="/login/">去登录</a>
+        <a class="ai-btn-solid" href="/login/">去登录</a>
         <a class="text-link" href="/points/">了解积分 <span aria-hidden="true">→</span></a>
       </div>
     </div>
 
     <div id="app" hidden>
-      <div class="ai-statusbar">
+      <div class="ai-rail">
         <span id="service-badge" class="ai-badge" data-state="checking">检查服务…</span>
-        <span id="balance-chip" class="ai-chip" hidden>
-          积分余额 <strong id="balance-value">–</strong>
-        </span>
-        <span id="price-chip" class="ai-chip" hidden>
-          单张 <strong id="price-value">–</strong> 积分
-          <span id="price-hd-hint" class="ai-price-muted"></span>
-        </span>
-        <span id="free-chip" class="ai-chip" hidden>
-          免费试用 · 今日剩 <strong id="free-left">–</strong> 次
-        </span>
-        <a href="/my-images/" class="ai-chip ai-link">我的生图历史 →</a>
+        <div class="ai-rail-stats">
+          <span id="balance-chip" class="ai-stat" hidden>
+            剩余积分 <strong id="balance-value">–</strong>
+          </span>
+          <span id="free-chip" class="ai-stat" hidden>
+            今日免费 <strong id="free-left">–</strong> 张
+          </span>
+          <a href="/my-images/" class="ai-stat ai-go">
+            我的生图历史 <span aria-hidden="true">→</span>
+          </a>
+        </div>
       </div>
 
       <div class="ai-layout">
         <!-- ============ 左：配置 ============ -->
         <div class="ai-left">
-          <section class="ai-section">
-            <div class="ai-section-head">
-              <p class="ai-section-label">选择模型</p>
-              <span id="service-badge-mini" class="ai-mini-status"></span>
-            </div>
-            <select id="model-select" class="ai-model-select" hidden aria-label="选择生图模型"></select>
-            <p id="model-hint" class="ai-model-hint" hidden></p>
-          </section>
-
-          <form id="gen-form" class="ai-form ai-card">
-            <label>
-              主体描述（必填）
-              <textarea id="prompt" rows="3" maxlength="800" required placeholder="例如：一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼"></textarea>
-            </label>
-            <p id="send-lang" class="ai-send-lang" hidden></p>
-            <div class="ai-translate" id="translate-block">
-              <div class="ai-translate-head">
-                <button type="button" id="translate-btn" class="ai-translate-btn">
-                  翻译成英文
-                </button>
-                <span id="translate-hint" class="ai-translate-hint">
-                  可选。英文框有内容就优先发给模型（中文模型同样生效）；不填则发送原文。
-                </span>
+          <form id="gen-form" class="ai-form">
+            <section class="ai-block">
+              <div class="ai-block-head">
+                <span class="ai-step">01</span>
+                <p>模型</p>
+                <span id="service-badge-mini" class="ai-mini-status"></span>
               </div>
-              <div id="translate-panel" class="ai-translate-panel" hidden>
+              <select
+                id="model-select"
+                class="ai-select"
+                hidden
+                aria-label="选择生图模型"></select>
+              <p id="model-hint" class="ai-model-hint" hidden></p>
+            </section>
+
+            <section class="ai-block">
+              <div class="ai-block-head">
+                <span class="ai-step">02</span>
+                <p>提示词</p>
+              </div>
+              <label class="ai-field">
+                <span class="ai-field-label">主体描述（必填）</span>
                 <textarea
-                  id="english-prompt"
-                  rows="3"
-                  maxlength="1200"
-                  placeholder="翻译结果会出现在这里，可直接修改"
-                ></textarea>
-                <div class="ai-translate-foot">
-                  <span id="translate-meta" class="ai-translate-meta"></span>
-                  <button type="button" id="translate-clear" class="ai-translate-link">
-                    清空
+                  id="prompt"
+                  rows="4"
+                  maxlength="800"
+                  required
+                  placeholder="例如：一只橘白色的猫穿着古代官服，站在雪后的江南石桥上，手里捧着发光的红灯笼"></textarea>
+              </label>
+              <p id="send-lang" class="ai-send-lang" hidden></p>
+              <div class="ai-translate" id="translate-block">
+                <div class="ai-translate-head">
+                  <button type="button" id="translate-btn" class="ai-ghost-btn">
+                    翻译成英文
                   </button>
+                  <span id="translate-hint" class="ai-translate-hint">
+                    可选。英文框有内容就优先发给模型（中文模型同样生效）；不填则发送原文。
+                  </span>
+                </div>
+                <div id="translate-panel" class="ai-translate-panel" hidden>
+                  <textarea
+                    id="english-prompt"
+                    rows="3"
+                    maxlength="1200"
+                    placeholder="翻译结果会出现在这里，可直接修改"></textarea>
+                  <div class="ai-translate-foot">
+                    <span id="translate-meta" class="ai-translate-meta"></span>
+                    <button type="button" id="translate-clear" class="ai-link-btn">
+                      清空
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="ai-grid">
-              <label>
-                清晰度
-                <select id="quality">
-                  <option value="standard" selected>1K 标准</option>
-                  <option value="hd">2K 高清</option>
-                </select>
+            </section>
+
+            <section class="ai-block">
+              <div class="ai-block-head">
+                <span class="ai-step">03</span>
+                <p>输出参数</p>
+              </div>
+              <div class="ai-row">
+                <label class="ai-field">
+                  <span class="ai-field-label">清晰度</span>
+                  <select id="quality">
+                    <option value="standard" selected>1K 标准</option>
+                    <option value="hd">2K 高清</option>
+                  </select>
+                </label>
+                <label class="ai-field">
+                  <span class="ai-field-label">张数</span>
+                  <select id="batch">
+                    <option value="1" selected>1 张</option>
+                    <option value="2">2 张</option>
+                    <option value="3">3 张</option>
+                    <option value="4">4 张</option>
+                  </select>
+                </label>
+                <label class="ai-field">
+                  <span class="ai-field-label">比例</span>
+                  <select id="ratio">
+                    <option value="1:1" selected>1:1 方形</option>
+                    <option value="16:9">16:9 横版</option>
+                    <option value="9:16">9:16 竖版</option>
+                    <option value="4:3">4:3 横版</option>
+                    <option value="3:4">3:4 竖版</option>
+                    <option value="21:9">21:9 超宽</option>
+                    <option value="auto">自动（由提示词决定）</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+
+            <section class="ai-block">
+              <div class="ai-block-head">
+                <span class="ai-step">04</span>
+                <p>参考图（可选）</p>
+              </div>
+              <label id="ref-field" class="ai-field">
+                <input
+                  id="ref-image"
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden />
+                <span
+                  id="ref-drop"
+                  class="ai-ref-drop"
+                  tabindex="0"
+                  role="button">＋ 点击或拖入参考图</span>
+                <span id="ref-preview" class="ai-ref-preview" hidden>
+                  <img data-ref-thumb alt="参考图预览" />
+                  <button type="button" data-ref-clear class="ai-link-btn">
+                    移除
+                  </button>
+                </span>
               </label>
-              <label>
-                生成张数（1~4）
-                <select id="batch">
-                  <option value="1" selected>1 张</option>
-                  <option value="2">2 张</option>
-                  <option value="3">3 张</option>
-                  <option value="4">4 张</option>
-                </select>
+              <p class="ai-field-hint">
+                按「参考图 + 提示词」生成，目前火山方舟模型支持；PNG / JPG / WebP，不超过 8MB。
+              </p>
+              <label class="ai-gallery-check">
+                <input id="gallery-check" type="checkbox" />
+                <span>生成后提交到站内图库（审核通过后公开）</span>
               </label>
-            </div>
-            <div class="ai-grid">
-              <label>
-                画面比例
-                <select id="ratio">
-                  <option value="1:1" selected>1:1 方形</option>
-                  <option value="16:9">16:9 横版</option>
-                  <option value="9:16">9:16 竖版</option>
-                  <option value="4:3">4:3 横版</option>
-                  <option value="3:4">3:4 竖版</option>
-                  <option value="21:9">21:9 超宽</option>
-                  <option value="auto">自动（由提示词决定）</option>
-                </select>
-              </label>
-            </div>
-            <label id="ref-field">
-              参考图（可选，上传后按参考图+提示词生图；火山方舟模型支持）
-              <input id="ref-image" type="file" accept="image/png,image/jpeg,image/webp" hidden />
-              <span
-                id="ref-drop"
-                class="ai-ref-drop"
-                tabindex="0"
-                role="button"
-              >点击或拖入参考图（PNG/JPG/WebP，≤8MB）</span>
-              <span id="ref-preview" class="ai-ref-preview" hidden>
-                <img data-ref-thumb alt="参考图预览" />
-                <button type="button" data-ref-clear class="ai-ref-clear">移除</button>
+            </section>
+
+            <div class="ai-form-foot">
+              <span id="price-chip" class="ai-price" hidden>
+                单价 <strong id="price-value">–</strong><span id="price-hd-hint" class="ai-price-muted"></span>
               </span>
-            </label>
-            <label class="ai-gallery-check">
-              <input id="gallery-check" type="checkbox" />
-              <span>生成后提交到站内图库（审核通过后公开）</span>
-            </label>
-            <div class="ai-submit-row">
-              <button id="submit" class="button button-primary" type="submit">
+              <button id="submit" class="ai-btn-solid" type="submit">
                 开始生成
               </button>
             </div>
@@ -146,9 +186,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
         <!-- ============ 右：结果 ============ -->
         <div class="ai-right">
-          <section class="ai-section ai-results-panel">
-            <div class="ai-section-head">
-              <p class="ai-section-label">画布</p>
+          <section class="ai-stage">
+            <div class="ai-stage-head">
+              <p class="ai-stage-label">
+                画布 <span class="ai-stage-index">CANVAS 01</span>
+              </p>
               <span data-batch-progress hidden></span>
             </div>
             <div id="result-canvas" class="ai-canvas" data-state="empty">
@@ -156,479 +198,729 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 <p>生成的图片会显示在这里</p>
               </div>
             </div>
+            <div
+              id="result-strip"
+              class="ai-result-strip"
+              hidden
+              aria-label="生成结果缩略图"></div>
             <div id="result-meta" class="ai-canvas-meta" hidden></div>
-            <div id="result-strip" class="ai-result-strip" hidden aria-label="生成结果缩略图"></div>
           </section>
 
-          <section class="ai-section" id="history-section" hidden>
-            <p class="ai-section-label">
-              本次会话
-              <a href="/my-images/" class="ai-history-link">全部历史 →</a>
-            </p>
+          <section class="ai-history-section" id="history-section" hidden>
+            <div class="ai-history-head">
+              <p class="ai-stage-label">本次会话</p>
+              <a href="/my-images/" class="ai-go">
+                全部历史 <span aria-hidden="true">→</span>
+              </a>
+            </div>
             <div id="history" class="ai-history"></div>
           </section>
         </div>
       </div>
     </div>
   </main>
-</BaseLayout>
 
 <style>
+  /* AI 生图 —— 工作台：刊头 + 仪表行 + 左配置（分节表单）/ 右画布（舞台） */
   .ai-shell {
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 0 1.25rem 4rem;
+    padding-block: clamp(2rem, 4vw, 3.25rem) clamp(3rem, 6vw, 5rem);
   }
-  .eyebrow {
-    color: var(--accent);
-    font-size: 0.68rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    margin: 0 0 0.4rem;
+
+  /* hidden 必须压过下面这些 display: inline-flex / grid，否则隐藏不生效 */
+  .ai-shell [hidden] {
+    display: none !important;
   }
-  h1 {
-    font-size: 2rem;
-    margin: 0 0 0.5rem;
-  }
-  .ai-lead {
-    color: var(--muted);
-    margin: 0 0 1.4rem;
-  }
-  .ai-card {
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: var(--surface);
-    padding: 1.6rem;
+
+  /* ---------- 刊头 ---------- */
+  .ai-head {
     display: grid;
-    gap: 0.8rem;
+    gap: 6px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--strong-border);
   }
-  .ai-card h2 {
-    margin: 0;
-    font-size: 1.15rem;
+  .ai-head h1 {
+    margin: 4px 0 0;
+    font-size: var(--text-page-title);
+    line-height: 1.15;
   }
-  .ai-actions {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
+  .ai-deck {
+    max-width: 40em;
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: var(--fs-m);
+    line-height: 1.7;
   }
-  .ai-statusbar {
+
+  /* ---------- 仪表行：服务灯 + 账户读数 ---------- */
+  .ai-rail {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
-    margin-bottom: 1.2rem;
+    justify-content: space-between;
+    gap: 10px 26px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--rule);
   }
-  .ai-badge,
-  .ai-chip {
+  .ai-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.28rem 0.7rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    background: var(--surface);
+    gap: 6px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    letter-spacing: 0.02em;
+    cursor: default;
   }
   .ai-badge[data-state="online"] {
     color: var(--ok);
-    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
   }
   .ai-badge[data-state="cooldown"],
   .ai-badge[data-state="busy"] {
     color: var(--amber);
-    border-color: color-mix(in srgb, var(--amber) 45%, transparent);
   }
   .ai-badge[data-state="offline"] {
     color: var(--red);
-    border-color: color-mix(in srgb, var(--red) 45%, transparent);
   }
-  .ai-chip strong {
-    color: var(--text);
+  .ai-rail-stats {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 24px;
   }
-  .ai-price-muted {
-    color: var(--muted);
-    font-size: 0.72em;
+  .ai-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    letter-spacing: 0.02em;
   }
-  .ai-link {
+  .ai-stat strong {
+    color: var(--amber);
+    font-family: var(--font-mono);
+    font-size: var(--fs-m);
+    font-weight: var(--w-medium);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+  .ai-stat:not([hidden]) + .ai-stat:not([hidden])::before {
+    width: 1px;
+    height: 11px;
+    margin-right: 17px;
+    background: var(--rule-2);
+    content: "";
+  }
+  .ai-go {
+    border-bottom: 1px solid transparent;
+    font-size: var(--text-xs);
+    color: var(--ink-2);
     text-decoration: none;
-    color: var(--accent);
+    transition: color var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease);
   }
+  .ai-go:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  /* ---------- 布局 ---------- */
   .ai-layout {
     display: grid;
-    grid-template-columns: minmax(340px, 430px) 1fr;
-    gap: 1.4rem;
     align-items: start;
+    gap: 40px;
+    padding-top: 26px;
+    grid-template-columns: minmax(0, 392px) minmax(0, 1fr);
   }
-  @media (max-width: 1023px) {
-    .ai-layout {
-      grid-template-columns: 1fr;
-    }
+  .ai-left,
+  .ai-right {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
   }
-  .ai-section {
-    margin-bottom: 0;
-  }
-  .ai-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 0.55rem;
-  }
-  .ai-section-label {
-    font-size: 0.78rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 0;
-  }
-  .ai-mini-status {
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
-  .ai-model-select {
-    width: 100%;
-    padding: 0.62rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: var(--surface);
-    color: var(--text);
-    font-size: 0.9rem;
-    cursor: pointer;
-  }
-  .ai-model-select:focus {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
-  }
-  .ai-model-select:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-  .ai-model-hint {
-    margin: 0.45rem 0 0;
-    font-size: 0.72rem;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+
+  /* ---------- 表单：分节，节间一条发丝线 ---------- */
   .ai-form {
     display: grid;
-    gap: 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: var(--surface);
-    padding: 1.4rem;
+    gap: 0;
+    padding: 20px 22px 22px;
+    border: 1px solid var(--rule);
+    background: color-mix(in srgb, var(--bg-2) 62%, transparent);
   }
-  .ai-form label {
+  .ai-block {
     display: grid;
-    gap: 0.35rem;
-    font-size: 0.85rem;
-    color: var(--muted);
+    gap: 10px;
+    padding: 18px 0;
+    border-top: 1px solid var(--rule);
   }
-  .ai-form textarea,
-  .ai-form input:not([type="checkbox"]):not([type="file"]),
-  .ai-form select {
-    padding: 0.62rem 0.85rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: var(--background);
-    color: var(--text);
+  .ai-block:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .ai-block-head {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+  }
+  .ai-step {
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.08em;
+  }
+  .ai-block-head > p {
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--fs-s);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.02em;
+  }
+  .ai-mini-status {
+    margin-left: auto;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.02em;
+  }
+
+  .ai-field {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ai-field-label {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    letter-spacing: 0.02em;
+    line-height: 1.5;
+  }
+  .ai-field-hint {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+
+  .ai-form select,
+  .ai-form textarea {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 11px;
+    border: 1px solid var(--rule-2);
+    border-radius: 0;
+    outline: 0;
+    background: var(--bg);
+    color: var(--ink);
     font: inherit;
+    font-size: var(--fs-s);
+    line-height: 1.5;
+    transition: border-color var(--dur-1) var(--ease),
+      box-shadow var(--dur-1) var(--ease);
+  }
+  .ai-form select {
+    cursor: pointer;
+  }
+  .ai-form textarea {
+    min-height: 112px;
+    line-height: 1.75;
     resize: vertical;
   }
-  .ai-form textarea:focus,
-  .ai-form input:not([type="checkbox"]):not([type="file"]):focus,
-  .ai-form select:focus {
-    outline: none;
-    border-color: var(--accent);
+  .ai-form select:focus,
+  .ai-form textarea:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 12%, transparent);
   }
-  .ai-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.9rem;
-  }
-  .ai-gallery-check {
-    display: flex !important;
-    flex-direction: row !important;
-    align-items: center;
-    gap: 0.5rem;
-    cursor: pointer;
-    color: var(--text);
-    font-size: 0.85rem;
-    line-height: 1.4;
-  }
-  .ai-gallery-check input {
-    width: auto;
-    margin: 0;
-    flex: 0 0 auto;
-  }
-  .ai-translate {
-    display: grid;
-    gap: 0.45rem;
-  }
-  .ai-send-lang {
-    margin: -0.4rem 0 0;
-    font-size: 0.72rem;
-    color: var(--muted);
-    letter-spacing: 0.01em;
-  }
-  /* 不可操作的下拉框统一灰化，让「不能点」一眼可见 */
-  #gen-form select:disabled {
+  .ai-form select:disabled {
     opacity: 0.5;
     cursor: not-allowed;
   }
+  .ai-form textarea::placeholder {
+    color: var(--ink-3);
+  }
+
+  .ai-row {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ai-model-hint {
+    margin: 0;
+    overflow: hidden;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: 1.6;
+    text-overflow: ellipsis;
+  }
+
+  .ai-send-lang {
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.02em;
+  }
   .ai-send-lang[data-lang="en"] {
-    color: var(--accent);
+    color: var(--amber);
+  }
+
+  /* ---------- 翻译 ---------- */
+  .ai-translate {
+    display: grid;
+    gap: 8px;
   }
   .ai-translate-head {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
   }
-  .ai-translate-btn {
-    padding: 0.32rem 0.7rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-1);
+  .ai-ghost-btn {
+    flex: 0 0 auto;
+    min-height: 28px;
+    padding: 0 10px;
+    border: 1px solid var(--rule-2);
     background: transparent;
-    color: var(--accent);
-    font-size: 0.78rem;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
     cursor: pointer;
+    transition: border-color var(--dur-1) var(--ease),
+      color var(--dur-1) var(--ease);
   }
-  .ai-translate-btn:disabled {
+  .ai-ghost-btn:hover:not(:disabled) {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+  .ai-ghost-btn:disabled {
     opacity: 0.55;
     cursor: default;
   }
   .ai-translate-hint {
-    font-size: 0.75rem;
-    color: var(--muted);
-    line-height: 1.5;
+    flex: 1 1 180px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1.6;
   }
   .ai-translate-panel {
     display: grid;
-    gap: 0.35rem;
+    gap: 6px;
   }
   .ai-translate-panel[hidden] {
     display: none;
   }
   .ai-translate-foot {
     display: flex;
-    align-items: center;
+    align-items: baseline;
     justify-content: space-between;
-    gap: 0.6rem;
-    font-size: 0.72rem;
-    color: var(--muted);
+    gap: 10px;
   }
-  .ai-translate-link {
-    padding: 0;
+  .ai-translate-meta {
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+  }
+  .ai-link-btn {
+    padding: 0 0 2px;
     border: 0;
+    border-bottom: 1px solid var(--rule-2);
     background: none;
-    color: var(--accent);
-    font-size: 0.75rem;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-2xs);
     cursor: pointer;
   }
+  .ai-link-btn:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  /* ---------- 参考图 ---------- */
   .ai-ref-drop {
-    padding: 0.7rem 0.85rem;
-    border: 1px dashed var(--border);
-    border-radius: var(--r-2);
-    color: var(--muted);
-    font-size: 0.8rem;
+    display: grid;
+    min-height: 74px;
+    place-items: center;
+    padding: 12px 14px;
+    border: 1px dashed var(--rule-2);
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    text-align: center;
     cursor: pointer;
+    transition: border-color var(--dur-1) var(--ease),
+      color var(--dur-1) var(--ease);
   }
-  .ai-ref-drop:hover {
-    border-color: var(--accent);
-    color: var(--text);
+  .ai-ref-drop:hover,
+  .ai-ref-drop:focus-visible {
+    border-color: var(--amber);
+    color: var(--ink);
   }
   .ai-ref-preview {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 10px;
   }
   .ai-ref-preview img {
-    width: 72px;
-    height: 72px;
+    width: 64px;
+    height: 64px;
+    border: 1px solid var(--rule);
     object-fit: cover;
-    border-radius: var(--r-1);
-    border: 1px solid var(--border);
   }
-  .ai-ref-clear {
-    border: 0;
-    background: transparent;
-    color: var(--red);
-    cursor: pointer;
-    font-size: 0.75rem;
-    padding: 0.2rem;
-  }
-  .ai-submit-row {
+
+  .ai-gallery-check {
     display: flex;
     align-items: center;
-    gap: 0.8rem;
-    flex-wrap: wrap;
-  }
-  .ai-submit-row button {
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    line-height: 1.5;
     cursor: pointer;
-    min-width: 8rem;
   }
-  .ai-submit-row button:disabled {
-    opacity: 0.5;
+  .ai-gallery-check input {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--amber);
+  }
+
+  /* ---------- 表单底：单价 + 主操作 ---------- */
+  .ai-form-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 2px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule-2);
+  }
+  .ai-price {
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .ai-price strong {
+    margin: 0 1px;
+    color: var(--amber);
+    font-family: var(--font-mono);
+    font-size: var(--fs-m);
+    font-weight: var(--w-medium);
+    font-variant-numeric: tabular-nums;
+  }
+  .ai-price-muted {
+    color: var(--ink-3);
+    font-size: var(--text-2xs);
+  }
+
+  .ai-btn-solid {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 20px;
+    border: 1px solid var(--amber);
+    background: var(--amber);
+    color: var(--on-accent);
+    font: inherit;
+    font-size: var(--fs-s);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease);
+  }
+  .ai-btn-solid:hover:not(:disabled) {
+    border-color: var(--amber-2);
+    background: var(--amber-2);
+    color: var(--on-accent);
+  }
+  .ai-btn-solid:disabled {
+    opacity: 0.45;
     cursor: not-allowed;
   }
+
   .ai-status {
+    min-height: 1.6em;
+    margin: 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+  }
+
+  /* ---------- 登录卡 ---------- */
+  .ai-login {
+    display: grid;
+    gap: 10px;
+    max-width: 560px;
+    margin-top: 28px;
+    padding: 24px 26px;
+    border: 1px solid var(--rule-2);
+    background: color-mix(in srgb, var(--bg-2) 55%, transparent);
+  }
+  .ai-login h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+    line-height: 1.3;
+  }
+  .ai-login-hint {
+    margin: 0;
     color: var(--muted);
-    min-height: 1.5em;
+    font-size: var(--fs-m);
+    line-height: 1.75;
   }
-  .ai-results-panel {
-    min-height: 320px;
+  .ai-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin-top: 6px;
   }
+
+  /* ---------- 右：舞台 ---------- */
+  .ai-stage {
+    display: grid;
+    min-width: 0;
+    gap: 12px;
+  }
+  .ai-stage-head,
+  .ai-history-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .ai-stage-label {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0;
+    color: var(--ink);
+    font-size: var(--fs-s);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.02em;
+  }
+  .ai-stage-index {
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    font-weight: var(--w-regular);
+    letter-spacing: 0.12em;
+  }
+
   .ai-canvas {
     position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    /* 画布随图片比例自适应：宽度撑满，高度由图片决定，超过 72vh 才缩放 */
-    min-height: 260px;
+    min-height: clamp(240px, 28vw, 380px);
     max-height: 72vh;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: color-mix(in srgb, var(--border) 16%, var(--background));
+    border: 1px solid var(--rule);
+    background: var(--bg-3);
     overflow: hidden;
   }
-  .ai-canvas-empty {
+  /* 有图时画框贴着图片边缘，不留上下灰边 */
+  .ai-canvas[data-state="done"] {
+    min-height: 0;
+  }
+  .ai-canvas[data-state="empty"] .ai-canvas-empty::before {
+    color: var(--ink);
+    content: "画";
+    font-family: var(--font-display);
+    font-size: clamp(3.5rem, 6vw, 5rem);
+    line-height: 1;
+    opacity: 0.1;
+  }
+    .ai-canvas-empty {
     display: grid;
     justify-items: center;
-    gap: 0.35rem;
-    padding: 1rem;
-    color: var(--muted);
-    font-size: 0.85rem;
+    gap: 10px;
+    padding: 24px;
+    color: var(--ink-3);
+    font-size: var(--fs-s);
+    line-height: 1.6;
     text-align: center;
   }
   .ai-canvas-empty p {
     margin: 0;
+    max-width: 26ch;
   }
-  .ai-canvas-meta {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.6rem;
-    font-size: 0.75rem;
-    color: var(--muted);
-  }
+
   .ai-result-strip {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
-    margin-top: 0.6rem;
+    gap: 8px;
+  }
+  .ai-canvas-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 18px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+
+  .ai-history-section {
+    display: grid;
+    gap: 12px;
+    margin-top: 6px;
+    padding-top: 20px;
+    border-top: 1px solid var(--rule-2);
+  }
+  .ai-history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* ---------- 断点 ---------- */
+  @media (max-width: 1023px) {
+    .ai-layout {
+      gap: 32px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* 单栏时表单不跟着铺满，否则控件被拉到近屏宽 */
+    .ai-form {
+      max-width: 560px;
+    }
+    .ai-canvas {
+      min-height: clamp(240px, 52vw, 400px);
+    }
+  }
+
+  @media (max-width: 520px) {
+    .ai-head {
+      padding-bottom: 16px;
+    }
+    .ai-rail {
+      gap: 8px 16px;
+    }
+    .ai-rail-stats {
+      gap: 6px 18px;
+    }
+    .ai-form {
+      padding: 16px 16px 18px;
+    }
+    .ai-translate-head {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    /* 纵向排列时 flex 基准会变成高度，必须收掉，否则说明文字撑出 180px 空白 */
+    .ai-translate-hint {
+      flex: 0 0 auto;
+    }
+    .ai-form-foot {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .ai-form-foot .ai-btn-solid {
+      width: 100%;
+    }
+    .ai-login {
+      padding: 20px;
+    }
+  }
+</style>
+
+<style is:global>
+  /* 画布 / 缩略图 / 操作条由 JS 动态创建，作用域样式拿不到，必须全局 */
+  .ai-canvas img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+    cursor: zoom-in;
+  }
+  .ai-canvas-spinner {
+    width: 24px;
+    height: 24px;
+    border: 2px solid var(--rule-2);
+    border-top-color: var(--amber);
+    border-radius: 999px;
+    animation: ai-spin 0.8s linear infinite;
   }
   @keyframes ai-spin {
     to {
       transform: rotate(360deg);
     }
   }
-  .ai-section-label {
-    font-size: 0.78rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--muted);
-    margin: 1.6rem 0 0.6rem;
-  }
-  .ai-history-link {
-    color: var(--accent);
-    text-decoration: none;
-    text-transform: none;
-    letter-spacing: 0;
-    margin-left: 0.4rem;
-  }
-  .ai-history {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-  .ai-muted {
-    color: var(--muted);
-    font-size: 0.85rem;
-  }
-</style>
-
-<style is:global>
-  /* 画布 / 缩略图 / 操作条都由 JS 动态创建，作用域样式拿不到 data-astro-cid，必须全局 */
-  .ai-canvas img {
-    display: block;
-    max-width: 100%;
-    max-height: 72vh;
-    width: auto;
-    height: auto;
-    object-fit: contain;
-    cursor: zoom-in;
-  }
-  .ai-canvas-spinner {
-    width: 26px;
-    height: 26px;
-    border: 2px solid var(--accent);
-    border-top-color: transparent;
-    border-radius: 999px;
-    animation: ai-spin 0.8s linear infinite;
-  }
   .ai-canvas-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 6px 16px;
   }
   .ai-canvas-actions button,
   .ai-canvas-actions a {
-    font-size: 0.72rem;
-    padding: 0.24rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: var(--r-1);
-    background: transparent;
-    color: var(--accent);
+    padding: 0 0 2px;
+    border: 0;
+    border-bottom: 1px solid var(--rule-2);
+    background: none;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--text-xs);
     text-decoration: none;
     cursor: pointer;
   }
+  .ai-canvas-actions button:hover:not(:disabled),
+  .ai-canvas-actions a:hover {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
   .ai-canvas-actions button:disabled {
-    opacity: 0.55;
-    cursor: progress;
+    border-color: transparent;
+    color: var(--ink-3);
+    cursor: default;
   }
   .ai-thumb {
-    width: 64px;
-    height: 64px;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--r-2);
-    background: var(--background);
-    color: var(--muted);
-    font-size: 0.7rem;
     display: grid;
+    width: 68px;
+    height: 68px;
     place-items: center;
+    padding: 0;
+    border: 1px solid var(--rule);
+    background: var(--bg-3);
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
     overflow: hidden;
     cursor: pointer;
+    opacity: 0.82;
+    transition: opacity var(--dur-1) var(--ease),
+      border-color var(--dur-1) var(--ease);
+  }
+  .ai-thumb:hover {
+    border-color: var(--rule-2);
+    opacity: 1;
   }
   .ai-thumb img {
+    display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
-    display: block;
   }
   .ai-thumb[aria-current="true"] {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent);
+    border-color: var(--amber);
+    box-shadow: inset 0 0 0 1px var(--amber);
+    opacity: 1;
   }
   .ai-thumb[data-state="failed"] {
+    border-color: color-mix(in srgb, var(--red) 40%, transparent);
     color: var(--red);
   }
-  /* 历史缩略图由 JS 动态创建，样式需全局生效 */
   .ai-history img {
-    width: 72px;
-    height: 72px;
+    width: 68px;
+    height: 68px;
+    border: 1px solid var(--rule);
     object-fit: cover;
-    border-radius: var(--r-2);
-    border: 1px solid var(--border);
     cursor: pointer;
+    opacity: 0.82;
+    transition: opacity var(--dur-1) var(--ease);
+  }
+  .ai-history img:hover {
+    opacity: 1;
   }
 </style>
 
@@ -1497,3 +1789,4 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   void init();
 </script>
+</BaseLayout>
