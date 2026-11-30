@@ -21,6 +21,10 @@ interface Env {
   STORY_AI_API_KEY?: string;
   STORY_AI_BASE_URL?: string;
   STORY_AI_MODEL?: string;
+  /** 提示词翻译/改写专用 LLM（OpenAI 兼容）；不填时回退 STORY_AI_* */
+  PROMPT_AI_API_KEY?: string;
+  PROMPT_AI_BASE_URL?: string;
+  PROMPT_AI_MODEL?: string;
   IMAGE_QWEN_API_KEY?: string;
   IMAGE_QWEN_BASE_URL?: string;
   IMAGE_SILICONFLOW_API_KEY?: string;

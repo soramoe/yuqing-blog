@@ -4,8 +4,91 @@ import type { ImageProviderEnv } from "./image-providers";
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 
 export type PromptStyle = "natural" | "keywords";
-/** 复用生图供应商环境里的 AI 绑定，不额外声明连接类型 */
-export type PromptTranslateEnv = Pick<ImageProviderEnv, "AI">;
+
+export type PromptEngine =
+  | "external-llm"
+  | "workers-ai-scout"
+  | "workers-ai-70b"
+  | "none";
+
+/**
+ * 提示词增强的运行时依赖。
+ * AI 是 Workers AI 兜底绑定；PROMPT_AI_* 为独立的外部 OpenAI 兼容接口，
+ * 没配时回退站内已有的 STORY_AI_*（DeepSeek），最后才回退 Workers AI。
+ */
+export type PromptTranslateEnv = Pick<ImageProviderEnv, "AI"> & {
+  PROMPT_AI_API_KEY?: string;
+  PROMPT_AI_BASE_URL?: string;
+  PROMPT_AI_MODEL?: string;
+  STORY_AI_API_KEY?: string;
+  STORY_AI_BASE_URL?: string;
+  STORY_AI_MODEL?: string;
+};
+
+interface ExternalPromptConfig {
+  endpoint: string;
+  key: string;
+  model: string;
+}
+
+/** 外部 LLM 配置：优先专用变量，其次复用故事线已有的 DeepSeek 配置 */
+function externalPromptConfig(
+  env: PromptTranslateEnv,
+): ExternalPromptConfig | null {
+  const key =
+    env.PROMPT_AI_API_KEY?.trim() || env.STORY_AI_API_KEY?.trim() || "";
+  if (!key) return null;
+  const base =
+    env.PROMPT_AI_BASE_URL?.trim() ||
+    env.STORY_AI_BASE_URL?.trim() ||
+    "https://api.deepseek.com";
+  const endpoint = /\/chat\/completions$/.test(base)
+    ? base
+    : `${base.replace(/\/+$/, "")}/chat/completions`;
+  const model =
+    env.PROMPT_AI_MODEL?.trim() ||
+    env.STORY_AI_MODEL?.trim() ||
+    "deepseek-chat";
+  return { endpoint, key, model };
+}
+
+/** 调外部 OpenAI 兼容接口；返回清理后的单段文本 */
+async function runExternalModel(
+  config: ExternalPromptConfig,
+  system: string,
+  text: string,
+  timeoutMs: number,
+) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(config.endpoint, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${config.key}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        model: config.model,
+        messages: [
+          { role: "system", content: system },
+          { role: "user", content: text },
+        ],
+        temperature: 0.2,
+        max_tokens: 800,
+      }),
+    });
+    if (!response.ok) throw new Error(`external-${response.status}`);
+    const payload = (await response.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    return cleanPrompt(payload.choices?.[0]?.message?.content ?? "");
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 // 中文语义精度实测：scout 与 qwen3.8-27b 明显好于 llama-3.3-70b，且 scout 快 2~3 秒；
 // 8B 反而更差（把"水墨"翻成 watercolor、给真人加 anthropomorphic），已从降级链移除。
@@ -43,6 +126,7 @@ export const hasCjk = (text: string) => CJK.test(text);
 const cleanPrompt = (value: string) =>
   value
     .trim()
+    .replace(/^```[a-z]*\s*|\s*```$/gi, "")
     .replace(/^["'`\s]+|["'`\s]+$/g, "")
     .replace(/\s*\n+\s*/g, " ")
     .replace(/\s{2,}/g, " ")
@@ -114,7 +198,7 @@ async function runWorkersAi(
 export interface PromptTranslation {
   /** 空字符串表示没有拿到可用英文（未启用 / 非中文 / 失败），调用方应回退原文 */
   english: string;
-  engine: "workers-ai-scout" | "workers-ai-70b" | "none";
+  engine: PromptEngine;
   reason?: "empty-input" | "not-cjk" | "no-ai-binding" | "failed";
   elapsedMs: number;
 }
@@ -147,6 +231,33 @@ export async function translateImagePrompt(
       elapsedMs: Date.now() - started,
     };
   }
+  const style: PromptStyle = options.style === "keywords" ? "keywords" : "natural";
+  const budget = options.timeoutMs ?? 12_000;
+  const deadline = started + budget;
+  const system = SYSTEM_PROMPTS[style];
+
+  // 外部 LLM 优先：DeepSeek/Qwen 这类模型对中文语义与画种术语更稳。
+  // 失败或超时再回退 Workers AI，任何情况下都不阻断生图。
+  const external = externalPromptConfig(env);
+  if (external) {
+    try {
+      const english = await runExternalModel(
+        external,
+        system,
+        input,
+        Math.min(6_000, Math.max(2_000, budget - 3_000)),
+      );
+      if (english && /[a-z]{3}/i.test(english)) {
+        return {
+          english: stripUnrequestedNegatives(english, input),
+          engine: "external-llm",
+          elapsedMs: Date.now() - started,
+        };
+      }
+    } catch {
+      // 继续走 Workers AI
+    }
+  }
   if (!env.AI) {
     return {
       english: "",
@@ -156,10 +267,6 @@ export async function translateImagePrompt(
     };
   }
 
-  const style: PromptStyle = options.style === "keywords" ? "keywords" : "natural";
-  const budget = options.timeoutMs ?? 12_000;
-  const deadline = started + budget;
-  const system = SYSTEM_PROMPTS[style];
   const attempts = [
     { model: PRIMARY_MODEL, engine: "workers-ai-scout" as const, minMs: 1_200 },
     { model: FALLBACK_MODEL, engine: "workers-ai-70b" as const, minMs: 1_500 },
@@ -205,7 +312,7 @@ export async function translateImagePrompt(
 export interface PromptAdaptResult {
   /** 改写后的提示词；失败时为空字符串，调用方回退原文 */
   prompt: string;
-  engine: "workers-ai-scout" | "workers-ai-70b" | "none";
+  engine: PromptEngine;
   reason?: "empty-input" | "no-ai-binding" | "failed";
   elapsedMs: number;
 }
@@ -262,12 +369,33 @@ export async function adaptImagePrompt(
   if (!input) {
     return { prompt: "", engine: "none", reason: "empty-input", elapsedMs: 0 };
   }
-  if (!env.AI) {
-    return { prompt: "", engine: "none", reason: "no-ai-binding", elapsedMs: 0 };
-  }
   const budget = options.timeoutMs ?? 10_000;
   const deadline = started + budget;
   const system = ADAPT_SYSTEM_PROMPTS[adapterFamily(adapter)];
+
+  const external = externalPromptConfig(env);
+  if (external) {
+    try {
+      const output = await runExternalModel(
+        external,
+        system,
+        input,
+        Math.min(6_000, Math.max(2_000, budget - 2_500)),
+      );
+      if (output && output.replace(/\s/g, "").length >= 8) {
+        return {
+          prompt: output.slice(0, 1200),
+          engine: "external-llm",
+          elapsedMs: Date.now() - started,
+        };
+      }
+    } catch {
+      // 回退 Workers AI
+    }
+  }
+  if (!env.AI) {
+    return { prompt: "", engine: "none", reason: "no-ai-binding", elapsedMs: 0 };
+  }
   const attempts = [
     { model: PRIMARY_MODEL, engine: "workers-ai-scout" as const, minMs: 1_200 },
     { model: FALLBACK_MODEL, engine: "workers-ai-70b" as const, minMs: 1_500 },
