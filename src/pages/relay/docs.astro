@@ -5,8 +5,20 @@ import { SITE } from "../../site.config";
 
 const site = Astro.site ?? new URL("https://xhz6.com");
 const apiBase = new URL("/v1", site).toString().replace(/\/$/, "");
-const consolePath = "/relay/";
+const consolePath = "/account/";
+const pricingPath = "/relay/";
 const errorShape = '{"error": {"message": "...", "type": "...", "code": "..."}}';
+
+const quotaExample = `{
+  "object": "quota",
+  "key_prefix": "sk-1234abc...9f0e",
+  "balance_points": 12.6,
+  "used_points": 3.42,
+  "today_points": 0.18,
+  "total_requests": 128,
+  "allowed_models": ["gpt-4o-mini"],
+  "expires_at": 1767225600000
+}`;
 
 const curlExample = `curl ${apiBase}/chat/completions \\
   -H "Authorization: Bearer sk-你的密钥" \\
@@ -87,14 +99,15 @@ print(len(resp.data[0].embedding))`;
           把 <code>base_url</code> 换成本站地址、填上自己的密钥即可使用。
         </p>
       </div>
-      <a class="rl-btn" href={consolePath}>返回控制台</a>
+      <a class="rl-btn" href={pricingPath}>价目表</a>
+      <a class="rl-btn" href={consolePath}>账户中心</a>
     </header>
 
     <article class="rl-doc">
       <h2 id="quickstart">1. 快速开始</h2>
       <p>三步完成接入：</p>
       <ol>
-        <li>登录后进入 <a href={consolePath}>大模型 AI 控制台</a>，创建一枚密钥，得到 <code>sk-</code> 开头的字符串（只在创建时显示一次）。</li>
+        <li>登录后进入 <a href={consolePath}>账户中心 · 接口调用</a>，创建一枚密钥，得到 <code>sk-</code> 开头的字符串（只在创建时显示一次）。</li>
         <li>把 SDK 的 <code>base_url</code> 设为 <code>{apiBase}</code>，<code>api_key</code> 设为你的密钥。</li>
         <li>调用任意模型：模型名必须出现在下方「模型与价格」列表里，否则会返回 404。</li>
       </ol>
@@ -103,11 +116,16 @@ print(len(resp.data[0].embedding))`;
       <h2 id="auth">2. 鉴权</h2>
       <p>
         所有请求都要带请求头 <code>Authorization: Bearer sk-你的密钥</code>。
-        密钥绑定账号，余额从该账号的积分扣除；删除或停用后立即失效。
+        密钥在 <a href={consolePath}>账户中心 · 接口调用</a> 里创建，绑定账号，
+        余额从该账号的积分扣除；删除或停用后立即失效。
       </p>
       <ul>
         <li>密钥只存哈希，服务端也无法还原明文，遗失只能重新创建。</li>
+        <li>创建时可以设置<strong>有效期</strong>，到期后自动失效，返回 403。</li>
         <li>可以为每枚密钥设置「每日上限」，用满后返回 429。</li>
+        <li>可以限定这枚密钥<strong>能用哪些模型</strong>，越界调用返回 403 <code>model_not_allowed</code>。</li>
+        <li>可以设置 <strong>IP 白名单</strong>，支持单 IP 与 CIDR（如 <code>203.0.113.7</code>、<code>10.0.0.0/8</code>），未命中返回 403。</li>
+        <li>关闭「额度查询」时，该密钥调 <code>/v1/quota</code> 会返回 403。</li>
         <li>不要在浏览器前端或公开仓库里放密钥；浏览器直连虽然可用（已开启 CORS），但密钥会暴露。</li>
       </ul>
 
@@ -118,10 +136,11 @@ print(len(resp.data[0].embedding))`;
             <tr><th>方法</th><th>路径</th><th>说明</th></tr>
           </thead>
           <tbody>
-            <tr><td class="rl-mono">GET</td><td class="rl-mono">/v1/models</td><td>列出已上架模型</td></tr>
+            <tr><td class="rl-mono">GET</td><td class="rl-mono">/v1/models</td><td>列出该密钥可用的已上架模型</td></tr>
             <tr><td class="rl-mono">POST</td><td class="rl-mono">/v1/chat/completions</td><td>对话补全，支持流式</td></tr>
             <tr><td class="rl-mono">POST</td><td class="rl-mono">/v1/completions</td><td>文本补全（旧版协议）</td></tr>
             <tr><td class="rl-mono">POST</td><td class="rl-mono">/v1/embeddings</td><td>向量化</td></tr>
+            <tr><td class="rl-mono">GET</td><td class="rl-mono">/v1/quota</td><td>查询余额与已用额度（需密钥开启权限）</td></tr>
           </tbody>
         </table>
       </div>
@@ -129,6 +148,18 @@ print(len(resp.data[0].embedding))`;
         Base URL 一律填 <code>{apiBase}</code>。SDK 会自动拼接 <code>/chat/completions</code>，
         不要再手动加 <code>/v1</code>，否则会变成 <code>/v1/v1/...</code>。
         其它路径不会转发，避免接口被当成开放代理。
+      </p>
+
+      <h3>查询额度</h3>
+      <p>
+        在账户中心创建密钥时勾选「允许用该密钥查询额度」，之后可以这样查：
+      </p>
+      <pre class="rl-code"><code>curl {apiBase}/quota -H "Authorization: Bearer sk-你的密钥"</code></pre>
+      <pre class="rl-code"><code>{quotaExample}</code></pre>
+      <p>
+        返回里的 <code>balance_points</code> 是剩余额度，<code>used_points</code> 是累计已用，
+        <code>allowed_models</code> 为空数组表示这枚密钥可用全部上架模型。
+        未开启权限时返回 403 <code>quota_query_disabled</code>。
       </p>
 
       <h2 id="examples">4. 代码示例</h2>
@@ -182,7 +213,7 @@ print(len(resp.data[0].embedding))`;
       </ul>
       <p>
         余额不足时返回 402，不会产生部分扣费；需要继续调用请先在
-        <a href={consolePath}>控制台</a>充值积分。
+        <a href="/points/">积分中心</a> 充值。
       </p>
 
       <h2 id="errors">7. 错误码</h2>
@@ -194,8 +225,12 @@ print(len(resp.data[0].embedding))`;
           </thead>
           <tbody>
             <tr><td class="rl-mono">400</td><td class="rl-mono">invalid_request_error</td><td>请求体不是合法 JSON，或缺少 model 参数</td></tr>
-            <tr><td class="rl-mono">401</td><td class="rl-mono">invalid_api_key</td><td>密钥缺失、错误、停用或已删除</td></tr>
+            <tr><td class="rl-mono">401</td><td class="rl-mono">invalid_api_key</td><td>密钥缺失、格式错误或不存在</td></tr>
             <tr><td class="rl-mono">402</td><td class="rl-mono">insufficient_balance</td><td>积分不足，充值后重试</td></tr>
+            <tr><td class="rl-mono">403</td><td class="rl-mono">key_disabled / key_expired</td><td>密钥被停用或已过期</td></tr>
+            <tr><td class="rl-mono">403</td><td class="rl-mono">ip_not_allowed</td><td>调用方 IP 不在该密钥的白名单内</td></tr>
+            <tr><td class="rl-mono">403</td><td class="rl-mono">model_not_allowed</td><td>该密钥的模型限制里没有这个模型</td></tr>
+            <tr><td class="rl-mono">403</td><td class="rl-mono">quota_query_disabled</td><td>该密钥没有开启额度查询权限</td></tr>
             <tr><td class="rl-mono">404</td><td class="rl-mono">model_not_found</td><td>模型不存在或未上架，对照价目表检查名称</td></tr>
             <tr><td class="rl-mono">404</td><td class="rl-mono">unknown_endpoint</td><td>该路径不转发，仅开放上文列出的端点</td></tr>
             <tr><td class="rl-mono">405</td><td class="rl-mono">method_not_allowed</td><td>请求方法不对，例如对 /models 用了 POST</td></tr>
@@ -221,6 +256,17 @@ print(len(resp.data[0].embedding))`;
         模型名区分大小写，且必须与价目表「对外名称」完全一致。
         带日期的上游型号不会出现在列表里，除非管理员显式对外命名。
       </p>
+      <h3>返回 403 model_not_allowed 或 ip_not_allowed？</h3>
+      <p>
+        这枚密钥在创建时被限制了可用模型或调用来源 IP。
+        <code>/v1/models</code> 只返回该密钥允许的模型；换 IP 或换模型前，
+        先到账户中心把这枚密钥的设置放宽，或者另建一枚。
+      </p>
+      <h3>为什么 /v1/quota 返回 403？</h3>
+      <p>
+        额度查询默认关闭。创建密钥时勾选「允许用该密钥查询额度」，
+        或在密钥的「设置」里补勾，随后用同一枚密钥请求即可。
+      </p>
       <h3>流式返回正常，但 usage 是空的？</h3>
       <p>
         本站已自动注入 <code>stream_options.include_usage</code>。如果上游本身不支持，
@@ -240,7 +286,7 @@ print(len(resp.data[0].embedding))`;
       <h2 id="models">9. 模型与价格</h2>
       <p>
         可用模型、上下文长度、缓存价与实时成功率都在
-        <a href={consolePath}>控制台</a> 的价目卡里，那份数据就是线上真实配置。
+        <a href={pricingPath}>价目表</a> 的卡片里，那份数据就是线上真实配置。
       </p>
       <div class="rl-doc-actions">
         <a class="rl-btn rl-btn-primary" href={consolePath}>去创建密钥</a>

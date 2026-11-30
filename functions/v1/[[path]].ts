@@ -7,11 +7,15 @@ import {
   decryptSecret,
   estimateMicroCost,
   json,
+  keyAllowsModel,
   listPublicModels,
+  MICRO_PER_POINT,
+  readRelayBalance,
   RelayBalanceError,
   reserveMicro,
   resolveRelayModel,
   settleUsage,
+  splitRules,
   sweepInterrupted,
 } from "../../src/lib/relay";
 
@@ -159,20 +163,69 @@ type RelayContext = Parameters<PagesFunction<Env, "path">>[0];
 /** GET /v1/models */
 async function handleModels(env: Env, context: RelayContext) {
   const auth = await authenticateRelayKey(env.DB, context.request);
-  if ("error" in auth) return oaiError(auth.error, auth.status, "authentication_error");
+  if ("error" in auth)
+    return oaiError(auth.error, auth.status, "authentication_error", auth.code);
   const models = await listPublicModels(env.DB);
   const created = Math.floor(Date.now() / 1000);
   return withCors(
     json({
       object: "list",
-      data: models.map((m) => ({
-        id: m.publicName || m.modelId,
-        object: "model",
-        created,
-        owned_by: "yuqing",
-        context_length: m.contextLength || undefined,
-        capabilities: m.capabilities || undefined,
-      })),
+      data: models
+        .filter((m) =>
+          keyAllowsModel(auth.auth.allowedModels, [m.publicName, m.modelId]),
+        )
+        .map((m) => ({
+          id: m.publicName || m.modelId,
+          object: "model",
+          created,
+          owned_by: "yuqing",
+          context_length: m.contextLength || undefined,
+          capabilities: m.capabilities || undefined,
+        })),
+    }),
+  );
+}
+
+/**
+ * GET /v1/quota
+ * 用密钥自查额度。默认关闭——开了才允许，避免一枚只读脚本的 key 也能看到余额。
+ */
+async function handleQuota(env: Env, context: RelayContext) {
+  const auth = await authenticateRelayKey(env.DB, context.request);
+  if ("error" in auth)
+    return oaiError(auth.error, auth.status, "authentication_error", auth.code);
+  const { userId, keyPrefix, allowQuotaQuery, allowedModels, expiresAt } = auth.auth;
+  if (!allowQuotaQuery) {
+    return oaiError(
+      "该密钥未开启额度查询权限。",
+      403,
+      "permission_error",
+      "quota_query_disabled",
+    );
+  }
+
+  const [balance, summary] = await Promise.all([
+    readRelayBalance(env.DB, userId),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS requests,
+              COALESCE(SUM(CASE WHEN created_at >= ? THEN micro_cost ELSE 0 END), 0) AS todayMicro
+       FROM relay_usage_log WHERE user_id = ?`,
+    )
+      .bind(chinaDayStart(), userId)
+      .first<{ requests: number; todayMicro: number }>(),
+  ]);
+
+  const round = (value: number) => Math.round(value * 10_000) / 10_000;
+  return withCors(
+    json({
+      object: "quota",
+      key_prefix: keyPrefix,
+      balance_points: round(balance.microBalance / MICRO_PER_POINT),
+      used_points: round(balance.totalSpent / MICRO_PER_POINT),
+      today_points: round(Number(summary?.todayMicro ?? 0) / MICRO_PER_POINT),
+      total_requests: Number(summary?.requests ?? 0),
+      allowed_models: splitRules(allowedModels),
+      expires_at: expiresAt,
     }),
   );
 }
@@ -188,7 +241,7 @@ async function handleCompletion(
 
   const auth = await authenticateRelayKey(env.DB, request);
   if ("error" in auth) {
-    return oaiError(auth.error, auth.status, "authentication_error", "invalid_api_key");
+    return oaiError(auth.error, auth.status, "authentication_error", auth.code);
   }
   const { keyId, userId, groupRatio, dailyLimitMicro } = auth.auth;
 
@@ -216,6 +269,16 @@ async function handleCompletion(
     );
   }
   const { model, channel } = resolved;
+
+  // 密钥级模型白名单：限定用途的 key 拿到别的模型名也调不动
+  if (!keyAllowsModel(auth.auth.allowedModels, [model.publicName, model.modelId])) {
+    return oaiError(
+      `该密钥不允许调用 ${requestedModel}。`,
+      403,
+      "permission_error",
+      "model_not_allowed",
+    );
+  }
 
   const upstreamKey = await decryptSecret(env.BETTER_AUTH_SECRET, channel.apiKeyEnc);
   if (!upstreamKey) {
@@ -504,6 +567,13 @@ export const onRequest: PagesFunction<Env, "path"> = async (context) => {
         return oaiError("该端点只支持 GET。", 405, "invalid_request_error", "method_not_allowed");
       }
       return await handleModels(context.env, context);
+    }
+
+    if (path === "/quota") {
+      if (method !== "GET") {
+        return oaiError("该端点只支持 GET。", 405, "invalid_request_error", "method_not_allowed");
+      }
+      return await handleQuota(context.env, context);
     }
 
     if (ALLOWED_PATHS.has(path)) {

@@ -64,6 +64,151 @@ export function maskKey(key: string) {
   return `${key.slice(0, 7)}...${key.slice(-4)}`;
 }
 
+/** 逗号 / 换行 / 空格分隔的规则列表，去空去重 */
+export function splitRules(value: unknown) {
+  if (typeof value !== "string") return [] as string[];
+  const parts = value
+    .split(/[\s,，;；]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return Array.from(new Set(parts));
+}
+
+const ipv4ToBytes = (input: string): Uint8Array | null => {
+  const parts = input.split(".");
+  if (parts.length !== 4) return null;
+  const bytes = new Uint8Array(4);
+  for (let index = 0; index < 4; index += 1) {
+    const text = parts[index];
+    if (!/^\d{1,3}$/.test(text)) return null;
+    const value = Number(text);
+    if (value > 255) return null;
+    bytes[index] = value;
+  }
+  return bytes;
+};
+
+const ipv6ToBytes = (input: string): Uint8Array | null => {
+  let text = input.trim().toLowerCase();
+  if (!text.includes(":")) return null;
+  const zone = text.indexOf("%");
+  if (zone >= 0) text = text.slice(0, zone);
+
+  // 末尾内嵌 IPv4（::ffff:1.2.3.4）先折算成两组十六进制
+  const lastColon = text.lastIndexOf(":");
+  if (text.slice(lastColon + 1).includes(".")) {
+    const v4 = ipv4ToBytes(text.slice(lastColon + 1));
+    if (!v4) return null;
+    const high = ((v4[0] << 8) | v4[1]).toString(16);
+    const low = ((v4[2] << 8) | v4[3]).toString(16);
+    text = `${text.slice(0, lastColon + 1)}${high}:${low}`;
+  }
+
+  const halves = text.split("::");
+  if (halves.length > 2) return null;
+  const group = (part: string) => (part ? part.split(":") : []);
+  const head = group(halves[0]);
+  const rest = halves.length === 2 ? group(halves[1]) : [];
+  if (halves.length === 1 && head.length !== 8) return null;
+  const fill = 8 - head.length - rest.length;
+  if (halves.length === 2 && fill < 0) return null;
+  const groups = [
+    ...head,
+    ...Array(halves.length === 2 ? fill : 0).fill("0"),
+    ...rest,
+  ];
+  if (groups.length !== 8) return null;
+
+  const bytes = new Uint8Array(16);
+  for (let index = 0; index < 8; index += 1) {
+    if (!/^[0-9a-f]{1,4}$/.test(groups[index])) return null;
+    const value = parseInt(groups[index], 16);
+    bytes[index * 2] = value >> 8;
+    bytes[index * 2 + 1] = value & 0xff;
+  }
+  return bytes;
+};
+
+const prefixMatch = (actual: Uint8Array, base: Uint8Array, bits: number) => {
+  if (actual.length !== base.length) return false;
+  const fullBytes = Math.floor(bits / 8);
+  for (let index = 0; index < fullBytes; index += 1) {
+    if (actual[index] !== base[index]) return false;
+  }
+  const remaining = bits % 8;
+  if (!remaining) return true;
+  const mask = (0xff << (8 - remaining)) & 0xff;
+  return (actual[fullBytes] & mask) === (base[fullBytes] & mask);
+};
+
+/** 判断 IP 是否命中某条规则，支持单 IP 与 CIDR（v4 / v6） */
+export function ipInRule(ip: string, rule: string): boolean {
+  const trimmed = rule.trim();
+  if (!trimmed || !ip) return false;
+  const slash = trimmed.indexOf("/");
+  const base = slash === -1 ? trimmed : trimmed.slice(0, slash);
+  const bitsText = slash === -1 ? "" : trimmed.slice(slash + 1);
+
+  const v4Actual = ipv4ToBytes(ip);
+  const v4Base = ipv4ToBytes(base);
+  if (v4Actual && v4Base) {
+    const bits = bitsText === "" ? 32 : Number(bitsText);
+    if (!Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+    return prefixMatch(v4Actual, v4Base, bits);
+  }
+
+  const v6Actual = ipv6ToBytes(ip);
+  const v6Base = ipv6ToBytes(base);
+  if (v6Actual && v6Base) {
+    const bits = bitsText === "" ? 128 : Number(bitsText);
+    if (!Number.isInteger(bits) || bits < 0 || bits > 128) return false;
+    return prefixMatch(v6Actual, v6Base, bits);
+  }
+  return false;
+}
+
+/** 规则本身是否合法（用于创建密钥时校验，避免存进去一条永远匹配不上的规则） */
+export function isValidIpRule(rule: string) {
+  const trimmed = rule.trim();
+  if (!trimmed) return false;
+  const slash = trimmed.indexOf("/");
+  const base = slash === -1 ? trimmed : trimmed.slice(0, slash);
+  const bitsText = slash === -1 ? "" : trimmed.slice(slash + 1);
+  if (bitsText !== "" && !/^\d{1,3}$/.test(bitsText)) return false;
+
+  if (ipv4ToBytes(base)) {
+    const bits = bitsText === "" ? 32 : Number(bitsText);
+    return Number.isInteger(bits) && bits >= 0 && bits <= 32;
+  }
+  if (ipv6ToBytes(base)) {
+    const bits = bitsText === "" ? 128 : Number(bitsText);
+    return Number.isInteger(bits) && bits >= 0 && bits <= 128;
+  }
+  return false;
+}
+
+/** 取客户端 IP：Cloudflare 用 cf-connecting-ip，本地或反代兜底 x-forwarded-for */
+export function clientIpOf(request: Request) {
+  const direct =
+    request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-real-ip") ??
+    "";
+  if (direct.trim()) return direct.trim();
+  const forwarded = request.headers.get("x-forwarded-for") ?? "";
+  return forwarded.split(",")[0]?.trim() ?? "";
+}
+
+/**
+ * 模型白名单。为空表示不限；命中 public_name 或 model_id 任一即可，
+ * 这样后台改对外名时不会让已发出的密钥立刻失效。
+ */
+export function keyAllowsModel(allowedModels: string, candidates: string[]) {
+  const rules = splitRules(allowedModels);
+  if (!rules.length) return true;
+  const set = new Set(rules.map((rule) => rule.toLowerCase()));
+  return candidates.some((name) => name && set.has(name.toLowerCase()));
+}
+
 const toBase64 = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes));
 
@@ -228,21 +373,25 @@ export interface RelayAuth {
   groupRatio: number;
   dailyLimitMicro: number;
   keyPrefix: string;
+  allowedModels: string;
+  ipWhitelist: string;
+  allowQuotaQuery: boolean;
+  expiresAt: number | null;
 }
 
 /** 从 Authorization: Bearer sk-xxx 解析出密钥归属，同时校验状态与过期 */
 export async function authenticateRelayKey(
   db: D1Database,
   request: Request,
-): Promise<{ auth: RelayAuth } | { error: string; status: number }> {
+): Promise<{ auth: RelayAuth } | { error: string; status: number; code: string }> {
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(.+)$/i.exec(header.trim());
   if (!match) {
-    return { error: "缺少 API 密钥（Authorization: Bearer sk-...）", status: 401 };
+    return { error: "缺少 API 密钥（Authorization: Bearer sk-...）", status: 401, code: "missing_api_key" };
   }
   const raw = match[1].trim();
   if (!raw.startsWith("sk-") || raw.length < 20) {
-    return { error: "API 密钥格式无效。", status: 401 };
+    return { error: "API 密钥格式无效。", status: 401, code: "invalid_api_key" };
   }
   const hash = await sha256Hex(raw);
   const row = await db
@@ -250,6 +399,8 @@ export async function authenticateRelayKey(
       `SELECT k.id AS keyId, k.user_id AS userId, k.group_ratio AS groupRatio,
               k.daily_limit_micro AS dailyLimitMicro, k.status AS status,
               k.expires_at AS expiresAt, k.key_prefix AS keyPrefix,
+              k.allowed_models AS allowedModels, k.ip_whitelist AS ipWhitelist,
+              k.allow_quota_query AS allowQuotaQuery,
               u.name AS userName
        FROM relay_api_key k
        JOIN user u ON u.id = k.user_id
@@ -264,15 +415,30 @@ export async function authenticateRelayKey(
       status: string;
       expiresAt: number | null;
       keyPrefix: string;
+      allowedModels: string | null;
+      ipWhitelist: string | null;
+      allowQuotaQuery: number | null;
       userName: string;
     }>();
 
-  if (!row) return { error: "API 密钥无效。", status: 401 };
+  if (!row) return { error: "API 密钥无效。", status: 401, code: "invalid_api_key" };
   if (row.status !== "active") {
-    return { error: "该 API 密钥已被停用。", status: 403 };
+    return { error: "该 API 密钥已被停用。", status: 403, code: "key_disabled" };
   }
   if (row.expiresAt && row.expiresAt <= Date.now()) {
-    return { error: "该 API 密钥已过期。", status: 403 };
+    return { error: "该 API 密钥已过期。", status: 403, code: "key_expired" };
+  }
+  const ipWhitelist = String(row.ipWhitelist ?? "");
+  if (ipWhitelist) {
+    const ip = clientIpOf(request);
+    const rules = splitRules(ipWhitelist);
+    if (!ip || !rules.some((rule) => ipInRule(ip, rule))) {
+      return {
+        error: "该 API 密钥不允许从当前 IP 调用（未命中 IP 白名单）。",
+        status: 403,
+        code: "ip_not_allowed",
+      };
+    }
   }
   return {
     auth: {
@@ -282,6 +448,10 @@ export async function authenticateRelayKey(
       groupRatio: Number(row.groupRatio ?? 1) || 1,
       dailyLimitMicro: Number(row.dailyLimitMicro ?? 0),
       keyPrefix: row.keyPrefix,
+      allowedModels: String(row.allowedModels ?? ""),
+      ipWhitelist,
+      allowQuotaQuery: Number(row.allowQuotaQuery ?? 0) === 1,
+      expiresAt: row.expiresAt ?? null,
     },
   };
 }

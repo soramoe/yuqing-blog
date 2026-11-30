@@ -26,6 +26,12 @@
   letter-spacing: var(--track-display);
 }
 
+.rl-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .rl-head p {
   margin: 0;
   max-width: 54ch;
@@ -90,24 +96,8 @@
   font-size: var(--text-xs);
 }
 
-.rl-panel {
-  padding: 20px 22px;
-  border: 1px solid var(--rule);
-  background: color-mix(in srgb, var(--bg-2) 62%, transparent);
-}
 
-.rl-form {
-  display: grid;
-  grid-template-columns: 1.6fr 1fr auto;
-  gap: 14px 18px;
-  align-items: end;
-}
 
-.rl-field {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
 
 .rl-field > span {
   color: var(--ink-3);
@@ -186,96 +176,10 @@
   color: var(--amber);
 }
 
-/* 新建密钥后的一次性展示 */
-.rl-reveal {
-  margin-top: 16px;
-  padding: 16px 18px;
-  border: 1px solid var(--amber);
-  background: color-mix(in srgb, var(--amber) 7%, transparent);
-}
 
-.rl-reveal p {
-  margin: 0 0 8px;
-  color: var(--ink-2);
-  font-size: var(--text-xs);
-}
 
-.rl-secret {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
 
-.rl-secret code {
-  flex: 1 1 320px;
-  padding: 9px 11px;
-  border: 1px solid var(--rule-2);
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  word-break: break-all;
-}
 
-/* 密码行 */
-.rl-key {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 18px;
-  align-items: center;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.rl-key:last-child {
-  border-bottom: 0;
-}
-
-.rl-key h3 {
-  margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--text-base);
-  font-weight: 400;
-}
-
-.rl-key-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px 14px;
-  margin: 4px 0 0;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-.rl-key-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  justify-content: flex-end;
-}
-
-.rl-tag {
-  padding: 1px 6px;
-  border: 1px solid var(--rule-2);
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  letter-spacing: 0.02em;
-}
-
-.rl-tag[data-state="on"] {
-  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
-  color: var(--ok);
-}
-
-.rl-tag[data-state="off"] {
-  color: var(--ink-3);
-}
 
 /* 代码块 */
 .rl-code {
@@ -358,47 +262,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 调用记录 */
-.rl-log {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
-  gap: 4px 16px;
-  align-items: baseline;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--rule);
-}
-
-.rl-log:last-child {
-  border-bottom: 0;
-}
-
-.rl-log h3 {
-  margin: 0;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-weight: 400;
-  word-break: break-all;
-}
-
-.rl-log p {
-  margin: 2px 0 0;
-  color: var(--ink-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-}
-
-.rl-log .rl-log-cost {
-  color: var(--ink);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.rl-log[data-state="error"] .rl-log-cost {
-  color: var(--red);
-}
+/* 调用记录已移至账户中心 */
 
 .rl-empty {
   padding: 32px 16px;
@@ -700,21 +564,13 @@
 }
 
 @media (max-width: 720px) {
-  .rl-form {
-    grid-template-columns: minmax(0, 1fr);
+  .rl-head-actions {
+    width: 100%;
   }
 
-  .rl-key,
-  .rl-log {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .rl-key-actions {
-    justify-content: flex-start;
-  }
-
-  .rl-log .rl-log-cost {
-    text-align: left;
+  .rl-head-actions .rl-btn {
+    flex: 1 1 auto;
+    text-align: center;
   }
 }
 

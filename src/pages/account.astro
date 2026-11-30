@@ -151,7 +151,7 @@ import AuthLayout from "../components/AuthLayout.astro";
       >
         <div class="account-admin-heading">
           <div>
-            <p class="eyebrow">API USAGE</p>
+            <p class="eyebrow">API ACCESS</p>
             <h2>接口调用</h2>
           </div>
           <span data-relay-keys>正在读取…</span>
@@ -171,16 +171,107 @@ import AuthLayout from "../components/AuthLayout.astro";
             <dd data-relay-total>读取中</dd>
           </div>
           <div>
-            <dt>文档与密钥</dt>
-            <dd>
-              <a href="/relay/">管理密钥</a> ·
-              <a href="/relay/docs/">接入文档</a>
-            </dd>
+            <dt>文档</dt>
+            <dd><a href="/relay/docs/">接入文档</a> · <a href="/relay/">价目表</a></dd>
           </div>
         </dl>
 
-        <p class="account-relay-status" data-relay-status aria-live="polite"></p>
-        <div class="account-relay-logs" data-relay-logs></div>
+        <div class="account-relay-block">
+          <div class="account-relay-block-head">
+            <h3>创建密钥</h3>
+            <span>明文只在创建时显示一次</span>
+          </div>
+
+          <form class="account-relay-form" data-relay-key-form>
+            <label class="account-relay-field">
+              <span>名称</span>
+              <input
+                name="name"
+                maxlength="40"
+                autocomplete="off"
+                placeholder="例如 本地脚本"
+              />
+            </label>
+            <label class="account-relay-field">
+              <span>有效期</span>
+              <select name="expiresInDays">
+                <option value="0">永不过期</option>
+                <option value="7">7 天</option>
+                <option value="30">30 天</option>
+                <option value="90">90 天</option>
+                <option value="365">1 年</option>
+              </select>
+            </label>
+            <label class="account-relay-field">
+              <span>每日上限（积分，0 为不限）</span>
+              <input
+                name="dailyLimitPoints"
+                type="number"
+                min="0"
+                step="1"
+                value="0"
+              />
+            </label>
+
+            <details class="account-relay-advanced">
+              <summary>高级设置</summary>
+              <div class="account-relay-advanced-body">
+                <fieldset class="account-relay-modelset">
+                  <legend>
+                    模型限制
+                    <em>不勾选表示可用全部上架模型</em>
+                  </legend>
+                  <div class="account-relay-model-list" data-relay-model-options>
+                    正在读取模型…
+                  </div>
+                </fieldset>
+
+                <label class="account-relay-field account-relay-field-wide">
+                  <span>
+                    IP 白名单
+                    <em>逗号或换行分隔，支持 1.2.3.4 与 10.0.0.0/8</em>
+                  </span>
+                  <textarea
+                    name="ipWhitelist"
+                    rows="3"
+                    spellcheck="false"
+                    placeholder="203.0.113.7, 10.0.0.0/8"
+                  ></textarea>
+                </label>
+
+                <label class="account-relay-check">
+                  <input type="checkbox" name="allowQuotaQuery" />
+                  <span>
+                    允许用该密钥查询额度（<code>GET /v1/quota</code>）
+                  </span>
+                </label>
+              </div>
+            </details>
+
+            <div class="account-relay-form-actions">
+              <button type="submit" data-relay-key-submit>创建密钥</button>
+            </div>
+          </form>
+
+          <div data-relay-reveal></div>
+        </div>
+
+        <div class="account-relay-block">
+          <div class="account-relay-block-head">
+            <h3>我的密钥</h3>
+            <span>停用后立即失效，删除不可恢复</span>
+          </div>
+          <div class="account-relay-keys" data-relay-key-list></div>
+        </div>
+
+        <div class="account-relay-block">
+          <div class="account-relay-block-head">
+            <h3>调用记录</h3>
+            <span>最近 50 条</span>
+          </div>
+          <p class="account-relay-status" data-relay-status aria-live="polite"></p>
+          <div class="account-relay-logs" data-relay-logs></div>
+        </div>
       </section>
 
       <section
@@ -918,7 +1009,17 @@ import AuthLayout from "../components/AuthLayout.astro";
   // 接口调用：进标签页时才拉，避免每次打开账户页都多一次请求
   const relayLogsBox = document.querySelector<HTMLElement>("[data-relay-logs]");
   const relayStatus = document.querySelector<HTMLElement>("[data-relay-status]");
+  const relayKeyList = document.querySelector<HTMLElement>("[data-relay-key-list]");
+  const relayReveal = document.querySelector<HTMLElement>("[data-relay-reveal]");
+  const relayKeyForm = document.querySelector<HTMLFormElement>("[data-relay-key-form]");
+  const relayKeySubmit = document.querySelector<HTMLButtonElement>(
+    "[data-relay-key-submit]",
+  );
+  const relayModelOptions = document.querySelector<HTMLElement>(
+    "[data-relay-model-options]",
+  );
   let relayLoaded = false;
+  let relayModelNames: string[] | null = null;
 
   interface RelayUsageRow {
     id: string;
@@ -933,14 +1034,40 @@ import AuthLayout from "../components/AuthLayout.astro";
     createdAt: number;
   }
 
+  interface RelayKeyItem {
+    id: string;
+    name: string;
+    keyPrefix: string;
+    groupRatio: number;
+    dailyLimitPoints: number;
+    status: string;
+    lastUsedAt: number | null;
+    expiresAt: number | null;
+    allowedModels: string[];
+    ipWhitelist: string;
+    allowQuotaQuery: boolean;
+    createdAt: number;
+  }
+
   interface RelayUsagePayload {
     points: number;
     balancePoints: number;
     todaySpentPoints: number;
     totalRequests: number;
-    keys: Array<{ id: string; status: string }>;
+    keys: RelayKeyItem[];
     usage: RelayUsageRow[];
   }
+
+  const relayEl = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className?: string,
+    text?: string,
+  ) => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
 
   const relaySetText = (selector: string, text: string) => {
     const node = document.querySelector<HTMLElement>(selector);
@@ -958,6 +1085,32 @@ import AuthLayout from "../components/AuthLayout.astro";
       timeStyle: "short",
     }).format(new Date(timestamp));
 
+  const relayDay = (timestamp: number) =>
+    new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" }).format(
+      new Date(timestamp),
+    );
+
+  const relayApi = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+    const response = await fetch(path, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      ...init,
+    });
+    const payload = (await response.json().catch(() => null)) as
+      | (Record<string, unknown> & { error?: string })
+      | null;
+    if (!response.ok) {
+      throw new Error(payload?.error ?? "请求失败，请稍后重试。");
+    }
+    return payload as T;
+  };
+
+  const relayNotice = (message: string, state: "idle" | "ok" | "error" = "idle") => {
+    if (!relayStatus) return;
+    relayStatus.textContent = message;
+    relayStatus.dataset.state = state;
+  };
+
   const renderRelayUsage = (payload: RelayUsagePayload) => {
     relaySetText("[data-relay-balance]", `${relayPoints(payload.balancePoints)} 积分`);
     relaySetText("[data-relay-today]", `${relayPoints(payload.todaySpentPoints)} 积分`);
@@ -972,7 +1125,7 @@ import AuthLayout from "../components/AuthLayout.astro";
     if (!rows.length) {
       const empty = document.createElement("p");
       empty.className = "account-relay-empty";
-      empty.textContent = "还没有调用记录。去 /relay/ 建一枚密钥就能开始调用。";
+      empty.textContent = "还没有调用记录。新建一枚密钥后就能开始调用。";
       relayLogsBox.appendChild(empty);
       return;
     }
@@ -1009,29 +1162,370 @@ import AuthLayout from "../components/AuthLayout.astro";
     }
   };
 
-  const loadRelayUsage = async () => {
-    if (!relayLogsBox) return;
-    if (relayStatus) relayStatus.textContent = "正在读取调用记录…";
-    try {
-      const response = await fetch("/api/relay/keys", {
-        credentials: "same-origin",
-        headers: { Accept: "application/json" },
+  /** 模型勾选列表：value 用对外名，selected 里可能含已下线的模型，一并列出避免静默丢弃 */
+  const buildModelOptions = (selected: string[]) => {
+    const box = relayEl("div", "account-relay-model-list");
+    const base = relayModelNames ?? [];
+    const names = [...base, ...selected.filter((name) => !base.includes(name))];
+    if (!names.length) {
+      box.append(
+        relayEl("span", "account-relay-hint", "还没有上架的模型，暂时无法限制。"),
+      );
+      return box;
+    }
+    for (const modelName of names) {
+      const label = relayEl("label", "account-relay-model");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = modelName;
+      input.checked = selected.includes(modelName);
+      const text = document.createElement("span");
+      text.textContent = modelName;
+      label.append(input, text);
+      box.append(label);
+    }
+    return box;
+  };
+
+  const renderReveal = (plaintext: string, name: string) => {
+    if (!relayReveal) return;
+    relayReveal.replaceChildren();
+    const box = relayEl("div", "account-relay-reveal");
+    box.append(relayEl("p", undefined, `密钥「${name}」已创建，关闭后无法再次查看：`));
+
+    const row = relayEl("div", "account-relay-secret");
+    const code = document.createElement("code");
+    code.textContent = plaintext;
+    row.append(code);
+
+    const copy = relayEl("button", "account-relay-btn", "复制");
+    copy.type = "button";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(plaintext);
+        copy.textContent = "已复制";
+      } catch {
+        copy.textContent = "请手动选中复制";
+      }
+    });
+
+    const close = relayEl("button", "account-relay-btn", "我已保存");
+    close.type = "button";
+    close.addEventListener("click", () => relayReveal.replaceChildren());
+
+    row.append(copy, close);
+    box.append(row);
+    relayReveal.append(box);
+  };
+
+  const buildKeyEditor = (key: RelayKeyItem, onSaved: () => Promise<void>) => {
+    const panel = relayEl("div", "account-relay-editor");
+    panel.hidden = true;
+
+    const grid = relayEl("div", "account-relay-editor-grid");
+
+    const expiryField = relayEl("label", "account-relay-field");
+    expiryField.append(relayEl("span", undefined, "有效期（从现在起算）"));
+    const expiry = document.createElement("select");
+    for (const [value, label] of [
+      ["", "不修改"],
+      ["0", "永不过期"],
+      ["7", "7 天"],
+      ["30", "30 天"],
+      ["90", "90 天"],
+      ["365", "1 年"],
+    ]) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = label;
+      expiry.append(option);
+    }
+    expiryField.append(expiry);
+
+    const limitField = relayEl("label", "account-relay-field");
+    limitField.append(relayEl("span", undefined, "每日上限（积分，0 为不限）"));
+    const limit = document.createElement("input");
+    limit.type = "number";
+    limit.min = "0";
+    limit.step = "1";
+    limit.value = String(Math.round(key.dailyLimitPoints));
+    limitField.append(limit);
+
+    grid.append(expiryField, limitField);
+
+    const modelSet = relayEl("div", "account-relay-modelset");
+    const legend = relayEl("p", "account-relay-legend");
+    legend.append(relayEl("span", undefined, "模型限制"));
+    legend.append(relayEl("em", undefined, "不勾选表示可用全部上架模型"));
+    modelSet.append(legend, buildModelOptions(key.allowedModels));
+
+    const ipField = relayEl("label", "account-relay-field account-relay-field-wide");
+    ipField.append(
+      relayEl("span", undefined, "IP 白名单（逗号或换行分隔，留空为不限）"),
+    );
+    const ip = document.createElement("textarea");
+    ip.rows = 2;
+    ip.spellcheck = false;
+    ip.value = key.ipWhitelist;
+    ipField.append(ip);
+
+    const quota = relayEl("label", "account-relay-check");
+    const quotaInput = document.createElement("input");
+    quotaInput.type = "checkbox";
+    quotaInput.checked = key.allowQuotaQuery;
+    const quotaText = relayEl("span", undefined, "允许用该密钥查询额度（GET /v1/quota）");
+    quota.append(quotaInput, quotaText);
+
+    const actions = relayEl("div", "account-relay-form-actions");
+    const save = relayEl("button", "account-relay-btn account-relay-btn-primary", "保存设置");
+    save.type = "button";
+    const cancel = relayEl("button", "account-relay-btn", "取消");
+    cancel.type = "button";
+    cancel.addEventListener("click", () => {
+      panel.hidden = true;
+    });
+    actions.append(save, cancel);
+
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      save.textContent = "保存中…";
+      const models = Array.from(
+        modelSet.querySelectorAll<HTMLInputElement>("input[type=checkbox]:checked"),
+      ).map((input) => input.value);
+      const body: Record<string, unknown> = {
+        id: key.id,
+        dailyLimitPoints: Number(limit.value) || 0,
+        allowedModels: models,
+        ipWhitelist: ip.value,
+        allowQuotaQuery: quotaInput.checked,
+      };
+      if (expiry.value !== "") body.expiresInDays = Number(expiry.value);
+      try {
+        await relayApi("/api/relay/keys", {
+          method: "PATCH",
+          body: JSON.stringify(body),
+        });
+        relayNotice("密钥设置已保存。", "ok");
+        await onSaved();
+      } catch (error) {
+        relayNotice(error instanceof Error ? error.message : "保存失败。", "error");
+        save.disabled = false;
+        save.textContent = "保存设置";
+      }
+    });
+
+    panel.append(grid, modelSet, ipField, quota, actions);
+    return { panel, toggle: () => (panel.hidden = !panel.hidden) };
+  };
+
+  const renderKeys = (keys: RelayKeyItem[], reload: () => Promise<void>) => {
+    if (!relayKeyList) return;
+    relayKeyList.replaceChildren();
+    if (!keys.length) {
+      relayKeyList.append(
+        relayEl("p", "account-relay-empty", "还没有密钥。填个名字就能创建第一枚。"),
+      );
+      return;
+    }
+
+    const now = Date.now();
+    for (const key of keys) {
+      const row = relayEl("article", "account-relay-key");
+      if (key.status === "revoked") row.dataset.state = "off";
+
+      const head = relayEl("div", "account-relay-key-head");
+      head.append(relayEl("strong", undefined, key.name || "未命名密钥"));
+      const tag = relayEl(
+        "span",
+        "account-relay-tag",
+        key.status === "active" ? "可用" : key.status === "revoked" ? "已删除" : "已停用",
+      );
+      tag.dataset.state = key.status === "active" ? "on" : "off";
+      head.append(tag);
+
+      const chips = relayEl("div", "account-relay-chips");
+      chips.append(relayEl("span", "account-relay-chip is-mono", key.keyPrefix));
+      chips.append(
+        relayEl(
+          "span",
+          "account-relay-chip",
+          key.expiresAt
+            ? key.expiresAt <= now
+              ? "已过期"
+              : `${relayDay(key.expiresAt)} 到期`
+            : "长期有效",
+        ),
+      );
+      chips.append(
+        relayEl(
+          "span",
+          "account-relay-chip",
+          key.allowedModels.length
+            ? `限定 ${key.allowedModels.length} 个模型`
+            : "全部模型",
+        ),
+      );
+      chips.append(
+        relayEl(
+          "span",
+          "account-relay-chip",
+          key.ipWhitelist ? `IP 白名单 ${key.ipWhitelist.split(",").length} 条` : "不限 IP",
+        ),
+      );
+      if (key.allowQuotaQuery) chips.append(relayEl("span", "account-relay-chip", "可查额度"));
+      chips.append(
+        relayEl(
+          "span",
+          "account-relay-chip",
+          key.dailyLimitPoints > 0
+            ? `每日 ${relayPoints(key.dailyLimitPoints)} 积分`
+            : "每日不限",
+        ),
+      );
+      chips.append(
+        relayEl(
+          "span",
+          "account-relay-chip is-muted",
+          `最近使用 ${key.lastUsedAt ? relayWhen(key.lastUsedAt) : "从未"}`,
+        ),
+      );
+
+      const actions = relayEl("div", "account-relay-key-actions");
+      const editor = buildKeyEditor(key, reload);
+
+      if (key.status !== "revoked") {
+        const edit = relayEl("button", "account-relay-btn", "设置");
+        edit.type = "button";
+        edit.addEventListener("click", editor.toggle);
+        actions.append(edit);
+
+        const toggle = relayEl(
+          "button",
+          "account-relay-btn",
+          key.status === "active" ? "停用" : "启用",
+        );
+        toggle.type = "button";
+        toggle.addEventListener("click", async () => {
+          toggle.disabled = true;
+          try {
+            await relayApi("/api/relay/keys", {
+              method: "PATCH",
+              body: JSON.stringify({
+                id: key.id,
+                status: key.status === "active" ? "disabled" : "active",
+              }),
+            });
+            await reload();
+          } catch (error) {
+            relayNotice(error instanceof Error ? error.message : "操作失败。", "error");
+            toggle.disabled = false;
+          }
+        });
+        actions.append(toggle);
+      }
+
+      const remove = relayEl("button", "account-relay-btn", "删除");
+      remove.type = "button";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm(`删除「${key.name || key.keyPrefix}」后无法恢复，确定吗？`)) {
+          return;
+        }
+        remove.disabled = true;
+        try {
+          await relayApi(`/api/relay/keys?id=${encodeURIComponent(key.id)}`, {
+            method: "DELETE",
+          });
+          relayNotice("密钥已删除，历史调用记录保留。", "ok");
+          await reload();
+        } catch (error) {
+          relayNotice(error instanceof Error ? error.message : "删除失败。", "error");
+          remove.disabled = false;
+        }
       });
-      if (!response.ok) {
-        throw new Error(response.status === 401 ? "请先登录。" : "调用记录读取失败。");
-      }
-      const payload = (await response.json()) as RelayUsagePayload;
-      renderRelayUsage(payload);
-      if (relayStatus) relayStatus.textContent = "";
-    } catch (error) {
-      if (relayStatus) {
-        relayStatus.textContent =
-          error instanceof Error ? error.message : "调用记录读取失败。";
-        relayStatus.dataset.state = "error";
-      }
-      relayLogsBox.replaceChildren();
+      actions.append(remove);
+
+      row.append(head, chips, actions, editor.panel);
+      relayKeyList.append(row);
     }
   };
+
+  const loadRelayModels = async () => {
+    if (relayModelNames) return relayModelNames;
+    try {
+      const payload = await relayApi<{ models: Array<{ id: string }> }>(
+        "/api/relay/models",
+      );
+      relayModelNames = (payload.models ?? []).map((item) => item.id);
+    } catch {
+      relayModelNames = [];
+    }
+    if (relayModelOptions) {
+      const fresh = buildModelOptions([]);
+      relayModelOptions.replaceChildren(...Array.from(fresh.childNodes));
+    }
+    return relayModelNames;
+  };
+
+  const loadRelayUsage = async () => {
+    relayNotice("正在读取接口数据…");
+    try {
+      const payload = await relayApi<RelayUsagePayload>("/api/relay/keys");
+      renderRelayUsage(payload);
+      await loadRelayModels();
+      renderKeys(payload.keys ?? [], async () => {
+        await loadRelayUsage();
+      });
+      relayNotice("");
+    } catch (error) {
+      relayNotice(
+        error instanceof Error ? error.message : "接口数据读取失败。",
+        "error",
+      );
+      relayLogsBox?.replaceChildren();
+      relayKeyList?.replaceChildren();
+    }
+  };
+
+  relayKeyForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(relayKeyForm);
+    const models = Array.from(
+      relayKeyForm.querySelectorAll<HTMLInputElement>(
+        "[data-relay-model-options] input[type=checkbox]:checked",
+      ),
+    ).map((input) => input.value);
+    if (relayKeySubmit) {
+      relayKeySubmit.disabled = true;
+      relayKeySubmit.textContent = "创建中…";
+    }
+    try {
+      const result = await relayApi<{ key: string; name: string }>(
+        "/api/relay/keys",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: String(form.get("name") ?? ""),
+            expiresInDays: Number(form.get("expiresInDays") ?? 0),
+            dailyLimitPoints: Number(form.get("dailyLimitPoints") ?? 0),
+            allowedModels: models,
+            ipWhitelist: String(form.get("ipWhitelist") ?? ""),
+            allowQuotaQuery: form.get("allowQuotaQuery") === "on",
+          }),
+        },
+      );
+      relayKeyForm.reset();
+      renderReveal(result.key, result.name);
+      relayNotice("密钥创建成功，请立即复制保存。", "ok");
+      await loadRelayUsage();
+    } catch (error) {
+      relayNotice(error instanceof Error ? error.message : "创建失败。", "error");
+    } finally {
+      if (relayKeySubmit) {
+        relayKeySubmit.disabled = false;
+        relayKeySubmit.textContent = "创建密钥";
+      }
+    }
+  });
 
   const accountTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-account-tab]"),

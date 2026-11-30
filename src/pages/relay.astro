@@ -20,17 +20,20 @@ import { SITE } from "../site.config";
           按实际 token 结算，失败的调用不扣费。
         </p>
       </div>
-      <a class="rl-btn" href="/relay/docs/">接入文档</a>
+      <div class="rl-head-actions">
+        <a class="rl-btn" href="/relay/docs/">接入文档</a>
+        <a class="rl-btn rl-btn-primary" href="/account/">创建密钥</a>
+      </div>
     </header>
 
     <p class="rl-status" data-rl-status aria-live="polite">正在读取账户…</p>
 
     <div class="rl-denied" data-rl-denied hidden>
       <p class="eyebrow">SIGN IN REQUIRED</p>
-      <strong>登录后才能管理密钥</strong>
-      <p>密钥绑定在账号上，用量和余额也需要登录查看。</p>
+      <strong>登录后才能查看用量</strong>
+      <p>密钥在账户中心创建，绑定在账号上，余额与用量也需要登录查看。</p>
       <div class="rl-denied-actions">
-        <a class="rl-btn rl-btn-primary" href="/login/?next=%2Frelay%2F">去登录</a>
+        <a class="rl-btn rl-btn-primary" href="/login/?next=%2Faccount%2F">去登录</a>
       </div>
     </div>
 
@@ -42,39 +45,10 @@ import { SITE } from "../site.config";
         <span class="rl-stat">累计调用<strong data-rl-total>0</strong></span>
       </div>
 
-      <section class="rl-section" aria-labelledby="rl-keys-title">
-        <div class="rl-section-head">
-          <div>
-            <p class="eyebrow">01 / KEYS</p>
-            <h2 id="rl-keys-title">我的密钥</h2>
-          </div>
-          <span class="rl-note">明文只在创建时显示一次，请立即保存</span>
-        </div>
-
-        <div class="rl-panel">
-          <form class="rl-form" data-rl-key-form>
-            <label class="rl-field">
-              <span>密钥名称</span>
-              <input name="name" maxlength="40" placeholder="例如 本地脚本" />
-            </label>
-            <label class="rl-field">
-              <span>每日上限（积分，0 为不限）</span>
-              <input name="dailyLimitPoints" type="number" min="0" step="1" value="0" />
-            </label>
-            <button class="rl-btn rl-btn-primary" type="submit" data-rl-key-submit>
-              创建密钥
-            </button>
-          </form>
-          <div data-rl-reveal></div>
-        </div>
-
-        <div data-rl-keys></div>
-      </section>
-
       <section class="rl-section" aria-labelledby="rl-price-title">
         <div class="rl-section-head">
           <div>
-            <p class="eyebrow">02 / PRICING</p>
+            <p class="eyebrow">01 / PRICING</p>
             <h2 id="rl-price-title">价目表</h2>
           </div>
           <span class="rl-note">单位：元 / 百万 tokens · 成功率为近 7 天</span>
@@ -83,24 +57,13 @@ import { SITE } from "../site.config";
       </section>
 
       <p class="rl-doc-hint">
-        调用记录与用量明细已移到
-        <a href="/account/">账户中心 · 接口调用</a>，这里只保留密钥与价目。
+        密钥创建与调用记录都在
+        <a href="/account/">账户中心 · 接口调用</a>，这里只保留价目与用量概览。
       </p>
     </div>
   </div>
 
   <script>
-    interface KeyItem {
-      id: string;
-      name: string;
-      keyPrefix: string;
-      groupRatio: number;
-      dailyLimitPoints: number;
-      status: string;
-      lastUsedAt: number | null;
-      createdAt: number;
-    }
-
     interface PriceItem {
       id: string;
       inputPrice: number;
@@ -147,11 +110,7 @@ import { SITE } from "../site.config";
     const statusEl = document.querySelector<HTMLElement>("[data-rl-status]");
     const denied = document.querySelector<HTMLElement>("[data-rl-denied]");
     const content = document.querySelector<HTMLElement>("[data-rl-content]");
-    const keysBox = document.querySelector<HTMLElement>("[data-rl-keys]");
     const modelsBox = document.querySelector<HTMLElement>("[data-rl-models]");
-    const revealBox = document.querySelector<HTMLElement>("[data-rl-reveal]");
-    const keyForm = document.querySelector<HTMLFormElement>("[data-rl-key-form]");
-    const keySubmit = document.querySelector<HTMLButtonElement>("[data-rl-key-submit]");
 
     const el = <K extends keyof HTMLElementTagNameMap>(
       tag: K,
@@ -187,134 +146,6 @@ import { SITE } from "../site.config";
         dateStyle: "short",
         timeStyle: "short",
       }).format(new Date(timestamp));
-
-    const renderReveal = (plaintext: string) => {
-      if (!revealBox) return;
-      revealBox.textContent = "";
-      const box = el("div", "rl-reveal");
-      box.append(el("p", undefined, "这是新密钥，关闭后无法再次查看："));
-
-      const row = el("div", "rl-secret");
-      row.append(el("code", undefined, plaintext));
-
-      const copyBtn = el("button", "rl-btn rl-btn-text", "复制");
-      copyBtn.type = "button";
-      copyBtn.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(plaintext);
-          copyBtn.textContent = "已复制";
-        } catch {
-          copyBtn.textContent = "请手动选中复制";
-        }
-      });
-      row.append(copyBtn);
-
-      const closeBtn = el("button", "rl-btn rl-btn-text", "我已保存");
-      closeBtn.type = "button";
-      closeBtn.addEventListener("click", () => {
-        revealBox.textContent = "";
-      });
-      row.append(closeBtn);
-
-      box.append(row);
-      revealBox.append(box);
-    };
-
-    const renderKeys = (keys: KeyItem[]) => {
-      if (!keysBox) return;
-      keysBox.textContent = "";
-      if (!keys.length) {
-        keysBox.append(el("div", "rl-empty", "还没有密钥。创建一个就能开始调用。"));
-        return;
-      }
-
-      for (const key of keys) {
-        const row = el("article", "rl-key");
-        const main = el("div");
-
-        const head = el("h3");
-        head.append(document.createTextNode(key.name || "未命名密钥"));
-        const tag = el(
-          "span",
-          "rl-tag",
-          key.status === "active" ? "可用" : key.status === "revoked" ? "已删除" : "已停用",
-        );
-        tag.dataset.state = key.status === "active" ? "on" : "off";
-        head.append(tag);
-        main.append(head);
-
-        const meta = el("p", "rl-key-meta");
-        meta.append(el("span", undefined, key.keyPrefix));
-        meta.append(
-          el(
-            "span",
-            undefined,
-            key.dailyLimitPoints > 0
-              ? `每日上限 ${num(key.dailyLimitPoints, 0)} 积分`
-              : "每日不限",
-          ),
-        );
-        if (key.groupRatio !== 1) {
-          meta.append(el("span", undefined, `倍率 ${key.groupRatio}`));
-        }
-        meta.append(
-          el("span", undefined, `最近使用 ${key.lastUsedAt ? time(key.lastUsedAt) : "从未"}`),
-        );
-        meta.append(el("span", undefined, `创建 ${time(key.createdAt)}`));
-        main.append(meta);
-
-        const actions = el("div", "rl-key-actions");
-
-        if (key.status !== "revoked") {
-          const toggle = el(
-            "button",
-            "rl-btn rl-btn-text",
-            key.status === "active" ? "停用" : "启用",
-          );
-          toggle.type = "button";
-          toggle.addEventListener("click", async () => {
-            toggle.disabled = true;
-            try {
-              await api("/api/relay/keys", {
-                method: "PATCH",
-                body: JSON.stringify({
-                  id: key.id,
-                  status: key.status === "active" ? "disabled" : "active",
-                }),
-              });
-              await load();
-            } catch (error) {
-              setStatus(error instanceof Error ? error.message : "操作失败。", "error");
-              toggle.disabled = false;
-            }
-          });
-          actions.append(toggle);
-
-          const remove = el("button", "rl-btn rl-btn-text", "删除");
-          remove.type = "button";
-          remove.addEventListener("click", async () => {
-            if (!window.confirm(`删除「${key.name || key.keyPrefix}」后无法恢复，确定吗？`)) {
-              return;
-            }
-            remove.disabled = true;
-            try {
-              await api(`/api/relay/keys?id=${encodeURIComponent(key.id)}`, {
-                method: "DELETE",
-              });
-              setStatus("密钥已删除。", "success");
-              await load();
-            } catch (error) {
-              setStatus(error instanceof Error ? error.message : "删除失败。", "error");
-              remove.disabled = false;
-            }
-          });
-          actions.append(remove);
-        }
-
-        row.append(main, actions);
-        keysBox.append(row);
-      }
-    };
 
     /** 单价：最多 4 位小数，尾随 0 去掉 */
     const yuan = (value: number) =>
@@ -432,7 +263,6 @@ import { SITE } from "../site.config";
           balancePoints: number;
           todaySpentPoints: number;
           totalRequests: number;
-          keys: KeyItem[];
         }>("/api/relay/keys");
 
         if (denied) denied.hidden = true;
@@ -443,7 +273,6 @@ import { SITE } from "../site.config";
         setStat("[data-rl-today]", num(payload.todaySpentPoints, 2));
         setStat("[data-rl-total]", String(payload.totalRequests ?? 0));
 
-        renderKeys(payload.keys ?? []);
         setStatus("");
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
@@ -463,34 +292,6 @@ import { SITE } from "../site.config";
         renderPrices([]);
       }
     };
-
-    keyForm?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      const form = new FormData(keyForm);
-      if (keySubmit) {
-        keySubmit.disabled = true;
-        keySubmit.textContent = "创建中…";
-      }
-      try {
-        const result = await api<{ key: string; name: string }>("/api/relay/keys", {
-          method: "POST",
-          body: JSON.stringify({
-            name: String(form.get("name") ?? ""),
-            dailyLimitPoints: Number(form.get("dailyLimitPoints") ?? 0),
-          }),
-        });
-        keyForm.reset();
-        renderReveal(result.key);
-        await load();
-      } catch (error) {
-        setStatus(error instanceof Error ? error.message : "创建失败。", "error");
-      } finally {
-        if (keySubmit) {
-          keySubmit.disabled = false;
-          keySubmit.textContent = "创建密钥";
-        }
-      }
-    });
 
     void load();
   </script>
