@@ -2,6 +2,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import AdminNav from "../../components/AdminNav.astro";
 import "../../styles/admin-points.css";
+import "../../styles/admin-shop.css";
 ---
 
 <BaseLayout
@@ -103,6 +104,70 @@ import "../../styles/admin-points.css";
             <button type="button" data-adjust-mode="debit">扣减积分</button>
           </div>
         </form>
+      </section>
+
+      <section class="admin-shop-code-panel" aria-labelledby="point-code-generator-title">
+        <div class="admin-points-section-heading">
+          <div>
+            <p class="eyebrow">POINT CODES</p>
+            <h2 id="point-code-generator-title">生成积分兑换码</h2>
+            <p class="admin-operations-copy">
+              一次性兑换码，一个码只能被一个账号兑换一次；明文只显示这一次。
+            </p>
+          </div>
+          <span>支持英文、数字和中文混合</span>
+        </div>
+        <form class="admin-shop-code-form" data-admin-code-form>
+          <label>
+            <span>每个兑换码的积分</span>
+            <input
+              type="number"
+              min="1"
+              max="100000"
+              step="1"
+              value="20"
+              data-code-amount
+              required
+            />
+          </label>
+          <label>
+            <span>生成数量</span>
+            <input
+              type="number"
+              min="1"
+              max="9999"
+              step="1"
+              value="1"
+              data-code-count
+              required
+            />
+          </label>
+          <label>
+            <span>自定义兑换码（可选）</span>
+            <input
+              type="text"
+              minlength="6"
+              maxlength="40"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="例如：Moon渔渔2026"
+              data-code-custom
+            />
+          </label>
+          <button type="submit">生成兑换码</button>
+        </form>
+        <div class="admin-shop-code-result" data-code-result hidden>
+          <p>兑换码明文只显示这一次，请立即复制或下载保存。</p>
+          <textarea data-code-output readonly></textarea>
+          <div>
+            <button type="button" data-copy-codes>复制全部</button>
+            <button type="button" data-download-codes>下载 TXT</button>
+          </div>
+        </div>
+        <div class="admin-shop-code-history">
+          <h3>最近生成的兑换码</h3>
+          <ol data-code-history></ol>
+        </div>
       </section>
 
       <section class="admin-operations-panel" aria-labelledby="campaign-codes-title">
@@ -313,6 +378,7 @@ import "../../styles/admin-points.css";
     AdminPointAction,
     AdminPointUser,
     AdminPointsResponse,
+    AdminRedemptionCode,
   } from "../../lib/admin-points";
   import type { CampaignCode } from "../../lib/campaign-codes";
   import type {
@@ -382,6 +448,31 @@ import "../../styles/admin-points.css";
   const recentActions = document.querySelector<HTMLElement>(
     "[data-point-actions-list]",
   );
+  const codeForm = document.querySelector<HTMLFormElement>(
+    "[data-admin-code-form]",
+  );
+  const codeAmountInput = document.querySelector<HTMLInputElement>(
+    "[data-code-amount]",
+  );
+  const codeCountInput = document.querySelector<HTMLInputElement>(
+    "[data-code-count]",
+  );
+  const codeCustomInput = document.querySelector<HTMLInputElement>(
+    "[data-code-custom]",
+  );
+  const codeResult = document.querySelector<HTMLElement>("[data-code-result]");
+  const codeOutput = document.querySelector<HTMLTextAreaElement>(
+    "[data-code-output]",
+  );
+  const copyCodes = document.querySelector<HTMLButtonElement>(
+    "[data-copy-codes]",
+  );
+  const downloadCodes = document.querySelector<HTMLButtonElement>(
+    "[data-download-codes]",
+  );
+  const codeHistory = document.querySelector<HTMLElement>(
+    "[data-code-history]",
+  );
   const campaignForm = document.querySelector<HTMLFormElement>(
     "[data-campaign-form]",
   );
@@ -450,6 +541,7 @@ import "../../styles/admin-points.css";
   const usersById = new Map<string, AdminPointUser>();
   let campaignCodes: CampaignCode[] = [];
   let announcements: Announcement[] = [];
+  let latestCodes: string[] = [];
 
   const setStatus = (
     message = "",
@@ -477,9 +569,38 @@ import "../../styles/admin-points.css";
 
   const formatDate = (timestamp: number) =>
     new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai",
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(timestamp));
+
+  const renderCodes = (codes: AdminRedemptionCode[]) => {
+    if (!codeHistory) return;
+    codeHistory.replaceChildren();
+    if (codes.length === 0) {
+      const empty = document.createElement("li");
+      empty.className = "admin-points-empty";
+      empty.textContent = "还没有生成过积分兑换码。";
+      codeHistory.append(empty);
+      return;
+    }
+    for (const code of codes) {
+      const row = document.createElement("li");
+      const main = document.createElement("div");
+      const amount = document.createElement("strong");
+      const meta = document.createElement("span");
+      const state = document.createElement("small");
+      amount.textContent = `+${code.amount} 积分 · ${code.codeHint}`;
+      meta.textContent = `${formatDate(code.createdAt)} / ${code.batchId.slice(0, 8)}`;
+      state.textContent = code.redeemedAt
+        ? `${code.redeemedByName ?? "用户"} 已兑换`
+        : "未使用";
+      state.className = code.redeemedAt ? "is-used" : "";
+      main.append(amount, meta);
+      row.append(main, state);
+      codeHistory.append(row);
+    }
+  };
 
   const avatarElement = (name: string, image: string | null) => {
     if (image && /^https:\/\//i.test(image)) {
@@ -810,6 +931,7 @@ import "../../styles/admin-points.css";
         );
       }
     }
+    renderCodes(payload.codes ?? []);
     setStatus("");
   };
 
@@ -884,6 +1006,80 @@ import "../../styles/admin-points.css";
       });
     }
   };
+
+  codeForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const amount = Number(codeAmountInput?.value);
+    const count = Number(codeCountInput?.value);
+    const customCode = codeCustomInput?.value.normalize("NFKC").trim() ?? "";
+    if (!Number.isInteger(amount) || amount < 1 || amount > 100000) {
+      setStatus("每个兑换码的积分需要在 1 到 100000 之间。", "error");
+      return;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > 9999) {
+      setStatus("生成数量需要在 1 到 9999 之间。", "error");
+      return;
+    }
+    if (customCode && count !== 1) {
+      setStatus("自定义兑换码每次只能生成 1 个。", "error");
+      return;
+    }
+    const submit = codeForm.querySelector<HTMLButtonElement>(
+      "button[type=submit]",
+    );
+    if (submit) submit.disabled = true;
+    setStatus("正在生成兑换码…");
+    try {
+      const payload = await operationRequest<{
+        codes?: Array<{ code: string }>;
+        amount?: number;
+      }>("/api/admin/shop/codes", {
+        method: "POST",
+        body: JSON.stringify({ amount, count, customCode }),
+      });
+      if (!payload.codes) throw new Error("兑换码生成失败。");
+      latestCodes = payload.codes.map((item) => item.code);
+      if (codeOutput) codeOutput.value = latestCodes.join("\n");
+      if (codeResult) codeResult.hidden = false;
+      if (codeCustomInput) codeCustomInput.value = "";
+      await loadUsers();
+      setStatus(
+        `已生成 ${latestCodes.length} 个 ${payload.amount ?? amount} 积分兑换码。`,
+        "success",
+      );
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "兑换码生成失败。",
+        "error",
+      );
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+
+  copyCodes?.addEventListener("click", async () => {
+    if (latestCodes.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(latestCodes.join("\n"));
+      setStatus("兑换码已复制。", "success");
+    } catch {
+      setStatus("复制失败，请手动选择文本框内容。", "error");
+      codeOutput?.focus();
+      codeOutput?.select();
+    }
+  });
+
+  downloadCodes?.addEventListener("click", () => {
+    if (latestCodes.length === 0) return;
+    const blob = new Blob([`${latestCodes.join("\n")}\n`], {
+      type: "text/plain;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `yuqing-point-codes-${new Date().toISOString().slice(0, 10)}.txt`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
 
   searchForm?.addEventListener("submit", (event) => {
     event.preventDefault();

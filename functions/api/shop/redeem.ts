@@ -99,7 +99,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const transactionId = crypto.randomUUID();
 
   try {
-    await env.DB.batch([
+    // 所有写操作都带条件守卫：并发请求串行执行时，后到的请求若余额/库存/
+    // 限购已被占用，就写 0 行而不是把余额或库存扣成负数。D1 的 batch 是
+    // 事务，条件不满足的行不产生脏数据；再用 results[1] 判断是否真正下单。
+    const results = await env.DB.batch([
       env.DB.prepare(
         `INSERT OR IGNORE INTO point_account (user_id, balance, updated_at)
          VALUES (?, 0, ?)`,
@@ -108,7 +111,20 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         `INSERT INTO shop_order
           (id, user_id, item_id, item_name, item_description, delivery_note,
            quantity, unit_price, total_points, status, request_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, 'pending', ?, ?)`,
+         SELECT ?, ?, ?, ?, ?, ?, 1, ?, ?, 'pending', ?, ?
+         WHERE EXISTS (
+           SELECT 1 FROM point_account a
+           WHERE a.user_id = ? AND a.balance >= ?
+         )
+         AND EXISTS (
+           SELECT 1 FROM shop_item s
+           WHERE s.id = ? AND s.stock >= 1 AND s.active = 1
+         )
+         AND (
+           SELECT COUNT(*) FROM shop_order o
+           WHERE o.user_id = ? AND o.item_id = ?
+             AND o.status IN ('pending', 'fulfilled')
+         ) < ?`,
       ).bind(
         orderId,
         userId,
@@ -120,21 +136,31 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         price,
         requestId,
         now,
+        userId,
+        price,
+        item.id,
+        userId,
+        item.id,
+        item.perUserLimit,
       ),
       env.DB.prepare(
         `UPDATE point_account
          SET balance = balance - ?, updated_at = ?
-         WHERE user_id = ?`,
-      ).bind(price, now, userId),
+         WHERE user_id = ? AND balance >= ?`,
+      ).bind(price, now, userId, price),
       env.DB.prepare(
-        "UPDATE shop_item SET stock = stock - 1, updated_at = ? WHERE id = ?",
+        `UPDATE shop_item SET stock = stock - 1, updated_at = ?
+         WHERE id = ? AND stock >= 1`,
       ).bind(now, item.id),
       env.DB.prepare(
         `INSERT INTO point_transaction
           (id, user_id, amount, type, description, reference_id,
            balance_after, created_at)
-         VALUES (?, ?, ?, 'shop_redeem', ?, ?,
-           (SELECT balance FROM point_account WHERE user_id = ?), ?)`,
+         SELECT ?, ?, ?, 'shop_redeem', ?, ?,
+           (SELECT balance FROM point_account WHERE user_id = ?), ?
+         WHERE EXISTS (
+           SELECT 1 FROM shop_order WHERE id = ? AND user_id = ?
+         )`,
       ).bind(
         transactionId,
         userId,
@@ -143,8 +169,17 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         `shop:${orderId}`,
         userId,
         now,
+        orderId,
+        userId,
       ),
     ]);
+
+    if (!Number(results[1]?.meta.changes ?? 0)) {
+      return json(
+        { error: "积分或库存刚刚发生变化，请刷新后重试。" },
+        409,
+      );
+    }
   } catch {
     const duplicate = await env.DB.prepare(
       `SELECT id FROM shop_order

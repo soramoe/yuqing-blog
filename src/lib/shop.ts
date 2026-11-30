@@ -42,15 +42,6 @@ export interface AdminShopResponse {
     userName: string;
     userEmail: string;
   }>;
-  codes: Array<{
-    id: string;
-    codeHint: string;
-    amount: number;
-    batchId: string;
-    createdAt: number;
-    redeemedAt: number | null;
-    redeemedByName: string | null;
-  }>;
 }
 
 const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

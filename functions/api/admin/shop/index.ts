@@ -24,7 +24,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     return json({ error: "你没有商城管理权限。" }, 403);
   }
 
-  const [itemResult, orderResult, codeResult] = await Promise.all([
+  const [itemResult, orderResult] = await Promise.all([
     env.DB.prepare(
       `SELECT
          id, name, description, cover_url AS coverUrl,
@@ -54,24 +54,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       userName: string;
       userEmail: string;
     }>(),
-    env.DB.prepare(
-      `SELECT
-         c.id, c.code_hint AS codeHint, c.amount, c.batch_id AS batchId,
-         c.created_at AS createdAt, c.redeemed_at AS redeemedAt,
-         u.name AS redeemedByName
-       FROM point_redemption_code c
-       LEFT JOIN user u ON u.id = c.redeemed_by_user_id
-       ORDER BY c.created_at DESC
-       LIMIT 40`,
-    ).all<{
-      id: string;
-      codeHint: string;
-      amount: number;
-      batchId: string;
-      createdAt: number;
-      redeemedAt: number | null;
-      redeemedByName: string | null;
-    }>(),
   ]);
 
   return json({
@@ -90,12 +72,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       totalPoints: Number(order.totalPoints),
       createdAt: Number(order.createdAt),
       completedAt: order.completedAt ? Number(order.completedAt) : null,
-    })),
-    codes: codeResult.results.map((code) => ({
-      ...code,
-      amount: Number(code.amount),
-      createdAt: Number(code.createdAt),
-      redeemedAt: code.redeemedAt ? Number(code.redeemedAt) : null,
     })),
   } satisfies AdminShopResponse);
 };

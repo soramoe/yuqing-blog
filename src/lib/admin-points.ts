@@ -15,7 +15,18 @@ export interface AdminPointAction extends PointTransactionItem {
   operatorName: string | null;
 }
 
+export interface AdminRedemptionCode {
+  id: string;
+  codeHint: string;
+  amount: number;
+  batchId: string;
+  createdAt: number;
+  redeemedAt: number | null;
+  redeemedByName: string | null;
+}
+
 export interface AdminPointsResponse {
   users: AdminPointUser[];
   recentActions: AdminPointAction[];
+  codes: AdminRedemptionCode[];
 }

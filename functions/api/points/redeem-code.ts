@@ -86,7 +86,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const transactionId = crypto.randomUUID();
     const amount = Number(code.amount);
     try {
-      await env.DB.batch([
+      const results = await env.DB.batch([
         env.DB.prepare(
           `INSERT OR IGNORE INTO point_account (user_id, balance, updated_at)
            VALUES (?, 0, ?)`,
@@ -109,9 +109,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         env.DB.prepare(
           `UPDATE point_account
            SET balance = balance + ?, updated_at = ?
-           WHERE user_id = ?`,
-        ).bind(amount, now, userId),
+           WHERE user_id = ?
+             AND EXISTS (
+               SELECT 1 FROM point_transaction WHERE id = ? AND user_id = ?
+             )`,
+        ).bind(amount, now, userId, transactionId, userId),
       ]);
+
+      // 并发下两条请求都会通过前面的 SELECT，只有抢到 redeemed_at 的那条
+      // 会真正写入流水（result[1]）。没有写入就必须回滚加分，否则重复加分。
+      if (!Number(results[1]?.meta.changes ?? 0)) {
+        return json({ error: "兑换码刚刚被使用，请刷新后重试。" }, 409);
+      }
     } catch {
       return json({ error: "兑换码已经被使用，请刷新后重试。" }, 409);
     }
