@@ -42,6 +42,8 @@
 
 一句话：**白底纸感的编辑部版式**——衬线标题、发丝线分组、一个琥珀色强调点、方形控件。
 
+唯一例外是 `/ai-image/`：站长 2026-11-30 要求按 PosterFlow 参考图重做，改为**深色工具台岛屿**（页内自带一套 `--aw-*` 令牌，蓝为主色、网格画布、水印标题）。它只覆盖 `<main>` 内部，站点侧栏/页头/页脚仍是全站皮肤；不要把 `--aw-*` 提到 `design-system.css`。
+
 ### 2.1 五条原则
 
 1. **一个强调色，只给「当前、可点、数字」。** 全站只有 `--amber` 一个彩色；其余靠明度分层。成功/危险色只用于状态，不做装饰。
@@ -298,7 +300,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/account/` | `auth.css` | 四分区 tab（绑定 / 图片 / 后台）+ 改密表单 + 右积分与未读 |
 | `/notifications/` | `auth.css` | 未读点 + 筛选行 + 行列表 |
 | `/my-images/` | 内联 `<style>` | 筛选行 + 历史卡（模型、尺寸、时间、删除） |
-| `/ai-image/` | 内联 `<style>` | **见 §6** |
+| `/ai-image/` | 内联 `<style>` | **深色工具台，见 §6**——全站唯一的深色岛屿，不跟随站点明暗主题 |
 | `/404` | `not-found.css` | 大号衬线 + 单个返回动作 |
 | `/admin/*` | `admin-*.css` | 文字 tab + 数据面板 + 等宽表格 + 右侧调整面板 |
 
@@ -311,26 +313,28 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 ### 6.1 结构
 
 ```
-main.ai-shell.container
-├─ header.ai-head                 eyebrow / h1 / deck，底边 strong-border
-├─ div#login-card.ai-login        未登录才显示（与 #app 同屏的一条预览提示，JS 控制 hidden）
+main.ai-shell.container                深色岛屿：--aw-* 令牌全定义在这里，自带底色与圆角
+├─ div.aw-topbar                       左：✦ 标识 + 标题 + 副标题；右：四个模式片（AI 创作 / 局部重绘 / 无限画布 / 平台图片服务）
+├─ div#login-card.aw-login             未登录时与 #app 同屏的一条琥珀预览提示
 └─ div#app
-   ├─ div.ai-rail                 左：服务灯；右：余额 · 免费额度 · 历史入口
-   └─ div.ai-layout               392px + 1fr
-      ├─ div.ai-left
-      │  ├─ form#gen-form.ai-form        面板，四节（01 模型 / 02 提示词 / 03 输出参数 / 04 参考图）
-      │  └─ p#status.ai-status           状态/进度/报错一行
-      └─ div.ai-right
-         ├─ section.ai-stage             画布 + 缩略图 + 结果信息行
+   ├─ div.aw-rail                      左：服务灯；右：余额 · 免费额度 · 历史入口
+   └─ div.aw-layout                    minmax(0,300px) + 1fr
+      ├─ div.aw-left
+      │  ├─ form#gen-form.aw-form      提示词编译器：面板头 + 图片模型 / 提示词 / 输出参数 / 参考素材 四节 + 表单底
+      │  └─ p#status.ai-status         状态/进度/报错一行
+      └─ div.aw-right
+         ├─ section.aw-stage           生成画面：画布 + 缩略图 + 结果信息行 + 右下「自动化示例」卡
          └─ section#history-section.ai-history-section   本次会话缩略图
 ```
 
 设计取舍（改之前请理解）：
-- 顶部状态胶囊改成了**一条仪表行**：服务灯不带边框，数字用琥珀等宽。
-- 单价从页头移到**主操作旁边**（决策点给决策信息），文案是「单价 450（2K 850）」，因此**不再写「积分」二字**——`renderPrice()` 在免费时会把值写成「免费」，加单位会变成「单价 免费 积分」。
-- 画布是 `--bg-3` 底 + 发丝边的「装裱框」，图片 `object-fit: contain` 居中；空态用衬线「画」水印（`opacity: .1`）。
-- 缩略图 68px 方形，未选中 `opacity: .82`，选中项 `--amber` 内描边。
-- 结果信息行（尺寸 / 模型 / 消耗）与「打开原图 / 上传到图库」同排，动作是文字链不是按钮。
+- **色板是页内私有的 `--aw-*`**（`--aw-bg #0b1016` / `--aw-panel #111925` / `--aw-blue #5a95ff` / `--aw-amber #e8a54a` …）。站点主题切成深色时这里外观不变；写裸色值或引用 `--amber` 都会串味。
+- 顶栏四个模式片里只有「AI 创作」是 `<span aria-current>`，其余是链接到 `#ref-field`、`#result-canvas`、`/my-images/`；**不要加假的 onClick**，它们是形态元素。
+- 空画布的 `.aw-hero` 是模板里预置的；JS 的 `paintCanvas()` 会用新建的 `.ai-canvas-empty` **整块替换** `#result-canvas` 的子节点，所以标题/说明只在空态出现，不要指望它常驻。
+- 网格底 + `CONTENT VISUAL SYSTEM` 水印在 `.ai-canvas::before/::after`；`::after` 的同心圆用了 `mask-image`，≤820px 直接隐藏，避免小屏糊成一片。
+- 单价仍在**主操作旁**，文案「单价 450（2K 850）」**不写「积分」**——`renderPrice()` 免费时会写「免费」，带单位会变成「单价 免费 积分」。
+- 缩略图 68px，选中项用 `--aw-blue` 内描边；结果动作是文字链不是按钮。
+- 主按钮是**蓝色渐变** `#2f6ad0 → #356fc9`（白字 4.92–5.13:1）。原来更亮的 `#4a86f5 → #5f9dff` 白字只有 2.7–3.5:1，别改回去。
 
 ### 6.2 不能动的契约
 
@@ -338,15 +342,17 @@ main.ai-shell.container
 
 1. **id 全表**：`login-card` `login-hint` `app` `service-badge` `service-badge-mini` `balance-chip` `balance-value` `free-chip` `free-left` `price-chip` `price-value` `price-hd-hint` `model-select` `model-hint` `gen-form` `prompt` `send-lang` `translate-block` `translate-btn` `translate-hint` `translate-panel` `english-prompt` `translate-meta` `translate-clear` `quality` `batch` `ratio` `ref-field` `ref-image` `ref-drop` `ref-preview` `gallery-check` `submit` `status` `result-canvas` `result-meta` `result-strip` `history-section` `history`。
 2. **JS 生成的节点类名**：`.ai-canvas-empty`、`.ai-canvas-spinner`、`.ai-canvas-actions`、`.ai-thumb`、`#history > img`。这些节点不在模板里，**样式必须写在 `<style is:global>`**，否则拿不到 `data-astro-cid`。
-3. **`result-canvas.dataset.state`** 的四个值 `empty / loading / failed / done`——空态水印靠 `[data-state="empty"]` 选择器。`refDrop.style.borderColor` 会被 JS 直接写内联样式（拖拽高亮），所以 `#ref-drop` 必须是有边框的元素。
+3. **`result-canvas.dataset.state`** 的四个值 `empty / loading / failed / done`。`refDrop.style.borderColor` 会被 JS 直接写内联样式（拖拽高亮），所以 `#ref-drop` 必须是有边框的元素。
 
 改结构但保留 id/class 是安全的；改文案、改 class、改布局都安全；**改 `type`、`value`、`option` 的 value 不安全**（`quality` 的 `standard/hd`、`ratio` 的比例值、`batch` 的数字都是请求参数）。
+`quality` / `batch` / `ratio` 三个 `<select>` 上带 `style="min-width:0"`，不是历史垃圾：原生 select 会按最长 option 撑出 180px，360px 下三列会顶出屏幕；样式表里的 `min-width:0` 在 Chromium 上压不住，只能内联。
 
 ### 6.3 已知取舍
 
 - 服务灯文字里的 `●` 来自 JS 字符串，所以不要再用 CSS `::before` 加点，会变成两个点。
-- 未登录不再是「一张登录卡挡住整页」：`#app` 照常渲染（模型、参数、画布都能看），`#login-card` 退化为页头下方一条横向提示（标题「未登录 · 预览模式」），主按钮文案改为「登录后开始生成」，点击与提交都跳 `/login/?next=%2Fai-image%2F`。本地 `astro dev` 下 `/api/*` 一律 502，游客态会停在「模型尚未完成配置」的空下拉，属正常。
-- `.ai-shell [hidden] { display: none !important }` 是必需的：下面大量 `display: inline-flex/grid` 的类会压过浏览器默认的 `[hidden]`。
+- 未登录不是「一张登录卡挡住整页」：`#app` 照常渲染（模型、参数、画布都能看），`#login-card` 是顶栏下方一条琥珀预览提示（标题「预览模式」），主按钮文案改为「登录后开始生成」，点击与提交都跳 `/login/?next=%2Fai-image%2F`。本地 `astro dev` 下 `/api/*` 一律 502，游客态会停在「● 生图未开放」，属正常。
+- `.ai-shell [hidden] { display: none !important }` 是必需的：`.aw-mode`、`.aw-stat` 等 `display: inline-flex` 会压过浏览器默认的 `[hidden]`。
+- 审计脚本报 `.aw-*` 元素的「对比度 1 / 2.12」是**误报**：探针取不到渐变与半透明底色。按令牌实算：正文 16.4、次要 7.35、最暗一档 5.60、蓝底白字 4.92–5.13，全部达标。
 
 ---
 
@@ -409,7 +415,9 @@ node contrast-ai.mjs                                               # 生图页�
 7. **构建末尾的 `SAFE_DELETE_BULK_CONFIRM_REQUIRED`** 是沙箱禁止批量删 `dist/.vite`，不影响产物，不要当成失败去回滚。
 8. **Shiki 会往 `<pre>` 写内联 `overflow-x: auto`**，不只写 `background-color`。只在样式表里改背景不改 `overflow` 的话，语言条会跟着横向滚动跑掉，而且两个滚动容器会打架（见 §4.9）。
 9. **代码块底板有两份来源**：`--code-bg`（CSS）与 `shikiLight/shikiNight` 的 `editor.background`（构建期内联）。改一个必须改另一个，否则主题切换时黑边/白边露出来。
-10. **`astro.config.mjs` 是多会话共用的**：里面同时躺着 sitemap 过滤（SEO 会话）和 Shiki 主题（本文件）。只提交自己那部分时，用 `git show HEAD:astro.config.mjs` 取基线、手工拼出「只有自己改动」的版本再 `git update-index --cacheinfo` 暂存，别整文件 `git add`。
+10. **`astro.config.mjs` 是多会话共用的**：里面同时躺着 sitemap 过滤（SEO 会话）和 Shiki 主题（本文件）。只提交自己那部分时，用 `git show HEAD:astro.config.mjs` 取基线、手工拼出「只有自己改动」的版本再 `git add` 暂存，别整文件 `git add`。
+11. **原生 `<select>` 的最小宽度不认样式表的 `min-width:0`**（Chromium 上 computed 仍是 `auto`，`!important` 也没用），三列参数必须靠内联 `style="min-width:0"` 才能收进 360px。
+12. **页内私有色板要连同 `<style is:global>` 一起改**：JS 动态生成的 `.ai-thumb` / `.ai-canvas-spinner` 拿不到作用域令牌，它们的颜色写在全局块里，漏改就会出现「模板是深色、动态节点还是旧色」。
 
 ---
 
@@ -417,6 +425,7 @@ node contrast-ai.mjs                                               # 生图页�
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-30 | **AI 生图工作台按 PosterFlow 参考图重做**：页内私有 `--aw-*` 深色工具台，顶栏四模式片 + 300px 提示词编译面板 + 网格/水印画布（空态标题「从预设或自由提示词开始…」）+ 右下自动化示例卡；蓝为主色、琥珀只留给价格与服务提示。脚本与 39 个 id 原样，三列参数靠内联 `min-width:0` 收进 360px，主按钮白字对比度 4.92–5.13。详见 §6 |
 | 2026-11-30 | **修浅色代码块看不清**：线上一直是 Shiki 默认 `github-dark`（内联 `#24292e`），暖白页上砸一块深色板、注释只有 2.9:1；同时双主题配置此前从未提交。现落地 `--code-bg`(#faf8f4) + 重调 `shikiLight` 全部 token（最低 5.69:1）、深色注释 `#6c767d`→`#828c93`(4.80)；行内代码改 `--amber-2`(6.02)；滚动容器移到内层 `code`，语言条不再随横向滚动跑掉；块内字号钉 14px/1.72。详见 §4.9 |
 | 2026-11-30 | 本文件建立。同日重做 AI 生图页：状态胶囊→仪表行、表单分四节带序号、单价移到主操作旁、画布改为装裱框 + 衬线水印空态、缩略图 68px 带选中描边、结果动作改文字链；单栏时表单收窄到 560px；溢出与对比度全绿 |
 | 2026-11-30 | 公告改行列表并修「接口失败把 JSON 错误打屏」；投稿改双栏投放；游戏改整幅屏幕区；互动小说表单列宽 1:0.52 |
