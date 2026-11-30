@@ -130,7 +130,7 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
   >
     <div class="section-head">
       <h2 id="home-models-title">
-        在架大模型<span class="home-models-flag" data-home-models-flag hidden>暂未开放</span>
+        AI 大模型<span class="home-models-flag" data-home-models-flag hidden>暂未开放</span>
       </h2>
       <a class="text-link" href="/relay/">价目表与接入</a>
     </div>
@@ -187,7 +187,7 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
   <GalleryLightbox />
 
   <script>
-    // 首页「在架大模型」：站点是静态构建，拿不到数据库，所以进来再问一次公开价目表。
+    // 首页「AI 大模型」：站点是静态构建，拿不到数据库，所以进来再问一次公开价目表。
     // 接口失败或没有上架模型时整段保持 hidden，不占位。
     interface HomeModel {
       id: string;
