@@ -12,10 +12,41 @@ import AuthLayout from "../components/AuthLayout.astro";
     之后即可使用邮箱和密码登录。登录状态会通过安全的 HttpOnly Cookie 保存 30 天。
   </p>
 
+  <section class="auth-invite" data-invite hidden aria-labelledby="invite-title">
+    <p class="eyebrow" data-invite-eyebrow>INVITE ONLY</p>
+    <strong id="invite-title" data-invite-title>本站目前是邀请注册</strong>
+    <p class="auth-invite-body" data-invite-body></p>
+    <form class="auth-email-form auth-invite-form" data-invite-form>
+      <label>
+        <span>注册码</span>
+        <input
+          type="text"
+          name="invite"
+          maxlength="32"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          placeholder="ABCD-EFGH"
+          data-invite-input
+        />
+      </label>
+      <button type="submit" data-invite-submit>验证注册码</button>
+    </form>
+    <p class="auth-invite-status" data-invite-status aria-live="polite"></p>
+  </section>
+
+  <p class="auth-invite-passed" data-invite-passed hidden>
+    注册码已验证，30 分钟内可以用下面的任意方式注册或登录。
+  </p>
+
   <button class="auth-button" type="button" data-github-login>
     <span aria-hidden="true">GH</span>
     使用 GitHub 登录
   </button>
+
+  <a class="auth-invite-skip" href="#" data-github-direct hidden>
+    已有 GitHub 账号？直接登录
+  </a>
 
   <div class="auth-divider"><span>或使用邮箱</span></div>
 
@@ -158,6 +189,106 @@ import AuthLayout from "../components/AuthLayout.astro";
     next?.startsWith("/") && !next.startsWith("//") ? next : "/account/";
   const loginMethodKey = "yq-login-method";
 
+  const inviteSection = document.querySelector<HTMLElement>("[data-invite]");
+  const inviteEyebrow = document.querySelector<HTMLElement>("[data-invite-eyebrow]");
+  const inviteTitle = document.querySelector<HTMLElement>("[data-invite-title]");
+  const inviteBody = document.querySelector<HTMLElement>("[data-invite-body]");
+  const inviteForm = document.querySelector<HTMLFormElement>("[data-invite-form]");
+  const inviteInput = document.querySelector<HTMLInputElement>("[data-invite-input]");
+  const inviteSubmit = document.querySelector<HTMLButtonElement>("[data-invite-submit]");
+  const inviteStatus = document.querySelector<HTMLElement>("[data-invite-status]");
+  const invitePassed = document.querySelector<HTMLElement>("[data-invite-passed]");
+  const githubDirect = document.querySelector<HTMLAnchorElement>("[data-github-direct]");
+
+  interface InviteConfig {
+    enabled: boolean;
+    openRegistration: boolean;
+    openUntil: number;
+    noticeTitle: string;
+    noticeBody: string;
+    verified: boolean;
+  }
+
+  let inviteConfig: InviteConfig = {
+    enabled: false,
+    openRegistration: false,
+    openUntil: 0,
+    noticeTitle: "",
+    noticeBody: "",
+    verified: false,
+  };
+
+  /** 真正需要注册码的状态：邀请制开着、且不在限时开放窗口内、且还没验过码 */
+  const isGateActive = () =>
+    inviteConfig.enabled && !inviteConfig.openRegistration && !inviteConfig.verified;
+
+  const formatOpenUntil = (ts: number) => {
+    const date = new Date(ts);
+    if (Number.isNaN(date.getTime())) return "";
+    return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  };
+
+  const setInviteStatus = (
+    message: string,
+    state: "idle" | "error" | "success" = "idle",
+  ) => {
+    if (!inviteStatus) return;
+    inviteStatus.textContent = message;
+    inviteStatus.dataset.state = state;
+  };
+
+  const applyInviteConfig = (config: InviteConfig) => {
+    inviteConfig = config;
+    if (!inviteSection) return;
+
+    inviteSection.hidden = !config.enabled;
+    inviteSection.classList.toggle("is-open", config.openRegistration);
+    if (!config.enabled) {
+      if (invitePassed) invitePassed.hidden = true;
+      if (githubDirect) githubDirect.hidden = true;
+      return;
+    }
+
+    if (config.openRegistration) {
+      const deadline = config.openUntil
+        ? `开放至 ${formatOpenUntil(config.openUntil)}，`
+        : "";
+      if (inviteEyebrow) inviteEyebrow.textContent = "OPEN REGISTRATION";
+      if (inviteTitle) inviteTitle.textContent = "当前开放注册，无需注册码";
+      if (inviteBody) {
+        inviteBody.textContent = `${deadline}这段时间用邮箱或 GitHub 都可以直接注册。开放结束后会恢复为邀请注册。`;
+      }
+      if (inviteForm) inviteForm.hidden = true;
+      if (invitePassed) invitePassed.hidden = true;
+      if (githubDirect) githubDirect.hidden = true;
+      setInviteStatus("");
+      return;
+    }
+
+    if (inviteEyebrow) inviteEyebrow.textContent = "INVITE ONLY";
+    if (inviteTitle) {
+      inviteTitle.textContent = config.noticeTitle || "本站目前是邀请注册";
+    }
+    if (inviteBody) inviteBody.textContent = config.noticeBody;
+    if (inviteForm) inviteForm.hidden = config.verified;
+    if (invitePassed) invitePassed.hidden = !config.verified;
+    if (githubDirect) githubDirect.hidden = false;
+    if (config.verified) setInviteStatus("注册码已验证。", "success");
+  };
+
+  const loadInviteConfig = async () => {
+    try {
+      const response = await fetch("/api/invite/config", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return;
+      applyInviteConfig((await response.json()) as InviteConfig);
+    } catch {
+      // 配置接口不可用时按「未开启」处理，不能让门禁误伤正常登录
+    }
+  };
+
   const setStatus = (
     message: string,
     state: "idle" | "error" | "success" = "idle",
@@ -249,6 +380,34 @@ import AuthLayout from "../components/AuthLayout.astro";
       setStatus("请输入有效的邮箱地址。", "error");
       return;
     }
+
+    // 邀请制开启且还没验码时：已注册邮箱照常发码，未注册的先要求验码
+    // 限时开放注册期间这里直接放行，不查也不需要查注册码
+    if (isGateActive()) {
+      try {
+        const gateResponse = await fetch(
+          `/api/invite/status?email=${encodeURIComponent(email)}`,
+          {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          },
+        );
+        if (gateResponse.ok) {
+          const gate = (await gateResponse.json()) as { gateRequired?: boolean };
+          if (gate.gateRequired) {
+            setStatus(
+              "这个邮箱还没有注册过，请先在上方验证注册码。",
+              "error",
+            );
+            inviteInput?.focus();
+            return;
+          }
+        }
+      } catch {
+        // 查询失败时放行：真正的门禁在建号那一步，这里只是提前告知
+      }
+    }
+
     if (sendCode) sendCode.disabled = true;
     if (resendCode) resendCode.disabled = true;
     setStatus("正在发送验证码…");
@@ -305,24 +464,81 @@ import AuthLayout from "../components/AuthLayout.astro";
   if (query.get("reset") === "1") {
     setStatus("密码已重置，请使用新密码登录。", "success");
   }
+  if (query.get("invite") === "denied") {
+    setStatus("现在需要有效注册码才能注册，请先在上方验证。", "error");
+  }
 
   void authClient.getSession().then(({ data }) => {
     if (data?.user) window.location.replace(callbackURL);
   });
 
-  button?.addEventListener("click", async () => {
-    button.disabled = true;
+  void loadInviteConfig();
+
+  inviteForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const code = inviteInput?.value.trim() ?? "";
+    if (!code) {
+      setInviteStatus("请输入注册码。", "error");
+      return;
+    }
+
+    if (inviteSubmit) inviteSubmit.disabled = true;
+    setInviteStatus("正在验证注册码…");
+    try {
+      const response = await fetch("/api/invite/verify", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ code }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || "注册码验证失败。");
+      }
+      setInviteStatus("验证通过。", "success");
+      await loadInviteConfig();
+    } catch (error) {
+      setInviteStatus(
+        error instanceof Error ? error.message : "注册码验证失败。",
+        "error",
+      );
+    } finally {
+      if (inviteSubmit) inviteSubmit.disabled = false;
+    }
+  });
+
+  const startGithubLogin = async (trigger: HTMLElement) => {
+    if (trigger instanceof HTMLButtonElement) trigger.disabled = true;
     setStatus("正在跳转到 GitHub…");
 
     const { error } = await authClient.signIn.social({
       provider: "github",
       callbackURL,
+      errorCallbackURL: "/login/?invite=denied",
     });
 
     if (error) {
-      button.disabled = false;
+      if (trigger instanceof HTMLButtonElement) trigger.disabled = false;
       setStatus(error.message || "登录失败，请稍后重试。", "error");
     }
+  };
+
+  button?.addEventListener("click", () => {
+    // 邀请制开启且未验证时，先过注册码这道门（开放注册期间跳过）
+    if (isGateActive()) {
+      setStatus("请先在上方验证注册码，再使用 GitHub 注册。", "error");
+      inviteInput?.focus();
+      return;
+    }
+    void startGithubLogin(button);
+  });
+
+  githubDirect?.addEventListener("click", (event) => {
+    event.preventDefault();
+    void startGithubLogin(githubDirect);
   });
 
   methodButtons.forEach((item) => {

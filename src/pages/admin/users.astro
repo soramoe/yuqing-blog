@@ -1,0 +1,748 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AdminNav from "../../components/AdminNav.astro";
+import "../../styles/admin-users.css";
+---
+
+<BaseLayout
+  title="用户管理"
+  description="管理用户 UID、邀请注册门槛、注册码生成与使用记录。"
+  bodyClass="page-admin-users"
+  noindex
+>
+  <div class="container admin-invite-shell">
+    <header class="admin-invite-header">
+      <div>
+        <p class="eyebrow">USER MANAGEMENT</p>
+        <h1>用户管理</h1>
+        <p>查看用户 UID 与来源，控制注册门槛，生成注册码并追踪使用者。</p>
+      </div>
+      <AdminNav />
+    </header>
+
+    <p class="admin-invite-status" data-status aria-live="polite">
+      正在验证权限…
+    </p>
+
+    <div class="admin-invite-denied" data-denied hidden>
+      <p class="eyebrow">ACCESS REQUIRED</p>
+      <strong data-gate-title>请先登录</strong>
+      <p data-gate-copy>登录后才能进入用户管理。</p>
+      <div class="admin-invite-gate-actions">
+        <a href="/login/?next=%2Fadmin%2Fusers%2F" data-gate-link>去登录</a>
+        <button type="button" data-gate-retry hidden>重新加载</button>
+      </div>
+    </div>
+
+    <div data-content hidden>
+      <section class="admin-invite-stats" data-stats aria-label="总体统计"></section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>用户列表</h2>
+          <p data-users-summary>—</p>
+        </div>
+        <div class="admin-invite-users-toolbar">
+          <input
+            type="search"
+            maxlength="80"
+            placeholder="搜索 UID / 邮箱 / 昵称"
+            aria-label="搜索用户"
+            data-users-search
+          />
+          <button type="button" data-users-refresh>刷新</button>
+        </div>
+        <div class="admin-invite-table-wrap">
+          <table class="admin-invite-table">
+            <thead>
+              <tr>
+                <th>UID</th>
+                <th>用户</th>
+                <th>来源</th>
+                <th>注册时间</th>
+                <th>注册码</th>
+                <th>积分</th>
+              </tr>
+            </thead>
+            <tbody data-users-body></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>注册设置</h2>
+          <p>关闭后新用户无需注册码即可注册；文案会显示在登录页顶部。</p>
+        </div>
+        <form class="admin-invite-form" data-settings-form>
+          <label class="admin-invite-switch">
+            <input type="checkbox" data-setting-enabled />
+            <span>开启邀请注册（新用户必须验证注册码）</span>
+          </label>
+          <div class="admin-invite-grid">
+            <label>
+              <span>新用户默认赠送积分</span>
+              <input type="number" min="0" max="1000000" step="1" data-setting-points />
+            </label>
+          </div>
+          <label>
+            <span>登录页说明标题</span>
+            <input type="text" maxlength="80" data-setting-title />
+          </label>
+          <label>
+            <span>登录页说明正文</span>
+            <textarea rows="4" maxlength="600" data-setting-body></textarea>
+          </label>
+          <div class="admin-invite-actions">
+            <button type="submit" class="admin-invite-primary" data-settings-submit>
+              保存设置
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>限时开放注册</h2>
+          <p>
+            开启后，在设定的天数内新用户不用注册码就能注册；到期自动恢复为必须验码，
+            也可以在这里随时手动关闭。注意：开放期间注册的新用户不发放注册奖励积分。
+          </p>
+        </div>
+        <p class="admin-invite-open-state" data-open-state>—</p>
+        <form class="admin-invite-form" data-open-form>
+          <div class="admin-invite-grid">
+            <label>
+              <span>开放天数（1–365）</span>
+              <input
+                type="number"
+                min="1"
+                max="365"
+                step="1"
+                value="7"
+                data-open-days
+              />
+            </label>
+          </div>
+          <div class="admin-invite-actions">
+            <button type="submit" class="admin-invite-primary" data-open-submit>
+              开启开放注册
+            </button>
+            <button type="button" data-open-close>立即关闭</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>注册码生成器</h2>
+          <p>积分留空表示跟随上面的默认值；单个注册码可被多人使用时可调高使用次数。</p>
+        </div>
+        <form class="admin-invite-form" data-generate-form>
+          <div class="admin-invite-grid">
+            <label>
+              <span>生成数量</span>
+              <input type="number" min="1" max="50" step="1" value="5" data-gen-count />
+            </label>
+            <label>
+              <span>每人可用次数</span>
+              <input type="number" min="1" max="999" step="1" value="1" data-gen-uses />
+            </label>
+            <label>
+              <span>积分（留空跟随默认）</span>
+              <input type="number" min="-1" max="1000000" step="1" placeholder="跟随默认" data-gen-points />
+            </label>
+            <label>
+              <span>有效天数（0 为永久）</span>
+              <input type="number" min="0" max="3650" step="1" value="0" data-gen-days />
+            </label>
+          </div>
+          <label>
+            <span>备注（只给后台看，例如「微信 12 群」）</span>
+            <input type="text" maxlength="120" data-gen-note />
+          </label>
+          <div class="admin-invite-actions">
+            <button type="submit" class="admin-invite-primary" data-gen-submit>
+              生成注册码
+            </button>
+          </div>
+        </form>
+        <div class="admin-invite-generated" data-generated hidden>
+          <p class="admin-invite-generated-head">
+            刚生成的注册码 <button type="button" data-copy-all>复制全部</button>
+          </p>
+          <ul data-generated-list></ul>
+        </div>
+      </section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>注册码列表</h2>
+          <p data-codes-summary>—</p>
+        </div>
+        <div class="admin-invite-table-wrap">
+          <table class="admin-invite-table">
+            <thead>
+              <tr>
+                <th>注册码</th>
+                <th>备注</th>
+                <th>用量</th>
+                <th>使用者</th>
+                <th>创建时间</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody data-codes-body></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-invite-panel">
+        <div class="admin-invite-panel-head">
+          <h2>使用记录</h2>
+          <p data-redemptions-summary>—</p>
+        </div>
+        <div class="admin-invite-table-wrap">
+          <table class="admin-invite-table">
+            <thead>
+              <tr>
+                <th>UID</th>
+                <th>用户</th>
+                <th>注册码</th>
+                <th>渠道</th>
+                <th>赠送积分</th>
+                <th>时间</th>
+              </tr>
+            </thead>
+            <tbody data-redemptions-body></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="admin-invite-panel admin-invite-legacy">
+        <div class="admin-invite-panel-head">
+          <h2>老用户初始化</h2>
+          <p>
+            给还没有 UID 的老用户分配 UID（站长 1，其余从 2 起），
+            并给每人补发一枚标记为「已使用」的注册码。可以重复执行，已处理过的会跳过。
+          </p>
+        </div>
+        <div class="admin-invite-actions">
+          <button type="button" data-bootstrap>执行初始化</button>
+          <span data-bootstrap-result></span>
+        </div>
+      </section>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import type {
+    AdminInviteCode,
+    AdminInviteOverview,
+    AdminInviteRedemption,
+    AdminUsersResponse,
+    GeneratedInviteCode,
+  } from "../../lib/invite-admin";
+  import { INVITE_CHANNEL_LABEL } from "../../lib/invite-admin";
+
+  const $ = <T extends HTMLElement>(selector: string) =>
+    document.querySelector<T>(selector);
+
+  const statusEl = $("[data-status]");
+  const deniedEl = $("[data-denied]");
+  const contentEl = $("[data-content]");
+  const statsEl = $("[data-stats]");
+  const codesBody = $("[data-codes-body]");
+  const codesSummary = $("[data-codes-summary]");
+  const redemptionsBody = $("[data-redemptions-body]");
+  const redemptionsSummary = $("[data-redemptions-summary]");
+  const usersBody = $("[data-users-body]");
+  const usersSummary = $("[data-users-summary]");
+  const usersSearch = $<HTMLInputElement>("[data-users-search]");
+
+  const esc = (value: unknown) =>
+    String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  const fmtTime = (ts: number | null) => {
+    if (!ts) return "—";
+    return new Date(ts).toLocaleString("zh-CN", { hour12: false });
+  };
+
+  const setStatus = (
+    message: string,
+    state: "idle" | "error" | "success" = "idle",
+  ) => {
+    if (!statusEl) return;
+    statusEl.textContent = message;
+    statusEl.dataset.state = state;
+  };
+
+  let overview: AdminInviteOverview | null = null;
+
+  const renderStats = (data: AdminInviteOverview) => {
+    if (!statsEl) return;
+    const items = [
+      { label: "注册码总数", value: data.stats.totalCodes },
+      { label: "可用注册码", value: data.stats.activeCodes },
+      { label: "已使用次数", value: data.stats.redemptions },
+      { label: "已发积分", value: data.stats.pointsIssued },
+      {
+        label: "用户 / 已分配 UID",
+        value: `${data.stats.totalUsers} / ${data.stats.usersWithProfile}`,
+      },
+    ];
+    statsEl.innerHTML = items
+      .map(
+        (item) => `
+        <div class="admin-invite-stat">
+          <span>${esc(item.label)}</span>
+          <strong>${esc(item.value)}</strong>
+        </div>`,
+      )
+      .join("");
+  };
+
+  const fmtDuration = (ms: number) => {
+    const hours = Math.floor(ms / (60 * 60 * 1000));
+    const days = Math.floor(hours / 24);
+    const restHours = hours % 24;
+    return restHours ? `${days} 天 ${restHours} 小时` : `${days} 天`;
+  };
+
+  const renderOpenState = (setting: AdminInviteOverview["setting"]) => {
+    const el = $("[data-open-state]");
+    if (!el) return;
+    const until = Number(setting.openUntil ?? 0);
+    const now = Date.now();
+
+    if (!setting.enabled) {
+      el.innerHTML =
+        '<span class="admin-invite-badge is-off">无需设置</span> 邀请注册总开关未开启，新用户本来就可以直接注册。';
+    } else if (until > now) {
+      el.innerHTML = `<span class="admin-invite-badge is-ok">开放中</span> 截止 ${esc(fmtTime(until))}，还剩 ${esc(fmtDuration(until - now))}；期间新用户无需注册码。`;
+    } else if (until > 0) {
+      el.innerHTML = `<span class="admin-invite-badge is-off">已结束</span> 已于 ${esc(fmtTime(until))} 结束，现在注册需要注册码。`;
+    } else {
+      el.innerHTML =
+        '<span class="admin-invite-badge is-off">未开启</span> 现在注册需要注册码。';
+    }
+  };
+
+  const renderCodes = (codes: AdminInviteCode[]) => {
+    if (!codesBody) return;
+    if (!codes.length) {
+      codesBody.innerHTML =
+        '<tr><td colspan="6" class="admin-invite-empty">还没有注册码，用上面的生成器造几枚。</td></tr>';
+      if (codesSummary) codesSummary.textContent = "共 0 枚";
+      return;
+    }
+
+    codesBody.innerHTML = codes
+      .map((code) => {
+        const expired =
+          code.expiresAt !== null && code.expiresAt <= Date.now();
+        const exhausted = code.usedCount >= code.maxUses;
+        const stateLabel = !code.active
+          ? "已停用"
+          : exhausted
+            ? "已用完"
+            : expired
+              ? "已过期"
+              : "可用";
+        const stateClass = stateLabel === "可用" ? "is-ok" : "is-off";
+        const pointsText =
+          code.points >= 0 ? `${code.points} 分` : "跟随默认";
+        const owner = code.ownerUserId
+          ? `<br><span class="admin-invite-sub">UID ${esc(code.ownerUid ?? "—")} · ${esc(code.ownerName ?? "")}</span>`
+          : "";
+        return `
+          <tr>
+            <td>
+              <button type="button" class="admin-invite-code" data-copy="${esc(code.display)}"
+                title="点击复制">${esc(code.display)}</button>
+              <br><span class="admin-invite-sub">${esc(pointsText)}</span>
+            </td>
+            <td>${esc(code.note || "—")}${owner}</td>
+            <td>
+              ${esc(code.usedCount)} / ${esc(code.maxUses)}
+              <br><span class="admin-invite-badge ${stateClass}">${esc(stateLabel)}</span>
+            </td>
+            <td class="admin-invite-redeemers">${
+              code.redeemers
+                ? esc(code.redeemers) +
+                  (code.usedCount > 3 ? `<br><span class="admin-invite-sub">等 ${esc(code.usedCount)} 人</span>` : "")
+                : '<span class="admin-invite-sub">还没人使用</span>'
+            }</td>
+            <td class="admin-invite-sub">${esc(fmtTime(code.createdAt))}</td>
+            <td>
+              <button type="button" class="admin-invite-link" data-toggle="${esc(code.id)}"
+                data-active="${code.active ? "1" : "0"}">
+                ${code.active ? "停用" : "启用"}
+              </button>
+            </td>
+          </tr>`;
+      })
+      .join("");
+
+    if (codesSummary) codesSummary.textContent = `共 ${codes.length} 枚（最多显示 300 条）`;
+  };
+
+  const renderRedemptions = (items: AdminInviteRedemption[]) => {
+    if (!redemptionsBody) return;
+    if (!items.length) {
+      redemptionsBody.innerHTML =
+        '<tr><td colspan="6" class="admin-invite-empty">还没有使用记录。</td></tr>';
+      if (redemptionsSummary) redemptionsSummary.textContent = "共 0 条";
+      return;
+    }
+
+    redemptionsBody.innerHTML = items
+      .map(
+        (item) => `
+        <tr>
+          <td class="admin-invite-uid">${esc(item.uid ?? "—")}</td>
+          <td>
+            ${esc(item.userName)}
+            <br><span class="admin-invite-sub">${esc(item.userEmail)}</span>
+          </td>
+          <td>
+            <span class="admin-invite-code is-static">${esc(item.display)}</span>
+            ${item.note ? `<br><span class="admin-invite-sub">${esc(item.note)}</span>` : ""}
+          </td>
+          <td>${esc(INVITE_CHANNEL_LABEL[item.channel] ?? item.channel)}</td>
+          <td>${esc(item.amount)}</td>
+          <td class="admin-invite-sub">${esc(fmtTime(item.usedAt))}</td>
+        </tr>`,
+      )
+      .join("");
+
+    if (redemptionsSummary) {
+      redemptionsSummary.textContent = `最近 ${items.length} 条`;
+    }
+  };
+
+  const renderUsers = (payload: AdminUsersResponse) => {
+    if (!usersBody) return;
+    if (!payload.users.length) {
+      usersBody.innerHTML = `<tr><td colspan="6" class="admin-invite-empty">${payload.query ? "没有匹配的用户。" : "还没有用户。"}</td></tr>`;
+      if (usersSummary) usersSummary.textContent = `共 ${payload.total} 人`;
+      return;
+    }
+
+    usersBody.innerHTML = payload.users
+      .map((user) => {
+        const uid =
+          user.uid === null
+            ? '<span class="admin-invite-sub">未分配</span>'
+            : `#${esc(user.uid)}`;
+        const channel = user.channel
+          ? esc(INVITE_CHANNEL_LABEL[user.channel] ?? user.channel)
+          : '<span class="admin-invite-sub">—</span>';
+        const code = user.display
+          ? `<span class="admin-invite-code is-static">${esc(user.display)}</span>`
+          : '<span class="admin-invite-sub">—</span>';
+        return `
+          <tr>
+            <td class="admin-invite-uid">${uid}</td>
+            <td>
+              ${esc(user.name)}
+              <br><span class="admin-invite-sub">${esc(user.email)}</span>
+            </td>
+            <td>${channel}</td>
+            <td class="admin-invite-sub">${esc(fmtTime(user.createdAt))}</td>
+            <td>${code}</td>
+            <td>${esc(user.balance)}</td>
+          </tr>`;
+      })
+      .join("");
+
+    if (usersSummary) {
+      usersSummary.textContent = payload.query
+        ? `找到 ${payload.total} 人（最多显示 ${payload.users.length}）`
+        : `共 ${payload.total} 人（最多显示 ${payload.users.length}）`;
+    }
+  };
+
+  const loadUsers = async () => {
+    if (!usersBody) return;
+    const query = usersSearch?.value.trim() ?? "";
+    if (usersSummary) usersSummary.textContent = "读取中…";
+    try {
+      const response = await fetch(
+        `/api/admin/users?q=${encodeURIComponent(query)}`,
+        { credentials: "same-origin", headers: { Accept: "application/json" } },
+      );
+      if (!response.ok) throw new Error("用户列表加载失败。");
+      renderUsers((await response.json()) as AdminUsersResponse);
+    } catch (error) {
+      if (usersBody) {
+        usersBody.innerHTML =
+          '<tr><td colspan="6" class="admin-invite-empty">用户列表加载失败。</td></tr>';
+      }
+      if (usersSummary) usersSummary.textContent = "加载失败";
+    }
+  };
+
+  let usersSearchTimer: number | undefined;
+  usersSearch?.addEventListener("input", () => {
+    window.clearTimeout(usersSearchTimer);
+    usersSearchTimer = window.setTimeout(() => void loadUsers(), 300);
+  });
+  $("[data-users-refresh]")?.addEventListener("click", () => void loadUsers());
+
+  const applyOverview = (data: AdminInviteOverview) => {
+    overview = data;
+    renderStats(data);
+    renderOpenState(data.setting);
+    renderCodes(data.codes);
+    renderRedemptions(data.redemptions);
+
+    const enabled = $<HTMLInputElement>("[data-setting-enabled]");
+    const points = $<HTMLInputElement>("[data-setting-points]");
+    const title = $<HTMLInputElement>("[data-setting-title]");
+    const body = $<HTMLTextAreaElement>("[data-setting-body]");
+    if (enabled) enabled.checked = data.setting.enabled;
+    if (points) points.value = String(data.setting.defaultPoints);
+    if (title) title.value = data.setting.noticeTitle;
+    if (body) body.value = data.setting.noticeBody;
+  };
+
+  const load = async () => {
+    try {
+      const response = await fetch("/api/admin/invite/overview", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+
+      if (response.status === 401) {
+        if (deniedEl) deniedEl.hidden = false;
+        if (contentEl) contentEl.hidden = true;
+        const title = $("[data-gate-title]");
+        if (title) title.textContent = "请先登录";
+        setStatus("尚未登录。", "error");
+        return;
+      }
+      if (response.status === 403) {
+        if (deniedEl) deniedEl.hidden = false;
+        if (contentEl) contentEl.hidden = true;
+        const title = $("[data-gate-title]");
+        const copy = $("[data-gate-copy]");
+        if (title) title.textContent = "没有权限";
+        if (copy) copy.textContent = "当前账号不在管理员名单里。";
+        const retry = $<HTMLButtonElement>("[data-gate-retry]");
+        if (retry) retry.hidden = false;
+        setStatus("权限不足。", "error");
+        return;
+      }
+      if (!response.ok) throw new Error("加载失败。");
+
+      const payload = (await response.json()) as { overview: AdminInviteOverview };
+      if (deniedEl) deniedEl.hidden = true;
+      if (contentEl) contentEl.hidden = false;
+      applyOverview(payload.overview);
+      void loadUsers();
+
+      const enabled = payload.overview.setting.enabled;
+      const openNow = Number(payload.overview.setting.openUntil ?? 0) > Date.now();
+      setStatus(
+        !enabled
+          ? "邀请注册当前关闭，新用户可直接注册。"
+          : openNow
+            ? "邀请注册已开启，当前处于限时开放期。"
+            : "邀请注册已开启。",
+        enabled ? "success" : "idle",
+      );
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "加载失败。", "error");
+    }
+  };
+
+  const postAction = async (action: string, body: Record<string, unknown>) => {
+    const response = await fetch(`/api/admin/invite/${action}`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const payload = (await response.json().catch(() => ({}))) as Record<
+      string,
+      unknown
+    >;
+    if (!response.ok) {
+      throw new Error(String(payload.error ?? "操作失败。"));
+    }
+    return payload;
+  };
+
+  $("[data-settings-form]")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = $<HTMLButtonElement>("[data-settings-submit]");
+    if (submit) submit.disabled = true;
+    setStatus("正在保存设置…");
+    try {
+      await postAction("settings", {
+        enabled: $<HTMLInputElement>("[data-setting-enabled]")?.checked ?? false,
+        defaultPoints: Number(
+          $<HTMLInputElement>("[data-setting-points]")?.value ?? 0,
+        ),
+        noticeTitle: $<HTMLInputElement>("[data-setting-title]")?.value ?? "",
+        noticeBody: $<HTMLTextAreaElement>("[data-setting-body]")?.value ?? "",
+      });
+      setStatus("设置已保存。", "success");
+      await load();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "保存失败。", "error");
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+
+  $("[data-open-form]")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = $<HTMLButtonElement>("[data-open-submit]");
+    if (submit) submit.disabled = true;
+    setStatus("正在开启开放注册…");
+    try {
+      const days = Number($<HTMLInputElement>("[data-open-days]")?.value ?? 0);
+      const payload = await postAction("open", { days });
+      const until = Number((payload.setting as { openUntil?: number } | undefined)?.openUntil ?? 0);
+      setStatus(
+        until ? `已开启，开放至 ${fmtTime(until)}。` : "已开启。",
+        "success",
+      );
+      await load();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "开启失败。", "error");
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+
+  $("[data-generate-form]")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = $<HTMLButtonElement>("[data-gen-submit]");
+    if (submit) submit.disabled = true;
+    setStatus("正在生成…");
+    try {
+      const pointsRaw = $<HTMLInputElement>("[data-gen-points]")?.value.trim();
+      const payload = await postAction("generate", {
+        count: Number($<HTMLInputElement>("[data-gen-count]")?.value ?? 1),
+        maxUses: Number($<HTMLInputElement>("[data-gen-uses]")?.value ?? 1),
+        points: pointsRaw === "" || pointsRaw === undefined ? -1 : Number(pointsRaw),
+        expiresInDays: Number($<HTMLInputElement>("[data-gen-days]")?.value ?? 0),
+        note: $<HTMLInputElement>("[data-gen-note]")?.value ?? "",
+      });
+
+      const codes = (payload.codes ?? []) as GeneratedInviteCode[];
+      const box = $("[data-generated]");
+      const list = $("[data-generated-list]");
+      if (box && list) {
+        box.hidden = false;
+        list.innerHTML = codes
+          .map(
+            (code) =>
+              `<li><button type="button" class="admin-invite-code" data-copy="${esc(code.display)}">${esc(code.display)}</button></li>`,
+          )
+          .join("");
+      }
+      setStatus(`已生成 ${codes.length} 枚注册码。`, "success");
+      await load();
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "生成失败。", "error");
+    } finally {
+      if (submit) submit.disabled = false;
+    }
+  });
+
+  document.addEventListener("click", async (event) => {
+    const target = event.target as HTMLElement;
+
+    const copyTarget = target.closest<HTMLElement>("[data-copy]");
+    if (copyTarget) {
+      const value = copyTarget.dataset.copy ?? "";
+      try {
+        await navigator.clipboard.writeText(value);
+        setStatus(`已复制 ${value}`, "success");
+      } catch {
+        setStatus("复制失败，请手动选中复制。", "error");
+      }
+      return;
+    }
+
+    const toggle = target.closest<HTMLElement>("[data-toggle]");
+    if (toggle) {
+      const id = toggle.dataset.toggle ?? "";
+      const nextActive = toggle.dataset.active !== "1";
+      try {
+        await postAction("update", { id, active: nextActive });
+        await load();
+        setStatus(nextActive ? "已启用。" : "已停用。", "success");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "操作失败。", "error");
+      }
+      return;
+    }
+
+    if (target.closest("[data-copy-all]")) {
+      const values = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-generated-list] [data-copy]"),
+      ).map((el) => el.dataset.copy ?? "");
+      try {
+        await navigator.clipboard.writeText(values.join("\n"));
+        setStatus(`已复制 ${values.length} 枚注册码。`, "success");
+      } catch {
+        setStatus("复制失败，请手动复制。", "error");
+      }
+      return;
+    }
+
+    if (target.closest("[data-open-close]")) {
+      const button = target.closest<HTMLButtonElement>("[data-open-close]");
+      if (button) button.disabled = true;
+      setStatus("正在关闭开放注册…");
+      try {
+        await postAction("open", { close: true });
+        setStatus("已关闭开放注册，现在新用户需要注册码。", "success");
+        await load();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "关闭失败。", "error");
+      } finally {
+        if (button) button.disabled = false;
+      }
+      return;
+    }
+
+    if (target.closest("[data-gate-retry]")) {
+      void load();
+      return;
+    }
+
+    if (target.closest("[data-bootstrap]")) {
+      const button = target.closest<HTMLButtonElement>("[data-bootstrap]");
+      const result = $("[data-bootstrap-result]");
+      if (button) button.disabled = true;
+      setStatus("正在初始化老用户…");
+      try {
+        const payload = await postAction("bootstrap", {});
+        const message = `已分配 UID ${payload.assigned ?? 0} 个，补发注册码 ${payload.codesCreated ?? 0} 枚，跳过 ${payload.skipped ?? 0} 个。`;
+        if (result) result.textContent = message;
+        setStatus("初始化完成。", "success");
+        await load();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "初始化失败。", "error");
+      } finally {
+        if (button) button.disabled = false;
+      }
+    }
+  });
+
+  void load();
+</script>

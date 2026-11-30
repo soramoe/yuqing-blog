@@ -1,0 +1,429 @@
+.page-admin-invite main {
+  padding-block: var(--space-10) var(--space-16);
+}
+
+.admin-invite-shell {
+  max-width: 1080px;
+}
+
+.admin-invite-header {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-border-strong);
+}
+
+.admin-invite-header h1 {
+  margin: var(--space-2) 0 var(--space-2);
+  font-size: var(--text-page-title);
+  letter-spacing: var(--track-display);
+}
+
+.admin-invite-header p:not(.eyebrow) {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.admin-invite-status {
+  margin: var(--space-5) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.admin-invite-status[data-state="error"] {
+  color: var(--color-danger);
+}
+
+.admin-invite-status[data-state="success"] {
+  color: var(--color-success);
+}
+
+.admin-invite-denied {
+  margin-top: var(--space-8);
+  padding: var(--space-6);
+  border: 1px dashed var(--color-border-strong);
+}
+
+.admin-invite-denied .eyebrow {
+  margin: 0 0 var(--space-3);
+}
+
+.admin-invite-denied > strong {
+  display: block;
+  font-size: var(--text-lg);
+}
+
+.admin-invite-denied p {
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.admin-invite-gate-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.admin-invite-gate-actions a,
+.admin-invite-gate-actions button {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.admin-invite-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  margin-top: var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-border-strong);
+}
+
+.admin-invite-stat {
+  display: grid;
+  gap: 6px;
+  padding: var(--space-4);
+  background: var(--color-bg);
+}
+
+.admin-invite-stat span {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-invite-stat strong {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.admin-invite-panel {
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.admin-invite-panel-head {
+  margin-bottom: var(--space-4);
+}
+
+.admin-invite-panel-head h2 {
+  margin: 0 0 6px;
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.admin-invite-panel-head p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+
+.admin-invite-open-state {
+  margin: 0 0 var(--space-4);
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.8;
+}
+
+.admin-invite-open-state .admin-invite-badge {
+  margin: 0 8px 0 0;
+}
+
+.admin-invite-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-invite-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.admin-invite-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-invite-form input[type="text"],
+.admin-invite-form input[type="number"],
+.admin-invite-form textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-1);
+  outline: none;
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.admin-invite-form textarea {
+  min-height: 96px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+.admin-invite-form input:focus,
+.admin-invite-form textarea:focus {
+  border-color: var(--color-primary);
+}
+
+.admin-invite-switch {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-text) !important;
+  font-size: var(--text-sm) !important;
+  cursor: pointer;
+}
+
+.admin-invite-switch input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+}
+
+.admin-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.admin-invite-actions button,
+.admin-invite-primary {
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.admin-invite-actions button:disabled,
+.admin-invite-primary:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.admin-invite-actions button:not(.admin-invite-primary) {
+  border-color: var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+.admin-invite-generated {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg-secondary);
+}
+
+.admin-invite-generated[hidden] {
+  display: none;
+}
+
+.admin-invite-generated-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-invite-generated-head button {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.admin-invite-generated ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-invite-users-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.admin-invite-users-toolbar input[type="search"] {
+  flex: 1 1 220px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-1);
+  outline: none;
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+}
+
+.admin-invite-users-toolbar input[type="search"]:focus {
+  border-color: var(--color-primary);
+}
+
+.admin-invite-users-toolbar button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--r-1);
+  background: var(--color-bg-secondary);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.admin-invite-users-toolbar button:hover {
+  border-color: var(--color-primary);
+}
+
+.admin-invite-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border-strong);
+}
+
+.admin-invite-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.admin-invite-table th,
+.admin-invite-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--color-border-strong);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin-invite-table th {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+  white-space: nowrap;
+  background: var(--color-bg-secondary);
+}
+
+.admin-invite-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.admin-invite-code {
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px dashed currentColor;
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.04em;
+}
+
+.admin-invite-code:hover {
+  color: var(--color-primary);
+}
+
+.admin-invite-code.is-static {
+  border-bottom: 0;
+  cursor: default;
+}
+
+.admin-invite-sub {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.admin-invite-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.admin-invite-badge.is-ok {
+  color: var(--color-success);
+}
+
+.admin-invite-badge.is-off {
+  color: var(--color-text-secondary);
+}
+
+.admin-invite-redeemers {
+  max-width: 220px;
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.admin-invite-uid {
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+}
+
+.admin-invite-link {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  background: transparent;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.admin-invite-empty {
+  padding: var(--space-6) !important;
+  color: var(--color-text-secondary);
+  text-align: center !important;
+}
+
+.admin-invite-legacy {
+  padding-bottom: var(--space-4);
+}
+
+.admin-invite-legacy [data-bootstrap-result] {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}

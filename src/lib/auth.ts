@@ -1,8 +1,18 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
 import { sendOtpEmail } from "./email";
+import {
+  consumeInviteCode,
+  ensureUserProfile,
+  isOpenRegistration,
+  readInviteCodeById,
+  readInviteSetting,
+  readInviteTicket,
+  resolveInvitePoints,
+} from "./invite";
 import * as schema from "./auth-schema";
 
 export interface AuthEnv {
@@ -119,6 +129,103 @@ export function createAuth(env: AuthEnv, requestUrl: URL) {
       },
     },
     trustedOrigins: buildTrustedOrigins(env, requestUrl),
+    /**
+     * 邀请制注册门禁。
+     *
+     * before：只在「新建用户」时触发，所以老用户用邮箱或 GitHub 登录都不受影响。
+     *         没有有效的门禁 ticket 就拒绝建号，这是唯一的安全边界。
+     *         唯一的例外是「限时开放注册」窗口内，此时临时免码。
+     * after：建号成功后分配 UID、占用注册码、发注册积分。
+     *        这里失败不能影响登录，所以整体 try/catch，只记日志；
+     *        漏发的码和积分可以在 /admin/users/ 里看到并补。
+     */
+    databaseHooks: {
+      user: {
+        create: {
+          before: async (userData, ctx) => {
+            const setting = await readInviteSetting(env.DB);
+            if (!setting.enabled) return { data: userData };
+
+            // 开放注册窗口内不需要注册码，窗口一过自动恢复验码
+            if (isOpenRegistration(setting)) return { data: userData };
+
+            const headers = ctx?.headers ?? new Headers();
+            const codeId = await readInviteTicket(
+              headers,
+              env.BETTER_AUTH_SECRET,
+            );
+            if (!codeId) {
+              throw new APIError("FORBIDDEN", {
+                message: "现在需要注册码才能注册，请先在登录页验证注册码。",
+              });
+            }
+
+            // ticket 只证明「验过码」，这里再确认一次码此刻仍然可用
+            const code = await readInviteCodeById(env.DB, codeId);
+            const now = Date.now();
+            if (
+              !code ||
+              !code.active ||
+              code.usedCount >= code.maxUses ||
+              (code.expiresAt !== null && Number(code.expiresAt) <= now)
+            ) {
+              throw new APIError("FORBIDDEN", {
+                message: "这枚注册码已经失效或用完了，请换一枚。",
+              });
+            }
+
+            return { data: userData };
+          },
+          after: async (createdUser, ctx) => {
+            const userId = String(createdUser?.id ?? "");
+            if (!userId) return;
+            const now = Date.now();
+            const channel = String(createdUser?.email ?? "").includes(
+              "users.noreply.github.com",
+            )
+              ? "github"
+              : "email";
+
+            try {
+              const setting = await readInviteSetting(env.DB);
+              // 开放注册期间不走码：即使浏览器里还留着 ticket 也不消耗，
+              // 免得白白用掉一枚注册码
+              const codeId =
+                setting.enabled && !isOpenRegistration(setting, now)
+                  ? await readInviteTicket(
+                      ctx?.headers ?? new Headers(),
+                      env.BETTER_AUTH_SECRET,
+                      now,
+                    )
+                  : null;
+
+              await ensureUserProfile(env.DB, userId, {
+                inviteCodeId: codeId,
+                channel,
+                now,
+              });
+
+              if (!codeId) return;
+              const code = await readInviteCodeById(env.DB, codeId);
+              if (!code) return;
+
+              await consumeInviteCode(env.DB, {
+                codeId,
+                userId,
+                amount: resolveInvitePoints(code, setting),
+                channel,
+                description: code.note
+                  ? `注册奖励（${code.note}）`
+                  : "注册奖励",
+                now,
+              });
+            } catch (error) {
+              console.error("[invite] 建号后处理失败", { userId, error });
+            }
+          },
+        },
+      },
+    },
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,

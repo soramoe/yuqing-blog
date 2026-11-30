@@ -101,6 +101,10 @@ import AuthLayout from "../components/AuthLayout.astro";
       >
         <dl class="account-meta">
           <div>
+            <dt>用户 UID</dt>
+            <dd data-account-uid>读取中…</dd>
+          </div>
+          <div>
             <dt>账号来源</dt>
             <dd data-account-provider>读取中</dd>
           </div>
@@ -437,6 +441,7 @@ import AuthLayout from "../components/AuthLayout.astro";
   const name = document.querySelector<HTMLElement>("[data-account-name]");
   const email = document.querySelector<HTMLElement>("[data-account-email]");
   const created = document.querySelector<HTMLElement>("[data-account-created]");
+  const uidEl = document.querySelector<HTMLElement>("[data-account-uid]");
   const status = document.querySelector<HTMLElement>("[data-account-status]");
   const signOut = document.querySelector<HTMLButtonElement>("[data-sign-out]");
   const adminTab = document.querySelector<HTMLButtonElement>(
@@ -917,6 +922,26 @@ import AuthLayout from "../components/AuthLayout.astro";
     } else if (initial) {
       initial.textContent = user.name.slice(0, 1);
     }
+
+    // UID 在独立的 user_profile 表里，不在 better-auth 的 session.user 中
+    void fetch("/api/account/profile", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result: { uid?: number | null; channel?: string } | null) => {
+        if (!uidEl) return;
+        if (typeof result?.uid === "number" && Number.isFinite(result.uid)) {
+          uidEl.textContent = `#${result.uid}`;
+          uidEl.title = result.channel ? `注册渠道：${result.channel}` : "";
+        } else {
+          uidEl.textContent = "未分配";
+          uidEl.title = "老账号请让站长在后台执行一次老用户初始化。";
+        }
+      })
+      .catch(() => {
+        if (uidEl) uidEl.textContent = "读取失败";
+      });
 
     void fetch("/api/admin/status", {
       credentials: "same-origin",

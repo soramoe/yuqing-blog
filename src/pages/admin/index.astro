@@ -65,6 +65,11 @@ import AdminNav from "../../components/AdminNav.astro";
           <strong data-tile-value>–</strong>
           <small data-tile-note></small>
         </article>
+        <article class="admin-dash-tile" data-tile="invite">
+          <p class="admin-dash-tile-label">用户管理</p>
+          <strong data-tile-value>–</strong>
+          <small data-tile-note></small>
+        </article>
       </div>
 
       <div class="admin-dash-grid">
@@ -152,6 +157,36 @@ import AdminNav from "../../components/AdminNav.astro";
             </div>
           </dl>
           <ul class="admin-dash-models" data-dash-relay-models></ul>
+        </section>
+
+        <section class="admin-dash-panel">
+          <header class="admin-dash-panel-head">
+            <h2>用户与注册码</h2>
+            <a href="/admin/users/">管理 →</a>
+          </header>
+          <dl class="admin-dash-metrics">
+            <div>
+              <dt>注册模式</dt>
+              <dd data-metric="invite-mode">–</dd>
+            </div>
+            <div>
+              <dt>开放注册</dt>
+              <dd data-metric="invite-open">–</dd>
+            </div>
+            <div>
+              <dt>注册码</dt>
+              <dd data-metric="invite-codes">–</dd>
+            </div>
+            <div>
+              <dt>用户 / 已分配 UID</dt>
+              <dd data-metric="invite-users">–</dd>
+            </div>
+            <div>
+              <dt>已用码 / 已发积分</dt>
+              <dd data-metric="invite-used">–</dd>
+            </div>
+          </dl>
+          <p class="admin-dash-note" data-invite-note></p>
         </section>
 
         <section class="admin-dash-panel admin-dash-panel-wide">
@@ -492,6 +527,25 @@ import AdminNav from "../../components/AdminNav.astro";
     setting?: { enabled: boolean; notice: string };
   }
 
+  interface InviteOverviewPayload {
+    overview?: {
+      setting: {
+        enabled: boolean;
+        defaultPoints: number;
+        openUntil: number;
+      };
+      stats: {
+        totalCodes: number;
+        activeCodes: number;
+        totalUsers: number;
+        usersWithProfile: number;
+        redemptions: number;
+        pointsIssued: number;
+      };
+    };
+    error?: string;
+  }
+
   const statusEl = document.getElementById("admin-index-status") as HTMLElement;
   const denied = document.getElementById("admin-index-denied") as HTMLElement;
   const gateTitle = document.querySelector(
@@ -681,7 +735,7 @@ import AdminNav from "../../components/AdminNav.astro";
         "ok",
       );
 
-      const [imageResult, generateResult, storyResult, relayResult] =
+      const [imageResult, generateResult, storyResult, relayResult, inviteResult] =
         await Promise.allSettled([
           fetch("/api/admin/image", {
             credentials: "same-origin",
@@ -708,6 +762,14 @@ import AdminNav from "../../components/AdminNav.astro";
               ? (response.json() as Promise<RelayStatsPayload>)
               : Promise.reject(new Error(`HTTP ${response.status}`)),
           ),
+          fetch("/api/admin/invite/overview", {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          }).then((response) =>
+            response.ok
+              ? (response.json() as Promise<InviteOverviewPayload>)
+              : Promise.reject(new Error(`HTTP ${response.status}`)),
+          ),
         ]);
 
       const image =
@@ -718,6 +780,8 @@ import AdminNav from "../../components/AdminNav.astro";
         storyResult.status === "fulfilled" ? storyResult.value : null;
       const relay =
         relayResult.status === "fulfilled" ? relayResult.value : null;
+      const invite =
+        inviteResult.status === "fulfilled" ? inviteResult.value : null;
 
       // 生图总开关
       const enabled = image?.settings?.enabled ?? generate?.enabled ?? false;
@@ -873,6 +937,56 @@ import AdminNav from "../../components/AdminNav.astro";
         setMetric("relay-tokens", "—");
         setMetric("relay-success", "—");
         relayModelsEl?.replaceChildren();
+      }
+
+      // 注册门槛：邀请制 / 限时开放 / 完全开放，入口指向用户管理页
+      const inviteOverview = invite?.overview;
+      if (inviteOverview) {
+        const s = inviteOverview.setting;
+        const st = inviteOverview.stats;
+        const openNow = Number(s.openUntil ?? 0) > Date.now();
+        const mode = !s.enabled
+          ? "完全开放"
+          : openNow
+            ? "邀请制 · 临时开放"
+            : "邀请制";
+        setTile(
+          "invite",
+          mode,
+          `注册码 ${st.totalCodes} 枚 · 用户 ${st.totalUsers}`,
+          s.enabled ? (openNow ? "warn" : "ok") : "off",
+        );
+        setMetric("invite-mode", mode);
+        setMetric(
+          "invite-open",
+          !s.enabled
+            ? "不需要"
+            : openNow
+              ? `至 ${formatTime(s.openUntil)}`
+              : "未开启",
+        );
+        setMetric("invite-codes", `${st.totalCodes} 枚 · 可用 ${st.activeCodes}`);
+        setMetric("invite-users", `${st.totalUsers} / ${st.usersWithProfile}`);
+        setMetric("invite-used", `${st.redemptions} 次 · ${st.pointsIssued} 积分`);
+        const note = document.querySelector(
+          "[data-invite-note]",
+        ) as HTMLElement | null;
+        if (note) {
+          note.textContent = !s.enabled
+            ? "邀请注册关闭中，新用户无需注册码；要恢复请到「用户管理」开启。"
+            : openNow
+              ? "当前处于限时开放注册，到期后自动恢复验码。"
+              : st.usersWithProfile < st.totalUsers
+                ? "有老账号还没分配 UID，到「用户管理」执行一次初始化。"
+                : "新用户注册需要先验证注册码。";
+        }
+      } else {
+        setTile("invite", "读取失败", "统计接口未响应", "warn");
+        setMetric("invite-mode", "—");
+        setMetric("invite-open", "—");
+        setMetric("invite-codes", "—");
+        setMetric("invite-users", "—");
+        setMetric("invite-used", "—");
       }
 
       updatedEl.textContent = `最后更新 ${formatTime(new Date())} · 每 60 秒自动刷新`;

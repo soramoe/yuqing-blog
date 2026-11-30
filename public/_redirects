@@ -1,3 +1,4 @@
+/admin/invite/ /admin/users/ 301
 /gallery/:file /gallery/ 302
 /covers/:file /gallery/ 302
 /media/optimized/:section/:file /gallery/ 302

@@ -1482,3 +1482,89 @@
   font-size: 12px;
   line-height: 1.7;
 }
+
+/* 邀请制注册：登录页上的注册码门槛 */
+.auth-invite {
+  margin: 0 0 22px;
+  padding: 16px 18px 14px;
+  border: 1px solid var(--ink-3);
+  border-left: 2px solid var(--color-primary);
+  background: var(--color-bg-secondary);
+}
+
+/* 限时开放注册期间：同一块区域改成「无需注册码」提示，不再有表单 */
+.auth-invite.is-open {
+  border-left-color: var(--color-success);
+}
+
+.auth-invite.is-open .auth-invite-body {
+  margin-bottom: 0;
+}
+
+.auth-invite[hidden],
+.auth-invite-passed[hidden],
+.auth-invite-skip[hidden],
+.auth-invite-form[hidden] {
+  display: none;
+}
+
+.auth-invite .eyebrow {
+  margin: 0 0 6px;
+}
+
+.auth-invite strong {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.auth-invite-body {
+  margin: 0 0 14px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.auth-invite-status {
+  min-height: 1.2em;
+  margin: 10px 0 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.auth-invite-status[data-state="error"] {
+  color: var(--color-danger);
+}
+
+.auth-invite-status[data-state="success"] {
+  color: var(--color-success);
+}
+
+.auth-invite-passed {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--color-success);
+  background: var(--color-bg-secondary);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.auth-invite-skip {
+  display: inline-block;
+  margin: 10px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-invite-skip:hover {
+  color: var(--color-text);
+}
