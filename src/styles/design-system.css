@@ -148,9 +148,9 @@
   --color-warning: var(--amber);
   --color-danger: var(--red);
 
-  --color-accent-orange: #c8823f;
-  --color-accent-coral: #c07061;
-  --color-accent-sage: #7c9c84;
+  /* 旧强调色只剩橙色还在 stories.css 里用，别名到站点琥珀；
+     珊瑚 / 鼠尾草已无引用，直接删掉，别再复活。 */
+  --color-accent-orange: var(--amber);
 
   --background: var(--bg);
   --surface: var(--bg-2);

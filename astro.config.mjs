@@ -46,6 +46,27 @@ const serveDistAssets = () => ({
   },
 });
 
+// sitemap 只该放「希望被收录」的公开页。
+// 后台、登录、账户、上传、互动小说阅读器这些页面本身就带 noindex，
+// 再把它们写进 sitemap 会让爬虫反复抓到「已提交但禁止收录」的 URL，
+// 既浪费抓取预算，也会被判定为站点质量信号不佳（百度尤其敏感）。
+const SITEMAP_EXCLUDE = [
+  /^\/admin(\/|$)/,
+  /^\/api(\/|$)/,
+  /^\/account(\/|$)/,
+  /^\/login(\/|$)/,
+  /^\/forgot-password(\/|$)/,
+  /^\/my-images(\/|$)/,
+  /^\/notifications(\/|$)/,
+  /^\/points(\/|$)/,
+  /^\/shop(\/|$)/,
+  /^\/upload(\/|$)/,
+  /^\/ai-image(\/|$)/,
+  /^\/relay(\/|$)/,
+  /^\/stories\/(community|read)(\/|$)/,
+  /^\/404(\/|$)/,
+];
+
 // 代码块主题跟随站点色板（夜航）。此前走 Shiki 默认 github-dark，
 // 构建产物里写死内联 background-color:#24292e，样式表覆盖不掉。
 // 代码块主题跟随站点明暗。双主题由 Shiki 输出 CSS 变量，
@@ -180,7 +201,15 @@ export default defineConfig({
     prefetchAll: true,
     defaultStrategy: "hover",
   },
-  integrations: [mdx(), sitemap()],
+  integrations: [
+    mdx(),
+    sitemap({
+      filter: (page) => {
+        const { pathname } = new URL(page);
+        return !SITEMAP_EXCLUDE.some((rule) => rule.test(pathname));
+      },
+    }),
+  ],
   markdown: {
     shikiConfig: {
       themes: { light: shikiLight, dark: shikiNight },

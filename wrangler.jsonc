@@ -3,8 +3,9 @@
   "name": "yuqing-blog",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-10-28",
-  "compatibility_flags": ["nodejs_compat"],
-  // 机密类变量在 Cloudflare 仪表板里管理；本地开发用的变量写在 .dev.vars
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "d1_databases": [
     {
       "binding": "DB",
@@ -21,9 +22,5 @@
       "binding": "MEDIA_PRIVATE_BUCKET",
       "bucket_name": "yuqing-private-media"
     }
-  ],
-  "ai": {
-    "binding": "AI",
-    "remote": true
-  }
+  ]
 }

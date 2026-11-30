@@ -632,8 +632,8 @@
   border-color: var(--color-primary);
 }
 
-.admin-recharge-active {
-  display: inline-flex !important;
+.admin-recharge-row .admin-recharge-active {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: 38px;

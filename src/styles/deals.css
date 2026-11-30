@@ -1528,3 +1528,226 @@
     font-size: var(--text-xs);
   }
 }
+
+/* MARK:deals-spread */
+/* ==========================================================
+   舒展层（2026-11-30，与 /ai-image/ 同一做法）
+   卡片原先挤在 .container 的 1080 上限里：每张 ~342px 塞 8 行信息，
+   内边距 12px、正文 13px。这里做三件事：突破容器上限、放大卡片留白与
+   字号、拉开区块间距。间距部分全部包在 ≥1024 的媒体查询里——窄屏沿用
+   上面的既有断点，一行不受影响。
+   ========================================================== */
+/* 角标对比度：琥珀字压 10% 琥珀底只有 4.08、绿字压 8% 绿底 4.44（审计脚本实测）。
+   深色主题下两枚都达标，所以只在浅色下换更深一档，不动深色。 */
+:root:not([data-theme="dark"]) .deal-pick {
+  color: var(--amber-2);
+}
+
+:root:not([data-theme="dark"]) .deal-pick.is-good {
+  color: color-mix(in srgb, var(--ok) 82%, var(--ink));
+}
+
+/* 角标对比度：琥珀字压 10% 琥珀底只有 4.08、绿字压 8% 绿底 4.44（审计脚本实测）。
+   深色主题下两枚都达标，所以只在浅色下换更深一档，不动深色。 */
+:root:not([data-theme="dark"]) .deal-pick {
+  color: var(--amber-2);
+}
+
+:root:not([data-theme="dark"]) .deal-pick.is-good {
+  color: color-mix(in srgb, var(--ok) 82%, var(--ink));
+}
+
+.deals-shell {
+  width: min(100% - (var(--container-padding) * 2), 1440px);
+  max-width: 1440px;
+}
+
+@media (min-width: 1024px) {
+  .page-deals main {
+    padding-block: 48px 72px;
+  }
+
+  /* 页头 */
+  .deals-head {
+    padding-bottom: 28px;
+  }
+
+  .deals-head-grid {
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 40px;
+    margin-top: 28px;
+  }
+
+  .deals-lede {
+    max-width: 680px;
+  }
+
+  .deals-side {
+    gap: 16px;
+    padding-left: 24px;
+  }
+
+  .deals-stats {
+    margin-top: 28px;
+  }
+
+  .deals-stat {
+    padding: 20px 44px;
+  }
+
+  /* 工具条 */
+  .deals {
+    margin-top: 40px;
+  }
+
+  .deals-tab {
+    margin-right: 36px;
+    padding: 10px 0;
+  }
+
+  .deals-search {
+    width: 280px;
+  }
+
+  .deals-search input,
+  .deals-select select {
+    height: 40px;
+    font-size: var(--text-sm);
+  }
+
+  .deals-filterbar {
+    gap: 16px;
+    padding: 16px 0;
+  }
+
+  .deals-chips {
+    gap: 8px;
+  }
+
+  .deals-chip {
+    height: 32px;
+    padding: 0 12px;
+  }
+
+  .deals-toggles {
+    gap: 16px;
+  }
+
+  /* 卡片网格：1440 下 3 列 × ~373px，1920 下 4 列 × ~345px */
+  .deals-grid {
+    padding-top: 24px;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  }
+
+  .deal-card {
+    padding: 20px;
+  }
+
+  .deal-logo {
+    width: 40px;
+    height: 40px;
+    font-size: var(--text-xl);
+  }
+
+  .deal-id h3 {
+    font-size: var(--text-base);
+  }
+
+  .deal-title {
+    margin-top: 18px;
+    font-size: var(--text-lg);
+  }
+
+  .deal-desc {
+    margin-top: 8px;
+    font-size: var(--text-sm);
+  }
+
+  .deal-quota {
+    margin-top: 12px;
+    font-size: var(--text-sm);
+  }
+
+  .deal-quota > span,
+  .deal-tag,
+  .deal-deadline,
+  .deal-verified,
+  .deal-detail,
+  .deal-src,
+  .deal-cta,
+  .deal-badge,
+  .deal-pick,
+  .deal-topup,
+  .deal-status {
+    font-size: var(--text-sm);
+  }
+
+  .deal-tags {
+    gap: 6px 12px;
+    margin-top: 16px;
+  }
+
+  .deal-tag::before {
+    margin-right: 4px;
+  }
+
+  .deal-foot {
+    margin-top: 20px;
+    padding-top: 16px;
+  }
+
+  .deal-foot-actions {
+    gap: 14px;
+  }
+
+  /* 巡检 / 验证方法 / 说明 */
+  .deals-observe {
+    margin-top: 48px;
+  }
+
+  .deals-observe summary {
+    padding: 16px 24px;
+  }
+
+  .deals-obs-row {
+    padding: 12px 24px;
+    font-size: var(--text-sm);
+  }
+
+  .deals-obs-row.is-head {
+    padding: 10px 24px;
+  }
+
+  .deals-method {
+    margin-top: 56px;
+    padding-top: 32px;
+  }
+
+  .deals-method-head > p:last-child,
+  .deals-method-card p,
+  .deals-note,
+  .deals-observe-title > p:last-child {
+    font-size: var(--text-sm);
+  }
+
+  .deals-method-grid {
+    margin-top: 24px;
+  }
+
+  .deals-method-card {
+    min-height: 150px;
+    padding: 24px;
+  }
+
+  .deals-method-card h3 {
+    margin-top: 12px;
+    font-size: var(--text-base);
+  }
+
+  .deals-note {
+    gap: 12px;
+    margin-top: 32px;
+    padding: 16px 20px;
+  }
+}

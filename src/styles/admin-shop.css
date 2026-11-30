@@ -223,11 +223,11 @@
   grid-template-columns: minmax(180px, 1.6fr) repeat(3, minmax(90px, 0.55fr));
 }
 
-.admin-shop-active {
-  display: flex !important;
+.admin-shop-item .admin-shop-active {
+  display: flex;
   align-items: center;
-  gap: var(--space-1) !important;
-  color: var(--color-text) !important;
+  gap: var(--space-1);
+  color: var(--color-text);
 }
 
 .admin-shop-active input {
@@ -273,9 +273,9 @@
   font-size: var(--text-xs);
 }
 
-.admin-shop-order-points {
-  color: var(--color-primary) !important;
-  font-size: var(--text-sm) !important;
+.admin-shop-orders li .admin-shop-order-points {
+  color: var(--color-primary);
+  font-size: var(--text-sm);
   font-weight: var(--font-weight-bold);
 }
 

@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+# 百度单独声明一次，避免它反复试探后降低抓取频率
+User-agent: Baiduspider
+Allow: /
+Disallow: /admin/
+Disallow: /api/
 
 Sitemap: https://xhz6.com/sitemap-index.xml

@@ -427,3 +427,163 @@
     flex-direction: column;
   }
 }
+
+/* MARK:shop-spread */
+/* ==========================================================
+   舒展层（2026-11-30，与 /ai-image/ 同一做法）
+   商城原先挤在 AuthLayout 的 1080 外壳 + 42px 内边距里：四列商品卡每张
+   只有 ~240px，卡内文字 13px，兑换码表单压成一行。这里突破外壳上限、
+   商品格改成「≥280px 自适应列」、放大内边距与字号。间距部分全部包在
+   ≥1024 的媒体查询里——窄屏沿用上面的既有断点，一行不受影响。
+   ========================================================== */
+.page-shop .auth-shell {
+  width: min(100% - (var(--container-padding) * 2), 1280px);
+  max-width: 1280px;
+}
+
+@media (min-width: 1024px) {
+  .page-shop main {
+    padding-block: 48px 72px;
+  }
+
+  .page-shop .auth-card-compact {
+    padding: 40px;
+  }
+
+  .shop-topbar {
+    padding-bottom: 20px;
+  }
+
+  .shop-topbar a {
+    font-size: var(--text-sm);
+  }
+
+  .shop-content {
+    margin-top: 32px;
+  }
+
+  /* 余额块 + 兑换码表单 */
+  .shop-overview {
+    gap: 20px;
+    grid-template-columns: minmax(260px, 0.5fr) minmax(0, 1.5fr);
+  }
+
+  .shop-balance,
+  .shop-code-form {
+    padding: 28px;
+  }
+
+  .shop-balance > span,
+  .shop-balance > small {
+    font-size: var(--text-sm);
+  }
+
+  .shop-code-form {
+    gap: 12px 20px;
+    grid-template-columns: minmax(0, 1.1fr) minmax(240px, 0.8fr) auto;
+  }
+
+  .shop-code-form h2 {
+    margin: 6px 0;
+    font-size: var(--text-xl);
+  }
+
+  .shop-code-form p:not(.eyebrow) {
+    font-size: var(--text-sm);
+  }
+
+  .shop-code-form input {
+    min-height: 46px;
+    font-size: var(--text-base);
+  }
+
+  .shop-code-form button {
+    min-height: 46px;
+    padding: 0 24px;
+    font-size: var(--text-sm);
+  }
+
+  .shop-guest {
+    padding: 16px 20px;
+    font-size: var(--text-sm);
+  }
+
+  /* 商品格：1440 下 3 列 × ~346px，1920 下 4 列 × ~285px */
+  .shop-catalog,
+  .shop-orders {
+    margin-top: 56px;
+    padding-top: 32px;
+  }
+
+  .shop-section-heading {
+    margin-bottom: 24px;
+  }
+
+  .shop-section-heading > span {
+    font-size: var(--text-sm);
+  }
+
+  .shop-grid {
+    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+  }
+
+  .shop-card-cover small {
+    top: 12px;
+    right: 12px;
+    padding: 4px 10px;
+    font-size: var(--text-sm);
+  }
+
+  .shop-card-body {
+    padding: 20px;
+  }
+
+  .shop-card-heading h3 {
+    font-size: var(--text-base);
+  }
+
+  .shop-card-heading strong {
+    font-size: var(--text-sm);
+  }
+
+  .shop-card-body > p {
+    margin: 8px 0 20px;
+    font-size: var(--text-sm);
+  }
+
+  .shop-card-footer {
+    gap: 12px;
+    padding-top: 16px;
+  }
+
+  .shop-card-footer > span {
+    font-size: var(--text-sm);
+  }
+
+  .shop-card-footer button {
+    min-height: 38px;
+    padding: 0 16px;
+    font-size: var(--text-sm);
+  }
+
+  /* 兑换记录 */
+  .shop-orders li {
+    gap: 6px 24px;
+    padding-block: 20px;
+  }
+
+  .shop-orders strong {
+    font-size: var(--text-base);
+  }
+
+  .shop-orders time,
+  .shop-orders li > p {
+    font-size: var(--text-sm);
+  }
+
+  .shop-order-state {
+    padding: 4px 10px;
+    font-size: var(--text-sm);
+  }
+}

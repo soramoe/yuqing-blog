@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "design-system.css";
 @import "components.css";
-@import "home.css";
 
 /* hidden 属性优先于任何作者 display 声明（修复状态行无法隐藏的问题） */
 [hidden] {
@@ -1492,7 +1491,7 @@ h3 {
   background: var(--surface);
   color: var(--accent);
   font-size: var(--text-sm);
-  font-weight: 800;
+  font-weight: var(--w-semibold);
 }
 
 .comment-avatar img {

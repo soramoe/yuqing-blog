@@ -228,7 +228,7 @@
   .site-announcement-label {
     padding: 0.18rem 0.46rem;
     border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
-    border-radius: 999px;
+    border-radius: var(--r-1);
     color: var(--accent);
     font-size: var(--text-xs);
     font-weight: 700;
@@ -315,12 +315,12 @@
     display: none;
   }
 
-  .site-announcement-expand {
-    display: none !important;
+  .site-announcement-tools .site-announcement-expand {
+    display: none;
   }
 
-  .site-announcement-close {
-    font-size: var(--text-xl) !important;
+  .site-announcement-tools .site-announcement-close {
+    font-size: var(--text-xl);
   }
 
   @media (max-width: 720px) {
@@ -389,9 +389,9 @@
       font-size: var(--text-xs);
     }
 
-    .site-announcement-expand {
-      display: grid !important;
-      font-size: var(--text-sm) !important;
+    .site-announcement-tools .site-announcement-expand {
+      display: grid;
+      font-size: var(--text-sm);
       transition: transform 160ms ease;
     }
 

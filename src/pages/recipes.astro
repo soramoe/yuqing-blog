@@ -272,7 +272,7 @@ import "../styles/recipes.css";
     }
     const hasItems = state.items.length > 0;
     gridEl.hidden = !hasItems;
-    emptyEl.hidden = hasItems || state.loading;
+    emptyEl.hidden = hasItems;
     countEl.textContent = hasItems ? `共 ${state.total} 个配方` : "";
     moreBtn.hidden = state.items.length >= state.total || !hasItems;
     moreBtn.disabled = false;

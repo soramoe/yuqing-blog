@@ -288,13 +288,14 @@
   color: var(--color-primary);
 }
 
-.auth-resend-code {
-  border: 0 !important;
-  border-bottom: 1px solid currentColor !important;
+.auth-email-form .auth-resend-code,
+.auth-code-form .auth-resend-code {
+  border: 0;
+  border-bottom: 1px solid currentColor;
   justify-self: center;
-  min-height: 26px !important;
-  color: var(--color-text-secondary) !important;
-  font-size: var(--text-xs) !important;
+  min-height: 26px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
 }
 
 .auth-note,
@@ -375,7 +376,7 @@
   background: var(--color-bg-secondary);
   color: var(--color-primary);
   font-size: var(--text-2xl);
-  font-weight: 800;
+  font-weight: var(--w-semibold);
 }
 
 .account-avatar img {
@@ -1059,7 +1060,7 @@
   margin-top: 3px;
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-cost {
@@ -1106,7 +1107,7 @@
 
 .account-relay-block-head span {
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-form {
@@ -1136,7 +1137,7 @@
 .account-relay-field em {
   color: var(--color-text-secondary);
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   opacity: 0.8;
 }
 
@@ -1226,7 +1227,7 @@
 .account-relay-legend em {
   color: var(--color-text-secondary);
   font-style: normal;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   opacity: 0.8;
 }
 
@@ -1244,7 +1245,7 @@
   border: 1px solid var(--color-border);
   background: var(--color-bg-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
   overflow-wrap: anywhere;
   cursor: pointer;
 }
@@ -1261,7 +1262,7 @@
 
 .account-relay-hint {
   color: var(--color-text-secondary);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-check {
@@ -1282,7 +1283,7 @@
 .account-relay-check code {
   color: var(--color-text-secondary);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-form-actions {
@@ -1389,7 +1390,7 @@
   padding: 1px 6px;
   border: 1px solid var(--color-border-strong);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-tag[data-state="on"] {
@@ -1407,7 +1408,7 @@
   padding: 2px 7px;
   border: 1px solid var(--color-border);
   color: var(--color-text-secondary);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   line-height: 1.6;
 }
 
@@ -1429,7 +1430,7 @@
 .account-relay-key-actions .account-relay-btn {
   min-height: 30px;
   padding: 0 10px;
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .account-relay-editor {
@@ -1479,7 +1480,7 @@
 .account-relay-closed p {
   margin: 6px 0 0;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.7;
 }
 
@@ -1524,7 +1525,7 @@
 .auth-invite-body {
   margin: 0 0 14px;
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.75;
   white-space: pre-line;
 }
@@ -1552,7 +1553,7 @@
   border-left: 2px solid var(--color-success);
   background: var(--color-bg-secondary);
   color: var(--color-text-secondary);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.7;
 }
 

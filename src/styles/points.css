@@ -153,7 +153,7 @@
   display: block;
   width: 100%;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--r-pill);
   background: var(--color-border);
 }
 
@@ -299,9 +299,9 @@
   color: var(--color-danger);
 }
 
-.points-empty {
-  display: block !important;
-  padding-block: var(--space-5) !important;
+.points-history li.points-empty {
+  display: block;
+  padding-block: var(--space-5);
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
 }
@@ -366,5 +366,122 @@
 
   .points-topbar span {
     display: none;
+  }
+}
+
+/* MARK:points-spread */
+/* ==========================================================
+   舒展层（2026-11-30，与 /ai-image/ 同一做法）
+   余额 / 签到 / 流水三块原先挤在 AuthLayout 的 1080 外壳 + 42px 内边距里。
+   这里突破外壳上限、放大面板留白与流水行高。间距部分全部包在 ≥1024 的
+   媒体查询里——窄屏沿用上面的既有断点，一行不受影响。
+   ========================================================== */
+.page-points .auth-shell {
+  width: min(100% - (var(--container-padding) * 2), 1200px);
+  max-width: 1200px;
+}
+
+@media (min-width: 1024px) {
+  .page-points main {
+    padding-block: 48px 72px;
+  }
+
+  .page-points .auth-card-compact {
+    padding: 40px;
+  }
+
+  .points-topbar {
+    padding-bottom: 20px;
+  }
+
+  .points-topbar a,
+  .points-topbar span {
+    font-size: var(--text-sm);
+  }
+
+  .points-dashboard {
+    gap: 24px;
+    margin-top: 32px;
+    grid-template-columns: minmax(340px, 0.8fr) minmax(0, 1.2fr);
+  }
+
+  .points-overview {
+    gap: 20px;
+  }
+
+  .points-balance-card {
+    padding: 28px;
+  }
+
+  .points-balance-meta {
+    margin-top: 12px;
+    font-size: var(--text-sm);
+  }
+
+  .points-balance-meta b {
+    font-size: var(--text-base);
+  }
+
+  .points-checkin-card,
+  .points-history {
+    padding: 24px 28px;
+  }
+
+  .points-checkin-head h2,
+  .points-history-heading h2 {
+    font-size: var(--text-xl);
+  }
+
+  .points-checkin-state,
+  .points-week-day small,
+  .points-week-day b,
+  .points-checkin-action p,
+  .points-history-heading > span,
+  .points-history time,
+  .points-history small,
+  .points-history-toggle {
+    font-size: var(--text-sm);
+  }
+
+  .points-week {
+    gap: 8px;
+    margin-block: 24px;
+  }
+
+  .points-week-day i {
+    height: 6px;
+  }
+
+  .points-checkin-action {
+    padding-top: 20px;
+  }
+
+  .points-checkin-action button {
+    min-width: 128px;
+    min-height: 46px;
+    padding: 0 24px;
+    font-size: var(--text-sm);
+  }
+
+  .points-history-heading {
+    margin-bottom: 20px;
+  }
+
+  .points-history li {
+    min-height: 62px;
+    padding-block: 12px;
+  }
+
+  .points-history li strong {
+    font-size: var(--text-base);
+  }
+
+  .points-history li > span {
+    font-size: var(--text-base);
+  }
+
+  .points-history-toggle {
+    margin-top: 20px;
+    min-height: 40px;
   }
 }
