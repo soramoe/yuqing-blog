@@ -434,7 +434,7 @@ tested_model     推荐/验证过的模型名
 | 方法与路径 | 说明 |
 | --- | --- |
 | `GET /api/ai-image/recipes?source=all\|user\|curated&category=&model=&q=&sort=&page=` | 列表，每页 24；`source`/`category`/`model`/`q` 均可选 |
-| `GET /api/ai-image/recipes/meta` | 分类计数 + 全部在架绘图模型（含计数，0 也返回） |
+| `GET /api/ai-image/recipes/meta` | 分类（全部，计数 0 也返回）+ 全部在架绘图模型（含计数，0 也返回） |
 | `GET /api/ai-image/recipes/<id>` | 详情，含能力元数据与 `imageUrl: string \| null` |
 | `POST /api/ai-image/recipes` | 分享；新增 `category` 参数，写入 source=user |
 | `GET /api/ai-image/recipes/<id>/image` | 精选无图时返回 404 |

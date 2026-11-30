@@ -60,7 +60,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         id: item.id,
         label: item.label,
         count: countMap.get(item.id) ?? 0,
-      })).filter((item) => item.count > 0),
+      })),
       models: providers.results
         .filter((provider) => {
           if (!isSupportedImageAdapter(provider.adapter)) return false;
