@@ -419,7 +419,9 @@ tested_model     推荐/验证过的模型名
 `/ai-image/?model=<id>` 会直接预选该模型。
 
 分类固定枚举（`src/lib/image-recipe.ts` 的 `RECIPE_CATEGORIES`）：
-`portrait | scene | layout | product | sheet | style | other`。
+`anime | illustration | portrait | scene | layout | product | sheet | style | retro | render3d | photo | other`。
+分享弹窗的下拉与这里必须同步；新增分类只改这一处常量 + 弹窗，不需要迁移
+（`category` 无 CHECK 约束）。
 
 精选内容的 `user_id` 统一为系统用户 `guest-image`，`job_id=NULL`，`image_key=''`，
 卡片与详情显示分类占位，不请求图片接口。迁移 0048 曾写入 40 条种子，

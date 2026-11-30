@@ -22,12 +22,17 @@ export type RecipeSort = "new" | "hot";
 export type RecipeSource = "user" | "curated";
 
 export const RECIPE_CATEGORIES = [
+  { id: "anime", label: "二次元 / 动漫" },
+  { id: "illustration", label: "插画 / 氛围" },
   { id: "portrait", label: "人像 / 角色" },
-  { id: "scene", label: "场景 / 氛围" },
+  { id: "scene", label: "场景 / 风景" },
   { id: "layout", label: "海报 / 版式" },
   { id: "product", label: "产品 / 电商" },
   { id: "sheet", label: "设定图 / 三视图" },
   { id: "style", label: "风格转绘" },
+  { id: "retro", label: "复古 / 胶片" },
+  { id: "render3d", label: "3D / 渲染" },
+  { id: "photo", label: "摄影 / 写实" },
   { id: "other", label: "通用 / 其他" },
 ] as const;
 
