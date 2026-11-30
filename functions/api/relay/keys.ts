@@ -140,13 +140,17 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     env.DB.prepare("SELECT balance FROM point_account WHERE user_id = ?")
       .bind(user.userId)
       .first<{ balance: number }>(),
+    // 已删除（revoked）的密钥不再回传给用户端：删除就该从列表消失。
+    // 库里保留这行是为了让 relay_usage_log.key_id 还能对上前缀/名称，做审计用。
     env.DB.prepare(
       `SELECT id, name, key_prefix AS keyPrefix, group_ratio AS groupRatio,
               daily_limit_micro AS dailyLimitMicro, status, last_used_at AS lastUsedAt,
               expires_at AS expiresAt, allowed_models AS allowedModels,
               ip_whitelist AS ipWhitelist, allow_quota_query AS allowQuotaQuery,
               created_at AS createdAt
-       FROM relay_api_key WHERE user_id = ? ORDER BY created_at DESC`,
+       FROM relay_api_key
+       WHERE user_id = ? AND status <> 'revoked'
+       ORDER BY created_at DESC`,
     )
       .bind(user.userId)
       .all<Record<string, unknown>>(),
@@ -351,7 +355,8 @@ export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
   const id = safeText(url.searchParams.get("id") ?? input?.id, 80);
   if (!id) return json({ error: "缺少密钥 ID。" }, 400);
 
-  // 直接作废而不是物理删除：历史用量还要能对上账
+  // 直接作废而不是物理删除：历史用量还要能对上账；用户端列表已过滤 revoked，
+  // 删除后立刻从「我的密钥」里消失，而不是留一条灰色的「已删除」。
   const result = await env.DB.prepare(
     "UPDATE relay_api_key SET status = 'revoked' WHERE id = ? AND user_id = ?",
   )

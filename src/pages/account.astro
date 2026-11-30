@@ -1361,14 +1361,13 @@ import AuthLayout from "../components/AuthLayout.astro";
     const now = Date.now();
     for (const key of keys) {
       const row = relayEl("article", "account-relay-key");
-      if (key.status === "revoked") row.dataset.state = "off";
 
       const head = relayEl("div", "account-relay-key-head");
       head.append(relayEl("strong", undefined, key.name || "未命名密钥"));
       const tag = relayEl(
         "span",
         "account-relay-tag",
-        key.status === "active" ? "可用" : key.status === "revoked" ? "已删除" : "已停用",
+        key.status === "active" ? "可用" : "已停用",
       );
       tag.dataset.state = key.status === "active" ? "on" : "off";
       head.append(tag);
@@ -1423,36 +1422,34 @@ import AuthLayout from "../components/AuthLayout.astro";
       const actions = relayEl("div", "account-relay-key-actions");
       const editor = buildKeyEditor(key, reload);
 
-      if (key.status !== "revoked") {
-        const edit = relayEl("button", "account-relay-btn", "设置");
-        edit.type = "button";
-        edit.addEventListener("click", editor.toggle);
-        actions.append(edit);
+      const edit = relayEl("button", "account-relay-btn", "设置");
+      edit.type = "button";
+      edit.addEventListener("click", editor.toggle);
+      actions.append(edit);
 
-        const toggle = relayEl(
-          "button",
-          "account-relay-btn",
-          key.status === "active" ? "停用" : "启用",
-        );
-        toggle.type = "button";
-        toggle.addEventListener("click", async () => {
-          toggle.disabled = true;
-          try {
-            await relayApi("/api/relay/keys", {
-              method: "PATCH",
-              body: JSON.stringify({
-                id: key.id,
-                status: key.status === "active" ? "disabled" : "active",
-              }),
-            });
-            await reload();
-          } catch (error) {
-            relayNotice(error instanceof Error ? error.message : "操作失败。", "error");
-            toggle.disabled = false;
-          }
-        });
-        actions.append(toggle);
-      }
+      const toggle = relayEl(
+        "button",
+        "account-relay-btn",
+        key.status === "active" ? "停用" : "启用",
+      );
+      toggle.type = "button";
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          await relayApi("/api/relay/keys", {
+            method: "PATCH",
+            body: JSON.stringify({
+              id: key.id,
+              status: key.status === "active" ? "disabled" : "active",
+            }),
+          });
+          await reload();
+        } catch (error) {
+          relayNotice(error instanceof Error ? error.message : "操作失败。", "error");
+          toggle.disabled = false;
+        }
+      });
+      actions.append(toggle);
 
       const remove = relayEl("button", "account-relay-btn", "删除");
       remove.type = "button";
