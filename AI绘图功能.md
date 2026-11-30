@@ -461,8 +461,8 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
   `openai-images` → 英文自然语言；`bigmodel-image` → 中文 ≤900 字；
   `ark-images` → 中文 80–220 字；其他 → 通用清晰化。
 - 模型链：先走外部 OpenAI 兼容 LLM，再回退 Workers AI（scout → 70b）。
-  外部配置优先 `PROMPT_AI_API_KEY / PROMPT_AI_BASE_URL / PROMPT_AI_MODEL`，
-  未配置时复用站内已有的 `STORY_AI_*`（默认 DeepSeek）；两边都没有才用 Workers AI。
+  外部配置为 `PROMPT_AI_API_KEY / PROMPT_AI_BASE_URL / PROMPT_AI_MODEL`，
+  **默认不配置，翻译/改写只走 Workers AI**；不会自动借用故事线的 `STORY_AI_*`。
 - 日限额沿用 `image_translate_usage`（100 次/人/天），翻译与改写分开计数上限。
 - 生图页提示词区「按当前模型改写」按钮，成功后就地替换提示词，原文可再改。
 

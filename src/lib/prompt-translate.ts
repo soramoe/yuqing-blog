@@ -13,16 +13,13 @@ export type PromptEngine =
 
 /**
  * 提示词增强的运行时依赖。
- * AI 是 Workers AI 兜底绑定；PROMPT_AI_* 为独立的外部 OpenAI 兼容接口，
- * 没配时回退站内已有的 STORY_AI_*（DeepSeek），最后才回退 Workers AI。
+ * 默认只走 Workers AI。只有显式配置 PROMPT_AI_* 时才启用外部
+ * OpenAI 兼容接口，不会自动借用故事线的 STORY_AI_* 密钥。
  */
 export type PromptTranslateEnv = Pick<ImageProviderEnv, "AI"> & {
   PROMPT_AI_API_KEY?: string;
   PROMPT_AI_BASE_URL?: string;
   PROMPT_AI_MODEL?: string;
-  STORY_AI_API_KEY?: string;
-  STORY_AI_BASE_URL?: string;
-  STORY_AI_MODEL?: string;
 };
 
 interface ExternalPromptConfig {
@@ -31,24 +28,21 @@ interface ExternalPromptConfig {
   model: string;
 }
 
-/** 外部 LLM 配置：优先专用变量，其次复用故事线已有的 DeepSeek 配置 */
+/**
+ * 外部 LLM 配置：只有显式设置 PROMPT_AI_API_KEY 才启用。
+ * 当前默认不配置，翻译/改写一律走 Workers AI。
+ */
 function externalPromptConfig(
   env: PromptTranslateEnv,
 ): ExternalPromptConfig | null {
-  const key =
-    env.PROMPT_AI_API_KEY?.trim() || env.STORY_AI_API_KEY?.trim() || "";
+  const key = env.PROMPT_AI_API_KEY?.trim();
   if (!key) return null;
   const base =
-    env.PROMPT_AI_BASE_URL?.trim() ||
-    env.STORY_AI_BASE_URL?.trim() ||
-    "https://api.deepseek.com";
+    env.PROMPT_AI_BASE_URL?.trim() || "https://api.openai.com/v1";
   const endpoint = /\/chat\/completions$/.test(base)
     ? base
     : `${base.replace(/\/+$/, "")}/chat/completions`;
-  const model =
-    env.PROMPT_AI_MODEL?.trim() ||
-    env.STORY_AI_MODEL?.trim() ||
-    "deepseek-chat";
+  const model = env.PROMPT_AI_MODEL?.trim() || "gpt-4o-mini";
   return { endpoint, key, model };
 }
 
@@ -236,8 +230,8 @@ export async function translateImagePrompt(
   const deadline = started + budget;
   const system = SYSTEM_PROMPTS[style];
 
-  // 外部 LLM 优先：DeepSeek/Qwen 这类模型对中文语义与画种术语更稳。
-  // 失败或超时再回退 Workers AI，任何情况下都不阻断生图。
+  // 只有显式配置 PROMPT_AI_* 时才先走外部 LLM；当前默认配置下跳过。
+  // 外部失败或超时回退 Workers AI，任何情况下都不阻断生图。
   const external = externalPromptConfig(env);
   if (external) {
     try {

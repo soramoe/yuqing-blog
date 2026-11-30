@@ -14,7 +14,7 @@ IMAGE_SILICONFLOW_BASE_URL=https://api.siliconflow.cn/v1
 # 智谱 GLM 生图密钥（在后台给 glm-image 供应商绑定密钥后，这里可以不填）
 IMAGE_BIGMODEL_API_KEY=
 
-# 提示词翻译/改写专用 LLM（OpenAI 兼容，可选；不填回退 STORY_AI_*）
+# 提示词翻译/改写专用 LLM（OpenAI 兼容，可选；默认不填，只走 Workers AI）
 PROMPT_AI_API_KEY=
 PROMPT_AI_BASE_URL=https://api.deepseek.com
 PROMPT_AI_MODEL=deepseek-chat
