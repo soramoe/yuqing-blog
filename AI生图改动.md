@@ -35,7 +35,7 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 | 提示词          | AI 生图页的方舟 Seedream / 智谱 GLM 原生理解中文，默认直接传原文；10:2x 起加了一层**可选英译**（`translate_enabled`，见 §7.8）——用户点「翻译成英文」或所选模型英文优先（目前仅 `openai-images`）时触发，结果作为 `english_prompt` 下发，失败一律回退原文。互动小说插画的英文提示词仍由 `createSceneBrief` 自行生成，不走这条链路        |
 | 冷却熔断         | `image_provider.consecutive_failures / cooldown_until`，达到 `failure_threshold` 后冷却 `cooldown_seconds`；后台一键清零                                                                                                                    |
 | 密钥脱敏         | 管理端点返回 provider 时剥掉 apiKey，给 `hasApiKey` + `apiKeyMasked`                                                                                                                                                                      |
-| 参考图          | 仅方舟支持 img2img（`init_image` data URL，页面限 8MB、API 限 12M 字符）；其余模型回退纯文生图并在响应 `note` 标注「参考图已忽略」                                                                                                                                     |
+| 参考图          | 支持 `ark-images` 与 `openai-images`（`init_image` data URL，页面限 8MB、API 限 12M 字符）；GPT 走 `/images/edits` multipart，其余适配器回退纯文生图并在响应 `note` 标注「参考图已忽略」                                                                                                                                     |
 
 ## 2. 尺寸表（image-service.ts，auto=不传宽高走模型默认）
 

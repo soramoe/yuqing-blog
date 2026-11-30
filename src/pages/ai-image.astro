@@ -208,7 +208,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 </span>
               </label>
               <p class="ai-field-hint">
-                当前在架的 gpt-image 模型都是纯文生图，上传参考图会被忽略；后续接入图生图模型时会在这里启用（PNG / JPG / WebP，不超过 8MB）。
+                在架的 gpt-image 模型支持图生图：上传参考图后会基于它重绘，并尽量保留主体与构图；遇到不支持的模型会自动回退文生图并提示。支持 PNG / JPG / WebP，不超过 8MB。
               </p>
               <label class="ai-gallery-check">
                 <input id="gallery-check" type="checkbox" />
