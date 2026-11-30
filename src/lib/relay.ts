@@ -142,6 +142,9 @@ export interface RelayModelRow {
   contextLength: number;
   capabilities: string;
   sortOrder: number;
+  /** 缓存价：留 0 表示按输入价结算 */
+  cacheReadPrice?: number;
+  cacheWritePrice?: number;
 }
 
 const CHANNEL_SELECT = `SELECT id, name, base_url AS baseUrl, api_key AS apiKeyEnc,
@@ -180,7 +183,9 @@ export async function resolveRelayModel(db: D1Database, name: string) {
               m.public_name AS publicName, m.input_price AS inputPrice,
               m.output_price AS outputPrice, m.model_ratio AS modelRatio,
               m.enabled, m.context_length AS contextLength,
-              m.capabilities, m.sort_order AS sortOrder
+              m.capabilities, m.sort_order AS sortOrder,
+              m.price_cache_read AS cacheReadPrice,
+              m.price_cache_write AS cacheWritePrice
        FROM relay_model m
        JOIN relay_channel c ON c.id = m.channel_id
        WHERE (m.public_name = ? OR (m.public_name = '' AND m.model_id = ?))
@@ -570,7 +575,11 @@ export function estimateMicroCost(args: {
   return Math.max(1, Math.ceil(raw));
 }
 
-/** 实际花费（微积分）：单价是元/百万 tokens，所以 tokens × 单价 就是微积分 */
+/**
+ * 实际花费（微积分）：单价是元/百万 tokens，所以 tokens × 单价 就是微积分。
+ * 缓存命中部分按缓存价结算（未配置缓存价时回退输入价），
+ * cachedReadTokens / cacheWriteTokens 都必须落在 promptTokens 之内，超出部分忽略。
+ */
 export function actualMicroCost(args: {
   promptTokens: number;
   completionTokens: number;
@@ -578,10 +587,29 @@ export function actualMicroCost(args: {
   outputPrice: number;
   modelRatio: number;
   groupRatio: number;
+  cachedReadTokens?: number;
+  cacheWriteTokens?: number;
+  cacheReadPrice?: number;
+  cacheWritePrice?: number;
 }) {
+  const promptTokens = Math.max(0, args.promptTokens);
+  const cachedRead = Math.min(promptTokens, Math.max(0, args.cachedReadTokens ?? 0));
+  const cacheWrite = Math.min(
+    promptTokens - cachedRead,
+    Math.max(0, args.cacheWriteTokens ?? 0),
+  );
+  const plainPrompt = promptTokens - cachedRead - cacheWrite;
+
+  const readPrice =
+    args.cacheReadPrice && args.cacheReadPrice > 0 ? args.cacheReadPrice : args.inputPrice;
+  const writePrice =
+    args.cacheWritePrice && args.cacheWritePrice > 0 ? args.cacheWritePrice : args.inputPrice;
+
   const raw =
-    (args.promptTokens * args.inputPrice +
-      args.completionTokens * args.outputPrice) *
+    (plainPrompt * args.inputPrice +
+      cachedRead * readPrice +
+      cacheWrite * writePrice +
+      Math.max(0, args.completionTokens) * args.outputPrice) *
     args.modelRatio *
     args.groupRatio;
   return Math.max(0, Math.ceil(raw));

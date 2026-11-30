@@ -135,6 +135,25 @@ const readTokens = (
   ),
 });
 
+/**
+ * 缓存命中/写入的 token 数。OpenAI 放在 prompt_tokens_details.cached_tokens，
+ * Anthropic 系走 cache_read_input_tokens / cache_creation_input_tokens，两个都认。
+ */
+const readCacheTokens = (usage: Record<string, unknown> | null) => {
+  const details = (usage?.prompt_tokens_details ?? null) as Record<string, unknown> | null;
+  const num = (value: unknown) => {
+    const parsed = Number(value ?? 0);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+  };
+  return {
+    cachedReadTokens: Math.max(
+      num(details?.cached_tokens),
+      num(usage?.cache_read_input_tokens),
+    ),
+    cacheWriteTokens: num(usage?.cache_creation_input_tokens),
+  };
+};
+
 type RelayContext = Parameters<PagesFunction<Env, "path">>[0];
 
 /** GET /v1/models */
@@ -328,6 +347,8 @@ async function handleCompletion(
     status: "ok" | "error";
     httpStatus: number;
     errorMessage?: string;
+    cachedReadTokens?: number;
+    cacheWriteTokens?: number;
   }) => {
     request.signal?.removeEventListener?.("abort", onClientGone);
     const actual = actualMicroCost({
@@ -337,6 +358,10 @@ async function handleCompletion(
       outputPrice: Number(model.outputPrice ?? 0),
       modelRatio: Number(model.modelRatio ?? 1) || 1,
       groupRatio,
+      cachedReadTokens: args.cachedReadTokens ?? 0,
+      cacheWriteTokens: args.cacheWriteTokens ?? 0,
+      cacheReadPrice: Number(model.cacheReadPrice ?? 0),
+      cacheWritePrice: Number(model.cacheWritePrice ?? 0),
     });
     await settleUsage(env.DB, {
       logId,
@@ -410,6 +435,7 @@ async function handleCompletion(
       completionTokens: tokens.completionTokens,
       status: "ok",
       httpStatus: upstream.status,
+      ...readCacheTokens(usage as Record<string, unknown> | null),
     });
     const headers = new Headers(CORS_HEADERS);
     headers.set("Content-Type", "application/json; charset=utf-8");
@@ -443,6 +469,7 @@ async function handleCompletion(
         status: "ok",
         httpStatus: upstream.status,
         errorMessage: incomplete ? "上游未返回 usage，按估算计费" : undefined,
+        ...readCacheTokens(usage as Record<string, unknown> | null),
       });
     },
   });

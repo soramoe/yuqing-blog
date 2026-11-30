@@ -439,3 +439,54 @@
 .page-admin-relay [hidden] {
   display: none !important;
 }
+
+/* 模型行的价格明细：官方对照价、缓存价、角标与脚注 */
+.rt-actions-cell {
+  white-space: nowrap;
+}
+
+.rt-actions-cell .rt-btn + .rt-btn {
+  margin-left: 10px;
+}
+
+.rt-detail-row > td {
+  padding: 0;
+  border-bottom: 1px solid var(--rule-2);
+}
+
+.rt-detail {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 10px 14px;
+  padding: 14px 12px 16px;
+  background: color-mix(in srgb, var(--bg-3) 75%, transparent);
+}
+
+.rt-detail label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rt-detail label > span {
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+}
+
+.rt-detail input {
+  width: 100%;
+  max-width: none;
+  min-height: 32px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule-2);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.rt-detail input:focus {
+  border-color: var(--amber);
+  outline: none;
+}

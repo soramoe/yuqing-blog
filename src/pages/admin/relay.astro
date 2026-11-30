@@ -161,6 +161,13 @@ import "../../styles/admin-relay.css";
       contextLength: number;
       capabilities: string;
       sortOrder: number;
+      inputRef: number;
+      outputRef: number;
+      cacheRead: number;
+      cacheWrite: number;
+      cacheWrite1h: number;
+      badge: string;
+      priceNote: string;
       todayRequests: number;
       todayPoints: number;
     }
@@ -445,6 +452,56 @@ import "../../styles/admin-relay.css";
         ratioInput.dataset.field = "modelRatio";
         ratioCell.append(ratioInput);
 
+        // 展示用价格与角标：默认收起，点「明细」展开；和主行一起保存
+        const detailInputs: Array<[HTMLInputElement, string]> = [];
+        const numField = (
+          label: string,
+          field: string,
+          value: number,
+          step = "0.001",
+        ) => {
+          const wrap = el("label");
+          wrap.append(el("span", undefined, label));
+          const input = el("input");
+          input.type = "number";
+          input.min = "0";
+          input.step = step;
+          input.value = String(value);
+          input.dataset.field = field;
+          wrap.append(input);
+          detailInputs.push([input, field]);
+          return wrap;
+        };
+        const textField = (
+          label: string,
+          field: string,
+          value: string,
+          maxLength: number,
+        ) => {
+          const wrap = el("label");
+          wrap.append(el("span", undefined, label));
+          const input = el("input");
+          input.type = "text";
+          input.maxLength = maxLength;
+          input.value = value;
+          input.dataset.field = field;
+          input.placeholder = "留空则不显示";
+          wrap.append(input);
+          detailInputs.push([input, field]);
+          return wrap;
+        };
+
+        const detail = el("div", "rt-detail");
+        detail.append(
+          numField("官方输入价（划线）", "inputRef", model.inputRef),
+          numField("官方输出价（划线）", "outputRef", model.outputRef),
+          numField("缓存读价", "cacheRead", model.cacheRead),
+          numField("缓存写价 5m", "cacheWrite", model.cacheWrite),
+          numField("缓存写价 1h", "cacheWrite1h", model.cacheWrite1h),
+          textField("角标（例如 主推）", "badge", model.badge, 20),
+          textField("卡片脚注（长上下文价说明）", "priceNote", model.priceNote, 200),
+        );
+
         const todayCell = el(
           "td",
           "rt-mono",
@@ -458,17 +515,39 @@ import "../../styles/admin-relay.css";
         enabledInput.dataset.field = "enabled";
         enabledCell.append(enabledInput);
 
-        const actionCell = el("td");
+        const actionCell = el("td", "rt-actions-cell");
+        const detailRow = el("tr", "rt-detail-row");
+        const detailCell = el("td");
+        detailCell.colSpan = 8;
+        detailCell.append(detail);
+        detailRow.append(detailCell);
+        detailRow.hidden = true;
+
+        const detailBtn = el("button", "rt-btn rt-btn-text", "明细");
+        detailBtn.type = "button";
+        detailBtn.addEventListener("click", () => {
+          detailRow.hidden = !detailRow.hidden;
+          detailBtn.textContent = detailRow.hidden ? "明细" : "收起";
+        });
+        actionCell.append(detailBtn);
+
         const saveBtn = el("button", "rt-btn rt-btn-text", "保存");
         saveBtn.type = "button";
         saveBtn.disabled = true;
         actionCell.append(saveBtn);
-
         const markDirty = () => {
           saveBtn.disabled = false;
           saveBtn.classList.add("rt-row-dirty");
         };
-        for (const input of [nameInput, inputInput, outputInput, ratioInput, enabledInput]) {
+        const dirtyInputs = [
+          nameInput,
+          inputInput,
+          outputInput,
+          ratioInput,
+          enabledInput,
+          ...detailInputs.map(([input]) => input),
+        ];
+        for (const input of dirtyInputs) {
           input.addEventListener("input", markDirty);
           input.addEventListener("change", markDirty);
         }
@@ -476,16 +555,21 @@ import "../../styles/admin-relay.css";
         saveBtn.addEventListener("click", async () => {
           saveBtn.disabled = true;
           try {
+            const payload: Record<string, unknown> = {
+              id: model.id,
+              publicName: nameInput.value.trim(),
+              inputPrice: Number(inputInput.value),
+              outputPrice: Number(outputInput.value),
+              modelRatio: Number(ratioInput.value),
+              enabled: enabledInput.checked,
+            };
+            for (const [input, field] of detailInputs) {
+              payload[field] =
+                input.type === "number" ? Number(input.value || 0) : input.value.trim();
+            }
             await api("/api/admin/relay/models", {
               method: "PATCH",
-              body: JSON.stringify({
-                id: model.id,
-                publicName: nameInput.value.trim(),
-                inputPrice: Number(inputInput.value),
-                outputPrice: Number(outputInput.value),
-                modelRatio: Number(ratioInput.value),
-                enabled: enabledInput.checked,
-              }),
+              body: JSON.stringify(payload),
             });
             saveBtn.classList.remove("rt-row-dirty");
             setStatus(`已保存 ${nameInput.value.trim() || model.modelId}。`, "success");
@@ -506,7 +590,7 @@ import "../../styles/admin-relay.css";
           enabledCell,
           actionCell,
         );
-        tbody.append(tr);
+        tbody.append(tr, detailRow);
       }
 
       table.append(thead, tbody);

@@ -24,6 +24,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
             m.output_price AS outputPrice, m.model_ratio AS modelRatio,
             m.enabled, m.context_length AS contextLength, m.capabilities,
             m.sort_order AS sortOrder, m.updated_at AS updatedAt,
+            m.price_input_ref AS inputRef, m.price_output_ref AS outputRef,
+            m.price_cache_read AS cacheRead, m.price_cache_write AS cacheWrite,
+            m.price_cache_write_1h AS cacheWrite1h, m.badge,
+            m.price_note AS priceNote,
             c.name AS channelName, c.enabled AS channelEnabled,
             (SELECT COUNT(*) FROM relay_usage_log l
               WHERE l.model = CASE WHEN m.public_name = '' THEN m.model_id ELSE m.public_name END
@@ -52,6 +56,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     contextLength: Number(row.contextLength ?? 0),
     capabilities: row.capabilities ?? "chat",
     sortOrder: Number(row.sortOrder ?? 100),
+    inputRef: Number(row.inputRef ?? 0),
+    outputRef: Number(row.outputRef ?? 0),
+    cacheRead: Number(row.cacheRead ?? 0),
+    cacheWrite: Number(row.cacheWrite ?? 0),
+    cacheWrite1h: Number(row.cacheWrite1h ?? 0),
+    badge: row.badge ?? "",
+    priceNote: row.priceNote ?? "",
     todayRequests: Number(row.todayRequests ?? 0),
     todayPoints: Number(row.todayMicro ?? 0) / 10_000,
   }));
@@ -120,6 +131,25 @@ export const onRequestPatch: PagesFunction<Env> = async ({ request, env }) => {
   }
   if (input.sortOrder !== undefined) {
     push("sort_order = ?", Math.round(nonNegative(input.sortOrder, 100)));
+  }
+  // 展示用价格：官方对照价（划线价）与缓存读写价，0 表示不展示/回退输入价
+  const priceFields: Array<[string, string]> = [
+    ["inputRef", "price_input_ref"],
+    ["outputRef", "price_output_ref"],
+    ["cacheRead", "price_cache_read"],
+    ["cacheWrite", "price_cache_write"],
+    ["cacheWrite1h", "price_cache_write_1h"],
+  ];
+  for (const [key, column] of priceFields) {
+    if (input[key] !== undefined) {
+      push(`${column} = ?`, nonNegative(input[key], 0));
+    }
+  }
+  if (input.badge !== undefined) {
+    push("badge = ?", safeText(input.badge, 20));
+  }
+  if (input.priceNote !== undefined) {
+    push("price_note = ?", safeText(input.priceNote, 200));
   }
 
   if (!sets.length) return json({ error: "没有需要更新的字段。" }, 400);
