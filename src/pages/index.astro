@@ -226,19 +226,18 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
           card.href = "/relay/";
           card.title = `${model.id} · 查看价目与接入方式`;
 
-          const head = document.createElement("span");
-          head.className = "home-model-head";
+          const main = document.createElement("span");
+          main.className = "home-model-main";
           if (model.badge) {
             const badge = document.createElement("span");
             badge.className = "home-model-badge";
             badge.textContent = model.badge;
-            head.append(badge);
+            main.append(badge);
           }
-          const name = document.createElement("code");
+          const name = document.createElement("span");
           name.className = "home-model-name";
           name.textContent = model.id;
-          head.append(name);
-          card.append(head);
+          main.append(name);
 
           const tags = document.createElement("span");
           tags.className = "home-model-tags";
@@ -252,7 +251,8 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
           if (typeof model.successRate === "number") {
             tags.append(chip(`成功率 ${model.successRate}%`));
           }
-          card.append(tags);
+          main.append(tags);
+          card.append(main);
 
           const price = document.createElement("span");
           price.className = "home-model-price";
