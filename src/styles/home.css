@@ -215,6 +215,24 @@
   border-top: 1px solid var(--rule);
 }
 
+/* 总开关关掉时挂在标题后的角标：模型照常列出，但先说明暂不可用 */
+.page-home .home-models-flag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--amber) 42%, transparent);
+  background: color-mix(in srgb, var(--amber) 8%, transparent);
+  color: var(--amber);
+  font-size: var(--text-2xs);
+  font-weight: var(--w-regular);
+  letter-spacing: 0.02em;
+  vertical-align: 3px;
+}
+
+.page-home .home-models-flag[hidden] {
+  display: none;
+}
+
 /* 行列表：模型名 / 标签在左，单价在右。上架 1 个还是 6 个都不会空半页 */
 .page-home .home-model {
   display: flex;

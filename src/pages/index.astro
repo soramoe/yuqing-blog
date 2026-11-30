@@ -128,7 +128,9 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
     aria-labelledby="home-models-title"
   >
     <div class="section-head">
-      <h2 id="home-models-title">在架大模型</h2>
+      <h2 id="home-models-title">
+        在架大模型<span class="home-models-flag" data-home-models-flag hidden>暂未开放</span>
+      </h2>
       <a class="text-link" href="/relay/">价目表与接入</a>
     </div>
     <div class="home-models-grid" data-home-models-grid></div>
@@ -198,6 +200,7 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
 
     const modelsSection = document.querySelector<HTMLElement>("[data-home-models]");
     const modelsGrid = document.querySelector<HTMLElement>("[data-home-models-grid]");
+    const modelsFlag = document.querySelector<HTMLElement>("[data-home-models-flag]");
 
     const yuan = (value: number) =>
       `¥${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 }).format(value)}`;
@@ -287,15 +290,26 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
       modelsSection.hidden = false;
     };
 
-    fetch("/api/relay/models", {
-      credentials: "same-origin",
-      headers: { Accept: "application/json" },
-    })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload) => {
-        renderModels((payload?.models ?? []) as HomeModel[]);
+    const getJson = (path: string) =>
+      fetch(path, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
       })
-      .catch(() => undefined);
+        .then((response) => (response.ok ? response.json() : null))
+        .catch(() => null);
+
+    // 价目表与总开关一起问：模型照常展示，站长关掉时标题旁挂一个「暂未开放」，
+    // 免得首页推荐了一个点进去不能用的东西。
+    Promise.all([
+      getJson("/api/relay/models"),
+      getJson("/api/relay/status"),
+    ]).then(([models, status]) => {
+      renderModels((models?.models ?? []) as HomeModel[]);
+      if (modelsFlag && status && status.enabled === false) {
+        modelsFlag.hidden = false;
+        modelsFlag.title = status.notice || "站长暂未开放大模型 AI。";
+      }
+    });
   </script>
 
   <script>
