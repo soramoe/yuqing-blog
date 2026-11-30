@@ -108,6 +108,7 @@ Colab SDXL 自建管线、排队/付费插队、旧的 Colab 翻译链路（`tra
 ## 6. 端点地图
 
 - **前台**：`GET/POST /api/ai-image/generate`（GET=配置+模型列表；POST=生图）、`POST /api/ai-image/translate`（中文提示词→英文，需登录）、`GET /api/ai-image/mine`（我的历史）、`POST /api/gallery/upload`（图库上传）；页面 `/ai-image/`、`/my-images`、`/notifications`
+- **配方（2026-11-30 新增）**：`GET/POST /api/ai-image/recipes`、`GET/DELETE /api/ai-image/recipes/[id]`、`GET .../[id]/image`、`POST .../[id]/use`；页面 `/recipes/`。详见 `AI绘图功能.md`
 - **后台**（需站长会话）：`GET/PATCH/POST/DELETE /api/admin/image`（settings 与 providers 拆分提交）、`POST /api/admin/image/models`（按 base_url 拉模型列表）、`POST /api/admin/image/cooldown`（清零冷却）；页面 `/admin/`、`/admin/ai-config/`、`/admin/image/`、公告管理页
 
 

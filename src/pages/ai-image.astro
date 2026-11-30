@@ -23,6 +23,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </div>
       <nav class="aw-modes" aria-label="工作台模式">
         <span class="aw-mode is-active" aria-current="page">✦ AI 创作</span>
+        <a class="aw-mode" href="/recipes/">✦ 配方广场</a>
         <a class="aw-mode" href="#ref-field">局部重绘</a>
         <a class="aw-mode" href="#result-canvas">无限画布</a>
         <a class="aw-mode aw-mode-service" href="/my-images/">平台图片服务</a>
@@ -62,6 +63,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div class="aw-layout">
         <!-- ============ 左：提示词编译器 ============ -->
         <div class="aw-left">
+          <div id="recipe-banner" class="aw-recipe" hidden>
+            <img id="recipe-banner-img" alt="配方效果图" loading="lazy" />
+            <div class="aw-recipe-copy">
+              <span class="aw-recipe-tag">正在使用配方</span>
+              <strong id="recipe-banner-title"></strong>
+              <p>提示词与参数已填入，可直接生成，也可以继续修改。</p>
+            </div>
+            <button
+              type="button"
+              id="recipe-banner-close"
+              class="aw-recipe-close"
+              aria-label="退出配方模式">×</button>
+          </div>
           <form id="gen-form" class="aw-form">
             <header class="aw-panel-head">
               <div class="aw-panel-title">
@@ -223,7 +237,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 <p>等待生成第一张图片。</p>
               </div>
               <span data-batch-progress hidden></span>
-              <a class="aw-stage-link" href="/my-images/">加载已有图片 →</a>
+              <div class="aw-stage-links">
+                <a class="aw-stage-link" href="/recipes/">配方广场 →</a>
+                <a class="aw-stage-link" href="/my-images/">加载已有图片 →</a>
+              </div>
             </header>
 
             <div id="result-canvas" class="ai-canvas" data-state="empty">
@@ -266,6 +283,55 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             <div id="history" class="ai-history"></div>
           </section>
         </div>
+      </div>
+    </div>
+
+    <div id="share-modal" class="aw-modal" hidden>
+      <div class="aw-modal-backdrop" data-share-cancel></div>
+      <div
+        class="aw-modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="share-heading">
+        <header class="aw-modal-head">
+          <div>
+            <strong id="share-heading">分享配方</strong>
+            <p>把这次生成的提示词与效果图发布到配方广场，其他人可以一键拿来创作。</p>
+          </div>
+          <button
+            type="button"
+            class="aw-modal-x"
+            data-share-cancel
+            aria-label="关闭">×</button>
+        </header>
+        <div class="aw-modal-body">
+          <img id="share-preview" class="aw-share-preview" alt="要分享的图片" />
+          <label class="aw-share-field">
+            <span>配方名称</span>
+            <input
+              id="share-title-input"
+              type="text"
+              maxlength="60"
+              placeholder="给这个配方起个名字" />
+          </label>
+          <label class="aw-share-field">
+            <span>一句话说明（可选）</span>
+            <textarea
+              id="share-desc-input"
+              rows="3"
+              maxlength="300"
+              placeholder="适合什么场景、有什么调参技巧"></textarea>
+          </label>
+          <p id="share-status" class="aw-share-status" aria-live="polite"></p>
+        </div>
+        <footer class="aw-modal-foot">
+          <button type="button" class="ai-ghost-btn" data-share-cancel>
+            取消
+          </button>
+          <button type="button" id="share-submit" class="ai-btn-solid">
+            发布配方
+          </button>
+        </footer>
       </div>
     </div>
   </main>
@@ -328,7 +394,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 34px;
     height: 34px;
     place-items: center;
-    border-radius: 8px;
+    border-radius: var(--aw-radius);
     background: var(--aw-accent);
     box-shadow: none;
     color: var(--aw-accent-ink);
@@ -346,16 +412,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-beta {
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--r-1);
     background: color-mix(in srgb, var(--aw-green) 14%, transparent);
     /* 同色叠同色会压低对比度（绿字压绿底只有 4.27），字换深琥珀 */
     color: var(--aw-accent-2);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .aw-brand-sub {
     margin: 4px 0 0;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.5;
   }
   .aw-modes {
@@ -369,10 +435,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 6px;
     padding: 7px 12px;
     border: 1px solid var(--aw-line);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     background: var(--aw-panel);
     color: var(--aw-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     text-decoration: none;
     white-space: nowrap;
     transition: border-color var(--dur-1) var(--ease),
@@ -419,12 +485,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-login-copy strong {
     color: var(--aw-accent);
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
   .aw-login-hint {
     margin: 3px 0 0;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
   }
   .aw-actions {
@@ -436,7 +502,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-shell .text-link {
     color: var(--aw-accent-2);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-decoration: none;
   }
   .ai-shell .text-link:hover {
@@ -459,7 +525,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-status {
     color: var(--aw-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     cursor: default;
   }
   .aw-status[data-state="online"] {
@@ -483,7 +549,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     align-items: baseline;
     gap: 6px;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .aw-stat strong {
     color: var(--aw-accent-2);
@@ -502,7 +568,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .aw-go {
     border-bottom: 1px solid transparent;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-decoration: none;
     transition: border-color var(--dur-1) var(--ease),
       color var(--dur-1) var(--ease);
@@ -557,7 +623,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     height: 26px;
     place-items: center;
     border: 1px solid var(--aw-line-2);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     color: var(--aw-accent-2);
     font-size: 13px;
   }
@@ -567,13 +633,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .aw-panel-title p {
     margin: 4px 0 0;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.5;
   }
   .aw-panel-tag {
     flex: 0 0 auto;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.5;
     text-align: right;
   }
@@ -599,13 +665,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-block-head > span:first-child {
     color: var(--aw-text);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
   }
   .aw-counter,
   .aw-block-head a {
     color: var(--aw-accent-2);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-decoration: none;
     white-space: nowrap;
   }
@@ -616,7 +682,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-mini-status {
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     white-space: nowrap;
   }
   .aw-block-head a:hover {
@@ -630,13 +696,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-field-label {
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.5;
   }
   .ai-field-hint {
     margin: 0;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
   }
 
@@ -646,12 +712,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     min-height: 40px;
     padding: 9px 12px;
     border: 1px solid var(--aw-line-2);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     outline: 0;
     background: var(--aw-panel-2);
     color: var(--aw-text);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 1.6;
     transition: border-color var(--dur-1) var(--ease),
       box-shadow var(--dur-1) var(--ease);
@@ -699,10 +765,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     right: 8px;
     padding: 1px 5px;
     transform: translateY(-50%);
-    border-radius: 4px;
+    border-radius: var(--r-1);
     background: color-mix(in srgb, var(--aw-red) 10%, transparent);
     color: var(--aw-red);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     pointer-events: none;
   }
   .ai-row {
@@ -715,14 +781,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     overflow: hidden;
     color: var(--aw-dim);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
     text-overflow: ellipsis;
   }
   .ai-send-lang {
     margin: 0;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ai-send-lang[data-lang="en"] {
     color: var(--aw-accent-2);
@@ -744,11 +810,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     min-height: 28px;
     padding: 0 10px;
     border: 1px solid var(--aw-line-2);
-    border-radius: 5px;
+    border-radius: var(--r-1);
     background: var(--aw-panel-2);
     color: var(--aw-accent-2);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     cursor: pointer;
     transition: border-color var(--dur-1) var(--ease),
       color var(--dur-1) var(--ease);
@@ -765,7 +831,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-translate-hint {
     flex: 1 1 160px;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
   }
   .ai-translate-panel {
@@ -781,7 +847,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-translate-meta {
     color: var(--aw-dim);
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ai-link-btn {
     padding: 0 0 2px;
@@ -790,7 +856,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: none;
     color: var(--aw-accent-2);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     cursor: pointer;
   }
   .ai-link-btn:hover {
@@ -807,10 +873,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 4px;
     padding: 12px 14px;
     border: 1px dashed var(--aw-line-2);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     background: color-mix(in srgb, var(--aw-accent) 5%, transparent);
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
     text-align: center;
     cursor: pointer;
@@ -837,7 +903,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 60px;
     height: 60px;
     border: 1px solid var(--aw-line-2);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     object-fit: cover;
   }
   .ai-gallery-check {
@@ -845,7 +911,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     align-items: flex-start;
     gap: 8px;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
     cursor: pointer;
   }
@@ -868,7 +934,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-price {
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ai-price strong {
     margin: 0 1px;
@@ -880,7 +946,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-price-muted {
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .ai-btn-solid {
     display: inline-flex;
@@ -889,12 +955,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     min-height: 36px;
     padding: 0 16px;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     background: var(--aw-accent);
     box-shadow: none;
     color: var(--aw-accent-ink);
     font: inherit;
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 500;
     text-decoration: none;
     cursor: pointer;
@@ -913,7 +979,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     margin: 0;
     padding: 0 4px;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.6;
   }
 
@@ -940,12 +1006,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .aw-stage-head p {
     margin: 4px 0 0;
     color: var(--aw-dim);
-    font-size: 11px;
+    font-size: var(--text-2xs);
+  }
+  .aw-stage-links {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
   }
   .aw-stage-link {
     flex: 0 0 auto;
     color: var(--aw-accent-2);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-decoration: none;
   }
   .aw-stage-link:hover {
@@ -961,7 +1034,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 100%;
     min-height: clamp(430px, 46vw, 620px);
     border: 1px solid var(--aw-line);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     background-color: var(--aw-panel-2);
     background-image: linear-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px),
       linear-gradient(90deg, color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px),
@@ -1011,7 +1084,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-canvas-empty {
     color: var(--aw-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 1.6;
   }
 
@@ -1030,10 +1103,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     align-items: center;
     padding: 5px 10px;
     border: 1px solid color-mix(in srgb, var(--aw-accent) 38%, transparent);
-    border-radius: 999px;
+    border-radius: var(--r-1);
     background: color-mix(in srgb, var(--aw-accent) 9%, transparent);
     color: var(--aw-accent-2);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .aw-hero h2 {
     max-width: 18em;
@@ -1042,14 +1115,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     font-family: var(--font-display);
     font-size: clamp(26px, 3vw, 40px);
     font-weight: 700;
-    letter-spacing: -0.005em;
+    letter-spacing: var(--track-display);
     line-height: 1.3;
   }
   .aw-hero p {
     max-width: 40em;
     margin: 0;
     color: var(--aw-muted);
-    font-size: 12px;
+    font-size: var(--text-xs);
     line-height: 1.75;
   }
   .aw-flow {
@@ -1061,9 +1134,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .aw-flow span {
     padding: 7px 13px;
     border: 1px solid var(--aw-line-2);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
 
   .ai-result-strip {
@@ -1079,7 +1152,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 8px 18px;
     padding: 0 2px;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
   .aw-example {
     display: flex;
@@ -1094,21 +1167,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: var(--aw-panel-3);
   }
   .aw-example strong {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
   .aw-example p {
     margin: 4px 0 0;
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
     line-height: 1.5;
   }
   .aw-preview {
     flex: 0 0 auto;
     padding: 5px 10px;
     border: 1px solid var(--aw-line-2);
-    border-radius: 5px;
+    border-radius: var(--r-1);
     color: var(--aw-muted);
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
 
   .ai-history-section {
@@ -1120,7 +1193,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-stage-label {
     margin: 0;
     color: var(--aw-text);
-    font-size: 12px;
+    font-size: var(--text-xs);
     font-weight: 600;
   }
   .ai-history {
@@ -1164,7 +1237,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   @media (max-width: 520px) {
     .ai-shell {
       padding: 10px 10px 24px;
-      border-radius: 8px;
+      border-radius: var(--aw-radius);
     }
     .aw-brand-sub {
       max-width: 30em;
@@ -1224,6 +1297,160 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       font-size: 22px;
     }
   }
+
+  /* ---------- 配方 ---------- */
+  .aw-recipe {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid color-mix(in srgb, var(--aw-accent) 38%, transparent);
+    border-radius: var(--aw-radius);
+    background: color-mix(in srgb, var(--aw-accent) 7%, var(--aw-panel));
+  }
+  .aw-recipe img {
+    width: 54px;
+    height: 54px;
+    border-radius: var(--r-1);
+    object-fit: cover;
+  }
+  .aw-recipe-copy {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+  .aw-recipe-tag {
+    color: var(--aw-accent-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.08em;
+  }
+  .aw-recipe-copy strong {
+    overflow: hidden;
+    font-size: var(--text-xs);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .aw-recipe-copy p {
+    margin: 0;
+    color: var(--aw-muted);
+    font-size: var(--text-2xs);
+    line-height: 1.5;
+  }
+  .aw-recipe-close,
+  .aw-modal-x {
+    align-self: start;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--aw-muted);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .aw-recipe-close:hover,
+  .aw-modal-x:hover {
+    color: var(--aw-accent-2);
+  }
+
+  .aw-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+  }
+  .aw-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+  .aw-modal-card {
+    position: relative;
+    display: grid;
+    gap: 14px;
+    width: min(100%, 460px);
+    max-height: min(88vh, 720px);
+    overflow: auto;
+    padding: 18px;
+    border: 1px solid var(--aw-line-2);
+    border-radius: var(--aw-radius);
+    background: var(--aw-panel);
+    box-shadow: var(--shadow-pop);
+  }
+  .aw-modal-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .aw-modal-head strong {
+    font-size: 14px;
+  }
+  .aw-modal-head p {
+    margin: 4px 0 0;
+    color: var(--aw-muted);
+    font-size: var(--text-2xs);
+    line-height: 1.6;
+  }
+  .aw-modal-body {
+    display: grid;
+    gap: 12px;
+  }
+  .aw-share-preview {
+    width: 100%;
+    max-height: 240px;
+    border: 1px solid var(--aw-line);
+    border-radius: var(--aw-radius);
+    object-fit: contain;
+    background: var(--aw-panel-2);
+  }
+  .aw-share-field {
+    display: grid;
+    gap: 6px;
+  }
+  .aw-share-field span {
+    color: var(--aw-muted);
+    font-size: var(--text-2xs);
+  }
+  .aw-share-field input,
+  .aw-share-field textarea {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 11px;
+    border: 1px solid var(--aw-line-2);
+    border-radius: var(--aw-radius);
+    outline: 0;
+    background: var(--aw-panel-2);
+    color: var(--aw-text);
+    font: inherit;
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    resize: vertical;
+  }
+  .aw-share-field input:focus,
+  .aw-share-field textarea:focus {
+    border-color: var(--aw-accent);
+  }
+  .aw-share-status {
+    min-height: 1.4em;
+    margin: 0;
+    color: var(--aw-muted);
+    font-size: var(--text-2xs);
+  }
+  .aw-share-status[data-state="error"] {
+    color: var(--aw-red);
+  }
+  .aw-share-status[data-state="ok"] {
+    color: var(--aw-green, var(--aw-accent-2));
+  }
+  .aw-modal-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
 </style>
 
 <style is:global>
@@ -1263,7 +1490,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: none;
     color: var(--aw-muted);
     font: inherit;
-    font-size: 11px;
+    font-size: var(--text-2xs);
     text-decoration: none;
     cursor: pointer;
   }
@@ -1284,7 +1511,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     place-items: center;
     padding: 0;
     border: 1px solid var(--aw-line);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     background: var(--aw-panel-2);
     color: var(--aw-dim);
     font-family: var(--font-mono);
@@ -1318,7 +1545,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 68px;
     height: 68px;
     border: 1px solid var(--aw-line);
-    border-radius: 6px;
+    border-radius: var(--aw-radius);
     object-fit: cover;
     cursor: pointer;
     opacity: 0.82;
@@ -1352,6 +1579,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     meta: string;
     error: string;
     prompt: string;
+    /** 成功后服务端返回的任务 id，分享配方要用 */
+    jobId: string | null;
+    /** 已发布成的配方 id（本页去重与回显） */
+    recipeId: string | null;
   }
 
   const $ = (id: string) => document.getElementById(id);
@@ -1400,6 +1631,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const resultStrip = $("result-strip") as HTMLElement;
   const historyWrap = $("history-section") as HTMLElement;
   const historyEl = $("history") as HTMLElement;
+  const recipeBanner = $("recipe-banner") as HTMLElement;
+  const recipeBannerImg = $("recipe-banner-img") as HTMLImageElement;
+  const recipeBannerTitle = $("recipe-banner-title") as HTMLElement;
+  const recipeBannerClose = $("recipe-banner-close") as HTMLButtonElement;
+  const shareModal = $("share-modal") as HTMLElement;
+  const sharePreview = $("share-preview") as HTMLImageElement;
+  const shareTitleInput = $("share-title-input") as HTMLInputElement;
+  const shareDescInput = $("share-desc-input") as HTMLTextAreaElement;
+  const shareStatus = $("share-status") as HTMLElement;
+  const shareSubmit = $("share-submit") as HTMLButtonElement;
 
   const history: string[] = [];
   let balance: number | null = null;
@@ -1426,6 +1667,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let freeRemaining: number | null = null;
   // 累计上限：站长可以设「一个账号总共只能免费 N 张」，跨天不清零
   let freeTotalRemaining: number | null = null;
+  // 从配方广场带过来的配方：真正点生成时上报一次使用
+  let activeRecipeId: string | null = null;
+  // 分享弹窗当前对应的结果位
+  let shareSlot: BatchSlot | null = null;
+  let publishing = false;
 
   // 实际还能免费几张：每日剩余与累计剩余取小，累计未设上限时只看每日
   const freeLeftCount = () =>
@@ -1750,6 +1996,22 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         );
       });
       actions.appendChild(upload);
+
+      // 分享配方：只有带 jobId 的成功结果才能发布；已发布的给去广场的链接
+      if (slot.jobId) {
+        if (slot.recipeId) {
+          const view = document.createElement("a");
+          view.href = `/recipes/?id=${encodeURIComponent(slot.recipeId)}`;
+          view.textContent = "查看配方";
+          actions.appendChild(view);
+        } else {
+          const share = document.createElement("button");
+          share.type = "button";
+          share.textContent = "分享配方";
+          share.addEventListener("click", () => openShareModal(slot));
+          actions.appendChild(share);
+        }
+      }
     }
     resultMeta.append(text, actions);
   }
@@ -1987,6 +2249,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       setStatus("先选择一个模型。");
       return;
     }
+    // 配方使用计数：只在真正提交生成时记一次，刷新页面不算
+    if (activeRecipeId) {
+      const usedRecipe = activeRecipeId;
+      activeRecipeId = null;
+      void fetch(
+        `/api/ai-image/recipes/${encodeURIComponent(usedRecipe)}/use`,
+        { method: "POST", credentials: "same-origin" },
+      ).catch(() => undefined);
+    }
     // 先占位，翻译期间重复点击会被开头的 generating 判断挡掉
     generating = true;
     btn.disabled = true;
@@ -2029,6 +2300,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         meta: "",
         error: "",
         prompt,
+        jobId: null,
+        recipeId: null,
       };
       thumb.addEventListener("click", () => selectSlot(i));
       resultStrip.appendChild(thumb);
@@ -2075,6 +2348,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           }
           slot.state = "done";
           slot.url = payload.url;
+          slot.jobId = payload.jobId ?? null;
           // 把真实像素写进信息行：1K/2K 差别在文件里，页面上图片被 CSS 缩放，
           // 不写出来用户只能靠猜
           const pixels =
@@ -2166,6 +2440,153 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
   }
 
+  // ---------- 分享配方 ----------
+  function openShareModal(slot: BatchSlot) {
+    if (!slot.url || !slot.jobId) return;
+    shareSlot = slot;
+    sharePreview.src = slot.url;
+    shareTitleInput.value = slot.prompt.slice(0, 60);
+    shareDescInput.value = "";
+    shareStatus.textContent = "";
+    shareStatus.dataset.state = "";
+    shareSubmit.disabled = false;
+    shareSubmit.textContent = "发布配方";
+    shareModal.hidden = false;
+    shareTitleInput.focus();
+    shareTitleInput.select();
+  }
+
+  function closeShareModal() {
+    if (publishing) return;
+    shareModal.hidden = true;
+    shareSlot = null;
+  }
+
+  for (const el of document.querySelectorAll("[data-share-cancel]")) {
+    el.addEventListener("click", closeShareModal);
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !shareModal.hidden) closeShareModal();
+  });
+
+  shareSubmit.addEventListener("click", async () => {
+    const slot = shareSlot;
+    if (!slot?.jobId || publishing) return;
+    publishing = true;
+    shareSubmit.disabled = true;
+    shareSubmit.textContent = "发布中…";
+    shareStatus.dataset.state = "";
+    shareStatus.textContent = "正在发布…";
+    try {
+      const response = await fetch("/api/ai-image/recipes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          jobId: slot.jobId,
+          title: shareTitleInput.value.trim(),
+          description: shareDescInput.value.trim(),
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        id?: string;
+        recipeId?: string;
+        error?: string;
+        item?: { id?: string };
+      } | null;
+      if (!response.ok) {
+        if (response.status === 409 && payload?.recipeId) {
+          slot.recipeId = payload.recipeId;
+          shareModal.hidden = true;
+          shareSlot = null;
+          if (activeSlot === slot.index) renderMeta(slot);
+          setStatus("这张图已经分享过了，已标记为已发布。");
+          return;
+        }
+        shareStatus.dataset.state = "error";
+        shareStatus.textContent = payload?.error ?? "发布失败，请稍后重试。";
+        return;
+      }
+      slot.recipeId = payload?.id ?? payload?.item?.id ?? "shared";
+      shareModal.hidden = true;
+      shareSlot = null;
+      if (activeSlot === slot.index) renderMeta(slot);
+      setStatus("配方已发布到配方广场，其他人可以拿来创作。");
+    } catch {
+      shareStatus.dataset.state = "error";
+      shareStatus.textContent = "网络异常，发布失败。";
+    } finally {
+      publishing = false;
+      shareSubmit.disabled = false;
+      shareSubmit.textContent = "发布配方";
+    }
+  });
+
+  // ---------- 从配方广场载入 ----------
+  interface RecipePayload {
+    id: string;
+    title: string;
+    prompt: string;
+    englishPrompt: string | null;
+    quality: string;
+    aspectRatio: string;
+    providerId: string | null;
+    imageUrl: string;
+  }
+
+  async function applyRecipeFromQuery() {
+    const id = new URLSearchParams(window.location.search).get("recipe");
+    if (!id || !/^[a-zA-Z0-9-]{8,80}$/.test(id)) return;
+    try {
+      const response = await fetch(
+        `/api/ai-image/recipes/${encodeURIComponent(id)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      if (!response.ok) return;
+      const payload = (await response.json()) as { item?: RecipePayload };
+      const item = payload.item;
+      if (!item) return;
+      activeRecipeId = item.id;
+      promptInput.value = (item.prompt ?? "").slice(0, 800);
+      if (item.englishPrompt) {
+        englishInput.value = item.englishPrompt.slice(0, 1200);
+        englishEdited = true;
+        translatedSource = null;
+        translatePanel.hidden = false;
+      }
+      if (item.quality === "hd" || item.quality === "standard") {
+        qualitySelect.value = item.quality;
+      }
+      if (
+        item.aspectRatio &&
+        Array.from(ratioSelect.options).some(
+          (option) => option.value === item.aspectRatio,
+        )
+      ) {
+        ratioSelect.value = item.aspectRatio;
+      }
+      if (item.providerId && models.some((m) => m.id === item.providerId)) {
+        selectedModelId = item.providerId;
+        renderModels();
+      }
+      recipeBannerImg.src = item.imageUrl;
+      recipeBannerTitle.textContent = item.title;
+      recipeBanner.hidden = false;
+      renderPrice();
+      updateSendLang();
+      updateServiceBadge();
+      setStatus(`已载入配方《${item.title}》，提示词已填入，可直接点开始生成。`);
+    } catch {
+      // 配方加载失败不阻塞正常创作
+    }
+  }
+
+  recipeBannerClose.addEventListener("click", () => {
+    recipeBanner.hidden = true;
+    activeRecipeId = null;
+    setStatus(currentStatusMessage());
+  });
+
   // ---------- 初始化 ----------
   async function init() {
     const session = await fetch("/api/auth/get-session", {
@@ -2197,6 +2618,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       loginCard.hidden = false;
 
       await refreshService();
+      await applyRecipeFromQuery();
       return;
     }
     app.hidden = false;
@@ -2210,6 +2632,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .catch(() => undefined);
 
     await refreshService();
+    await applyRecipeFromQuery();
     updateSendLang();
     window.setInterval(() => void refreshService(), 30_000);
   }

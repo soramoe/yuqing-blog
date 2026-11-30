@@ -6,6 +6,7 @@ const navItems = [
   { href: "/blog/", label: "博客" },
   { href: "/gallery/", label: "图库" },
   { href: "/ai-image/", label: "AI 绘图" },
+  { href: "/recipes/", label: "AI 配方" },
   { href: "/relay/", label: "大模型AI" },
   { href: "/relay/docs/", label: "接口文档" },
   { href: "/stories/", label: "互动小说" },
@@ -290,9 +291,9 @@ const isActive = (href: string) => {
     min-width: 1.25rem;
     height: 1.25rem;
     padding: 0 0.3rem;
-    border-radius: 999px;
+    border-radius: var(--r-pill);
     background: var(--accent);
-    color: var(--on-accent, #fff);
+    color: var(--on-accent);
     font-size: 0.6875rem;
     font-weight: 700;
     line-height: 1.15;

@@ -1,0 +1,535 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/recipes.css";
+---
+
+<BaseLayout
+  title="AI 配方广场"
+  description="AI 绘图配方广场：别人调好的提示词、模型与参数，点开就能拿来创作。"
+  bodyClass="page-recipes"
+>
+  <div class="container recipes-shell">
+    <header class="recipes-head">
+      <p class="eyebrow">AI RECIPE LIBRARY</p>
+      <div class="recipes-title-row">
+        <h1>AI 配方广场</h1>
+        <a class="recipes-create" href="/ai-image/">去创作 →</a>
+      </div>
+      <p class="recipes-lede">
+        这里收录用户主动分享的 AI 绘图中配方：效果图、原始提示词、模型与参数都在。
+        点开任意一张，用「用这个配方创作」就能带着提示词回到生图页继续出图。
+      </p>
+    </header>
+
+    <div class="recipes-toolbar">
+      <div class="recipes-sorts" role="group" aria-label="配方排序">
+        <button
+          type="button"
+          class="recipes-sort is-active"
+          data-sort="new"
+          aria-pressed="true">最新</button>
+        <button
+          type="button"
+          class="recipes-sort"
+          data-sort="hot"
+          aria-pressed="false">最热</button>
+        <button
+          type="button"
+          class="recipes-sort"
+          data-sort="mine"
+          aria-pressed="false"
+          hidden>我的配方</button>
+      </div>
+      <span class="recipes-count" data-recipes-count></span>
+    </div>
+
+    <p class="recipes-status" data-recipes-status aria-live="polite">
+      正在加载配方…
+    </p>
+    <div class="recipes-grid" data-recipes-grid hidden></div>
+    <div class="recipes-empty" data-recipes-empty hidden>
+      还没有人分享配方。去 AI 绘图页生成一张，点结果下方的「分享配方」成为第一个。
+    </div>
+    <div class="recipes-more">
+      <button type="button" data-recipes-more hidden>加载更多</button>
+    </div>
+  </div>
+
+  <div class="recipe-modal" data-recipe-modal hidden>
+    <div class="recipe-modal-backdrop" data-recipe-close></div>
+    <div
+      class="recipe-modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="recipe-modal-title">
+      <button
+        type="button"
+        class="recipe-modal-x"
+        data-recipe-close
+        aria-label="关闭">×</button>
+      <div class="recipe-modal-media">
+        <img data-detail-image alt="配方效果图" />
+      </div>
+      <div class="recipe-modal-body">
+        <p class="eyebrow" data-detail-eyebrow>AI RECIPE</p>
+        <h2 id="recipe-modal-title" data-detail-title></h2>
+        <p class="recipe-modal-desc" data-detail-desc hidden></p>
+        <div class="recipe-chips" data-detail-chips></div>
+
+        <div class="recipe-prompt-head">
+          <span>提示词</span>
+          <button type="button" data-copy-prompt>复制提示词</button>
+        </div>
+        <pre class="recipe-prompt" data-detail-prompt></pre>
+
+        <div data-detail-english-wrap hidden>
+          <div class="recipe-prompt-head">
+            <span>英文提示词</span>
+            <button type="button" data-copy-english>复制英文</button>
+          </div>
+          <pre class="recipe-prompt recipe-prompt-en" data-detail-english></pre>
+        </div>
+
+        <p class="recipe-modal-meta" data-detail-meta></p>
+
+        <div class="recipe-modal-actions">
+          <a class="recipes-primary" data-detail-use href="/ai-image/">
+            用这个配方创作
+          </a>
+          <button type="button" class="recipes-danger" data-detail-delete hidden>
+            删除配方
+          </button>
+        </div>
+        <p class="recipe-modal-status" data-detail-status aria-live="polite"></p>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  interface RecipeItem {
+    id: string;
+    title: string;
+    description: string;
+    prompt: string;
+    englishPrompt: string | null;
+    negativePrompt: string;
+    providerName: string;
+    model: string;
+    quality: "standard" | "hd";
+    aspectRatio: string;
+    width: number;
+    height: number;
+    useCount: number;
+    createdAt: number;
+    imageUrl: string;
+    author: { id: string; name: string; image: string | null };
+    isOwner: boolean;
+  }
+
+  interface ListPayload {
+    items?: RecipeItem[];
+    page?: number;
+    pageSize?: number;
+    total?: number;
+    error?: string;
+  }
+
+  const statusEl = document.querySelector<HTMLElement>("[data-recipes-status]")!;
+  const gridEl = document.querySelector<HTMLElement>("[data-recipes-grid]")!;
+  const emptyEl = document.querySelector<HTMLElement>("[data-recipes-empty]")!;
+  const countEl = document.querySelector<HTMLElement>("[data-recipes-count]")!;
+  const moreBtn = document.querySelector<HTMLButtonElement>("[data-recipes-more]")!;
+  const sortButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-sort]"),
+  );
+  const mineBtn = document.querySelector<HTMLButtonElement>('[data-sort="mine"]')!;
+
+  const modal = document.querySelector<HTMLElement>("[data-recipe-modal]")!;
+  const detailImage = document.querySelector<HTMLImageElement>("[data-detail-image]")!;
+  const detailTitle = document.querySelector<HTMLElement>("[data-detail-title]")!;
+  const detailDesc = document.querySelector<HTMLElement>("[data-detail-desc]")!;
+  const detailChips = document.querySelector<HTMLElement>("[data-detail-chips]")!;
+  const detailPrompt = document.querySelector<HTMLElement>("[data-detail-prompt]")!;
+  const detailEnglishWrap = document.querySelector<HTMLElement>(
+    "[data-detail-english-wrap]",
+  )!;
+  const detailEnglish = document.querySelector<HTMLElement>("[data-detail-english]")!;
+  const detailMeta = document.querySelector<HTMLElement>("[data-detail-meta]")!;
+  const detailUse = document.querySelector<HTMLAnchorElement>("[data-detail-use]")!;
+  const detailDelete = document.querySelector<HTMLButtonElement>("[data-detail-delete]")!;
+  const detailStatus = document.querySelector<HTMLElement>("[data-detail-status]")!;
+  const copyPromptBtn = document.querySelector<HTMLButtonElement>("[data-copy-prompt]")!;
+  const copyEnglishBtn = document.querySelector<HTMLButtonElement>("[data-copy-english]")!;
+
+  const state = {
+    sort: "new" as "new" | "hot",
+    mine: false,
+    page: 1,
+    total: 0,
+    items: [] as RecipeItem[],
+    detail: null as RecipeItem | null,
+    loading: false,
+  };
+
+  function say(message: string, error = false) {
+    statusEl.hidden = false;
+    statusEl.dataset.state = error ? "error" : "";
+    statusEl.textContent = message;
+  }
+
+  function clearSay() {
+    statusEl.hidden = true;
+    statusEl.textContent = "";
+    statusEl.dataset.state = "";
+  }
+
+  function formatDate(ms: number) {
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleDateString("zh-CN", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+  }
+
+  function paramsOf(item: RecipeItem) {
+    const chips = [
+      item.quality === "hd" ? "2K 高清" : "1K 标准",
+      item.aspectRatio,
+    ];
+    if (item.providerName || item.model) {
+      chips.push(item.providerName || item.model);
+    }
+    if (item.width && item.height) chips.push(`${item.width}×${item.height}`);
+    return chips;
+  }
+
+  function buildCard(item: RecipeItem): HTMLAnchorElement {
+    const card = document.createElement("a");
+    card.className = "recipe-card";
+    card.href = `/recipes/?id=${encodeURIComponent(item.id)}`;
+    card.dataset.id = item.id;
+
+    const media = document.createElement("span");
+    media.className = "recipe-card-media";
+    if (item.width && item.height) {
+      media.style.aspectRatio = `${item.width} / ${item.height}`;
+    }
+    const img = document.createElement("img");
+    img.src = item.imageUrl;
+    img.alt = item.title;
+    img.loading = "lazy";
+    media.appendChild(img);
+    card.appendChild(media);
+
+    const body = document.createElement("span");
+    body.className = "recipe-card-body";
+
+    const title = document.createElement("span");
+    title.className = "recipe-card-title";
+    title.textContent = item.title;
+    body.appendChild(title);
+
+    const prompt = document.createElement("span");
+    prompt.className = "recipe-card-prompt";
+    prompt.textContent = item.prompt;
+    body.appendChild(prompt);
+
+    const foot = document.createElement("span");
+    foot.className = "recipe-card-foot";
+    const author = document.createElement("span");
+    author.className = "recipe-card-author";
+    author.textContent = item.author.name;
+    const uses = document.createElement("span");
+    uses.textContent = `${item.useCount} 次创作`;
+    foot.append(author, uses);
+    body.appendChild(foot);
+
+    card.appendChild(body);
+    card.addEventListener("click", (event) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+      event.preventDefault();
+      void openDetail(item.id);
+    });
+    return card;
+  }
+
+  function renderList(reset: boolean) {
+    if (reset) gridEl.replaceChildren();
+    for (const item of state.items) {
+      if (gridEl.querySelector(`[data-id="${CSS.escape(item.id)}"]`)) continue;
+      gridEl.appendChild(buildCard(item));
+    }
+    const hasItems = state.items.length > 0;
+    gridEl.hidden = !hasItems;
+    emptyEl.hidden = hasItems || state.loading;
+    countEl.textContent = hasItems ? `共 ${state.total} 个配方` : "";
+    moreBtn.hidden = state.items.length >= state.total || !hasItems;
+    moreBtn.disabled = false;
+    moreBtn.textContent = "加载更多";
+  }
+
+  async function loadList(reset: boolean) {
+    if (state.loading) return;
+    state.loading = true;
+    if (reset) {
+      state.page = 1;
+      emptyEl.hidden = true;
+      moreBtn.hidden = true;
+      say("正在加载配方…");
+    } else {
+      moreBtn.disabled = true;
+      moreBtn.textContent = "加载中…";
+    }
+    const query = new URLSearchParams({
+      sort: state.sort,
+      page: String(state.page),
+    });
+    if (state.mine) query.set("mine", "1");
+    try {
+      const response = await fetch(`/api/ai-image/recipes?${query}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.status === 401 && state.mine) {
+        state.mine = false;
+        mineBtn.classList.remove("is-active");
+        mineBtn.setAttribute("aria-pressed", "false");
+        state.loading = false;
+        void loadList(true);
+        return;
+      }
+      const payload = (await response.json().catch(() => null)) as
+        | ListPayload
+        | null;
+      if (!response.ok) {
+        say(payload?.error ?? "配方列表加载失败，请稍后重试。", true);
+        emptyEl.hidden = state.items.length > 0;
+        return;
+      }
+      clearSay();
+      state.total = Number(payload?.total ?? 0);
+      const items = payload?.items ?? [];
+      state.items = reset ? items : [...state.items, ...items];
+      renderList(reset);
+    } catch {
+      say("网络异常，配方列表加载失败。", true);
+    } finally {
+      state.loading = false;
+      moreBtn.disabled = false;
+    }
+  }
+
+  function setSort(next: "new" | "hot" | "mine") {
+    if (next === "mine") {
+      state.mine = !state.mine;
+      state.sort = "new";
+      mineBtn.classList.toggle("is-active", state.mine);
+      mineBtn.setAttribute("aria-pressed", String(state.mine));
+      for (const button of sortButtons) {
+        if (button.dataset.sort === "mine") continue;
+        const active = button.dataset.sort === state.sort;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      }
+    } else {
+      state.mine = false;
+      mineBtn.classList.remove("is-active");
+      mineBtn.setAttribute("aria-pressed", "false");
+      state.sort = next;
+      for (const button of sortButtons) {
+        if (button.dataset.sort === "mine") continue;
+        const active = button.dataset.sort === next;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-pressed", String(active));
+      }
+    }
+    void loadList(true);
+  }
+
+  for (const button of sortButtons) {
+    button.addEventListener("click", () => {
+      setSort(button.dataset.sort as "new" | "hot" | "mine");
+    });
+  }
+
+  moreBtn.addEventListener("click", () => {
+    state.page += 1;
+    void loadList(false);
+  });
+
+  // ---------- 详情 ----------
+  function setDetail(item: RecipeItem) {
+    state.detail = item;
+    detailImage.src = item.imageUrl;
+    detailImage.alt = item.title;
+    detailTitle.textContent = item.title;
+    detailDesc.hidden = !item.description;
+    detailDesc.textContent = item.description;
+    detailChips.replaceChildren();
+    for (const chip of paramsOf(item)) {
+      const span = document.createElement("span");
+      span.className = "recipe-chip";
+      span.textContent = chip;
+      detailChips.appendChild(span);
+    }
+    detailPrompt.textContent = item.prompt;
+    const english = item.englishPrompt?.trim() ?? "";
+    detailEnglishWrap.hidden = !english;
+    detailEnglish.textContent = english;
+    detailMeta.textContent = [
+      `by ${item.author.name}`,
+      formatDate(item.createdAt),
+      `${item.useCount} 次创作`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    detailUse.href = `/ai-image/?recipe=${encodeURIComponent(item.id)}`;
+    detailDelete.hidden = !item.isOwner;
+    detailDelete.disabled = false;
+    detailDelete.textContent = "删除配方";
+    detailStatus.textContent = "";
+    detailStatus.dataset.state = "";
+  }
+
+  function openModal() {
+    modal.hidden = false;
+    document.documentElement.style.overflow = "hidden";
+  }
+
+  function closeModal(pushStateValue = true) {
+    modal.hidden = true;
+    state.detail = null;
+    document.documentElement.style.overflow = "";
+    if (!pushStateValue) return;
+    if (new URLSearchParams(window.location.search).has("id")) {
+      window.history.replaceState({}, "", "/recipes/");
+    }
+  }
+
+  async function openDetail(id: string, updateUrl = true) {
+    try {
+      const response = await fetch(
+        `/api/ai-image/recipes/${encodeURIComponent(id)}`,
+        { headers: { Accept: "application/json" } },
+      );
+      const payload = (await response.json().catch(() => null)) as
+        | { item?: RecipeItem; error?: string }
+        | null;
+      if (!response.ok || !payload?.item) {
+        say(payload?.error ?? "配方不存在或已被删除。", true);
+        return;
+      }
+      setDetail(payload.item);
+      openModal();
+      if (updateUrl) {
+        window.history.pushState(
+          { recipe: id },
+          "",
+          `/recipes/?id=${encodeURIComponent(id)}`,
+        );
+      }
+    } catch {
+      say("网络异常，无法打开配方。", true);
+    }
+  }
+
+  for (const el of document.querySelectorAll("[data-recipe-close]")) {
+    el.addEventListener("click", () => closeModal());
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modal.hidden) closeModal();
+  });
+  window.addEventListener("popstate", () => {
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) {
+      void openDetail(id, false);
+    } else if (!modal.hidden) {
+      closeModal(false);
+    }
+  });
+
+  async function copyText(text: string, button: HTMLButtonElement) {
+    const original = button.textContent ?? "";
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = "已复制";
+    } catch {
+      button.textContent = "复制失败";
+    }
+    window.setTimeout(() => {
+      button.textContent = original;
+    }, 1600);
+  }
+
+  copyPromptBtn.addEventListener("click", () => {
+    if (state.detail) void copyText(state.detail.prompt, copyPromptBtn);
+  });
+  copyEnglishBtn.addEventListener("click", () => {
+    const english = state.detail?.englishPrompt ?? "";
+    if (english) void copyText(english, copyEnglishBtn);
+  });
+
+  detailDelete.addEventListener("click", async () => {
+    const item = state.detail;
+    if (!item || !item.isOwner) return;
+    if (!window.confirm("删除后配方会从广场消失，无法恢复。确认删除？")) return;
+    detailDelete.disabled = true;
+    detailDelete.textContent = "删除中…";
+    detailStatus.textContent = "";
+    detailStatus.dataset.state = "";
+    try {
+      const response = await fetch(
+        `/api/ai-image/recipes/${encodeURIComponent(item.id)}`,
+        { method: "DELETE", credentials: "same-origin" },
+      );
+      if (!response.ok && response.status !== 204) {
+        const payload = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        throw new Error(payload?.error ?? "删除失败");
+      }
+      closeModal();
+      state.items = state.items.filter((row) => row.id !== item.id);
+      state.total = Math.max(0, state.total - 1);
+      renderList(true);
+      if (!state.items.length) emptyEl.hidden = false;
+    } catch (error) {
+      detailDelete.disabled = false;
+      detailDelete.textContent = "删除配方";
+      detailStatus.dataset.state = "error";
+      detailStatus.textContent =
+        error instanceof Error ? error.message : "删除失败，请稍后重试。";
+    }
+  });
+
+  // ---------- 初始化 ----------
+  async function init() {
+    const session = await fetch("/api/auth/get-session", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .catch(() => null);
+    if (session?.user) mineBtn.hidden = false;
+
+    await loadList(true);
+
+    const id = new URLSearchParams(window.location.search).get("id");
+    if (id) {
+      await openDetail(id, false);
+    }
+  }
+
+  void init();
+</script>
