@@ -60,6 +60,18 @@ export async function sendOtpEmail(env: EmailEnv, input: OtpEmail) {
   });
 
   if (!response.ok) {
-    throw new Error(`Email delivery failed with status ${response.status}.`);
+    // 把 Resend 的响应体带出来：状态码本身分不清 key 失效（401）、
+    // 域名未验证（403）还是参数错误（422），排查时全靠这句话。
+    let detail = "";
+    try {
+      detail = (await response.text()).slice(0, 500).trim();
+    } catch {
+      // 读不到响应体就只报状态码
+    }
+    throw new Error(
+      detail
+        ? `Email delivery failed with status ${response.status}: ${detail}`
+        : `Email delivery failed with status ${response.status}.`,
+    );
   }
 }
