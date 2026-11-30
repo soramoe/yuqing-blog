@@ -22,7 +22,7 @@ import { SITE } from "../site.config";
       </div>
       <div class="rl-head-actions">
         <a class="rl-btn" href="/relay/docs/">接入文档</a>
-        <a class="rl-btn rl-btn-primary" href="/account/">创建密钥</a>
+        <a class="rl-btn rl-btn-primary" href="/account/" data-rl-key-cta>创建密钥</a>
       </div>
     </header>
 
@@ -31,14 +31,15 @@ import { SITE } from "../site.config";
       <p data-rl-closed-copy>功能暂未开启，请留意公告。</p>
     </div>
 
-    <p class="rl-status" data-rl-status aria-live="polite">正在读取账户…</p>
+    <p class="rl-status" data-rl-status aria-live="polite">正在读取模型价目…</p>
 
     <div class="rl-denied" data-rl-denied hidden>
       <p class="eyebrow">SIGN IN REQUIRED</p>
-      <strong>登录后才能查看用量</strong>
-      <p>密钥在账户中心创建，绑定在账号上，余额与用量也需要登录查看。</p>
+      <strong>登录后才能查看余额与用量</strong>
+      <p>价目表无需登录即可查看；密钥、余额与调用记录绑定在账号上，登录后可见。</p>
       <div class="rl-denied-actions">
         <a class="rl-btn rl-btn-primary" href="/login/?next=%2Faccount%2F">去登录</a>
+        <a class="rl-btn" href="/relay/docs/">先看接口文档</a>
       </div>
     </div>
 
@@ -49,23 +50,26 @@ import { SITE } from "../site.config";
         <span class="rl-stat">今日消耗<strong data-rl-today>0</strong></span>
         <span class="rl-stat">累计调用<strong data-rl-total>0</strong></span>
       </div>
-
-      <section class="rl-section" aria-labelledby="rl-price-title">
-        <div class="rl-section-head">
-          <div>
-            <p class="eyebrow">01 / PRICING</p>
-            <h2 id="rl-price-title">价目表</h2>
-          </div>
-          <span class="rl-note">单位：元 / 百万 tokens · 成功率为近 7 天</span>
-        </div>
-        <div data-rl-models></div>
-      </section>
-
-      <p class="rl-doc-hint">
-        密钥创建与调用记录都在
-        <a href="/account/">账户中心 · 接口调用</a>，这里只保留价目与用量概览。
-      </p>
     </div>
+
+    <section class="rl-section" aria-labelledby="rl-price-title">
+      <div class="rl-section-head">
+        <div>
+          <p class="eyebrow">01 / PRICING</p>
+          <h2 id="rl-price-title">价目表</h2>
+        </div>
+        <span class="rl-note">单位：元 / 百万 tokens · 成功率为近 7 天</span>
+      </div>
+      <div data-rl-models>
+        <p class="rl-empty">正在读取上架模型…</p>
+      </div>
+    </section>
+
+    <p class="rl-doc-hint">
+      密钥创建与调用记录都在
+      <a href="/account/">账户中心 · 接口调用</a>，这里只保留价目与用量概览。
+      接口写法见 <a href="/relay/docs/">接入文档</a>。
+    </p>
   </div>
 
   <script>
@@ -118,6 +122,7 @@ import { SITE } from "../site.config";
     const modelsBox = document.querySelector<HTMLElement>("[data-rl-models]");
     const closedBox = document.querySelector<HTMLElement>("[data-rl-closed]");
     const closedCopy = document.querySelector<HTMLElement>("[data-rl-closed-copy]");
+    const keyCta = document.querySelector<HTMLAnchorElement>("[data-rl-key-cta]");
 
     const el = <K extends keyof HTMLElementTagNameMap>(
       tag: K,
@@ -264,6 +269,11 @@ import { SITE } from "../site.config";
     };
 
     const load = async () => {
+      // 价目表是公开的：未登录也先把上架模型渲染出来，登录只决定「余额 / 用量」可不可见
+      const pricesTask = api<{ models: PriceItem[] }>("/api/relay/models")
+        .then((payload) => renderPrices(payload.models ?? []))
+        .catch(() => renderPrices([]));
+
       // 总开关：关掉时先在页头挂一条提示，价目照常展示
       try {
         const status = await api<{ enabled: boolean; notice: string }>(
@@ -296,21 +306,23 @@ import { SITE } from "../site.config";
         setStatus("");
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {
+          // 游客：价目照常，只藏用量
           if (content) content.hidden = true;
           if (denied) denied.hidden = false;
+          if (keyCta) {
+            keyCta.href = "/login/?next=%2Faccount%2F";
+            keyCta.textContent = "登录后创建密钥";
+          }
           setStatus("");
-          return;
+        } else {
+          setStatus(
+            error instanceof Error ? error.message : "加载失败，请稍后重试。",
+            "error",
+          );
         }
-        setStatus(error instanceof Error ? error.message : "加载失败，请稍后重试。", "error");
-        return;
       }
 
-      try {
-        const payload = await api<{ models: PriceItem[] }>("/api/relay/models");
-        renderPrices(payload.models ?? []);
-      } catch {
-        renderPrices([]);
-      }
+      await pricesTask;
     };
 
     void load();

@@ -282,7 +282,7 @@ padding: 20px 22px;
 ```
 main.ai-shell.container
 ├─ header.ai-head                 eyebrow / h1 / deck，底边 strong-border
-├─ div#login-card.ai-login        未登录才显示（JS 控制 hidden）
+├─ div#login-card.ai-login        未登录才显示（与 #app 同屏的一条预览提示，JS 控制 hidden）
 └─ div#app
    ├─ div.ai-rail                 左：服务灯；右：余额 · 免费额度 · 历史入口
    └─ div.ai-layout               392px + 1fr
@@ -314,7 +314,7 @@ main.ai-shell.container
 ### 6.3 已知取舍
 
 - 服务灯文字里的 `●` 来自 JS 字符串，所以不要再用 CSS `::before` 加点，会变成两个点。
-- 未登录时 `#status` 被 JS 隐藏，`#app` 不渲染内容——本地 `astro dev` 下 `/api/*` 一律 502，页面会停在登录卡。要看登录态版式，用 §8 的注入脚本。
+- 未登录不再是「一张登录卡挡住整页」：`#app` 照常渲染（模型、参数、画布都能看），`#login-card` 退化为页头下方一条横向提示（标题「未登录 · 预览模式」），主按钮文案改为「登录后开始生成」，点击与提交都跳 `/login/?next=%2Fai-image%2F`。本地 `astro dev` 下 `/api/*` 一律 502，游客态会停在「模型尚未完成配置」的空下拉，属正常。
 - `.ai-shell [hidden] { display: none !important }` 是必需的：下面大量 `display: inline-flex/grid` 的类会压过浏览器默认的 `[hidden]`。
 
 ---

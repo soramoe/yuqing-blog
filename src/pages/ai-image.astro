@@ -18,12 +18,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </header>
 
     <div id="login-card" class="ai-login" hidden>
-      <h2>登录后才能使用</h2>
+      <h2>未登录 · 预览模式</h2>
       <p class="ai-login-hint" id="login-hint">
-        生图消耗积分，只有登录用户可以画。登录后每天签到还能攒积分。
+        模型、参数和画布都可以先随便看；点「开始生成」时会先请登录。生图消耗积分，登录用户每天还有免费额度。
       </p>
       <div class="ai-actions">
-        <a class="ai-btn-solid" href="/login/">去登录</a>
+        <a class="ai-btn-solid" href="/login/?next=%2Fai-image%2F">去登录</a>
         <a class="text-link" href="/points/">了解积分 <span aria-hidden="true">→</span></a>
       </div>
     </div>
@@ -645,33 +645,38 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     line-height: 1.6;
   }
 
-  /* ---------- 登录卡 ---------- */
+  /* ---------- 登录提示条（游客模式：页面照常展示，生成才要登录） ---------- */
   .ai-login {
-    display: grid;
-    gap: 10px;
-    max-width: 560px;
-    margin-top: 28px;
-    padding: 24px 26px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin-top: 20px;
+    padding: 12px 18px;
     border: 1px solid var(--rule-2);
+    border-left: 2px solid var(--amber);
     background: color-mix(in srgb, var(--bg-2) 55%, transparent);
   }
   .ai-login h2 {
     margin: 0;
-    font-size: var(--fs-xl);
-    line-height: 1.3;
+    font-size: var(--fs-m);
+    font-weight: var(--w-medium);
+    letter-spacing: 0.02em;
+    white-space: nowrap;
   }
   .ai-login-hint {
+    flex: 1 1 320px;
     margin: 0;
-    color: var(--muted);
-    font-size: var(--fs-m);
-    line-height: 1.75;
+    color: var(--ink-2);
+    font-size: var(--text-xs);
+    line-height: 1.7;
   }
   .ai-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 20px;
-    margin-top: 6px;
+    gap: 8px 18px;
+    margin-left: auto;
   }
 
   /* ---------- 右：舞台 ---------- */
@@ -950,6 +955,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   const $ = (id: string) => document.getElementById(id);
+  /** 游客点了要花钱的动作：带去登录，登录后回到生图页 */
+  const goLogin = () => {
+    window.location.href = "/login/?next=%2Fai-image%2F";
+  };
   const loginCard = $("login-card") as HTMLElement;
   const loginHint = $("login-hint") as HTMLElement;
   const freeChip = $("free-chip") as HTMLElement;
@@ -1000,6 +1009,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let selectedModelId: string | null = null;
   // 总开关状态，服务灯要跟着它显示「生图未开放」
   let serviceEnabled = true;
+  // 游客模式：页面照常展示（可看模型与参数），生成 / 翻译时才要求登录
+  let guest = false;
   let refDataUrl: string | null = null;
   let generating = false;
   let genTimer: number | undefined;
@@ -1170,6 +1181,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   // 状态灯下方的提示语，同样只描述当前选中的模型
   function currentStatusMessage() {
     if (!serviceEnabled) return "站长暂时关闭了生图功能。";
+    if (guest) return "当前为预览模式：模型与参数可以先看，开始生成需要登录。";
     if (!models.length) return "模型尚未完成配置，请联系站长。";
     if (!models.some((m) => m.status !== "unconfigured")) {
       return "模型尚未完成配置，请联系站长。";
@@ -1199,6 +1211,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     if (!generating) setStatus(currentStatusMessage());
     // 切到英文优先的模型时，有描述就顺手翻一次，省一次点击
     if (
+      !guest &&
       currentModel()?.prefersEnglish &&
       !englishInput.value.trim() &&
       promptInput.value.trim().length >= 6
@@ -1487,6 +1500,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   async function requestTranslation(): Promise<boolean> {
+    // 翻译也是要花钱的接口：游客直接送去登录，回来还落在这一页
+    if (guest) {
+      goLogin();
+      return false;
+    }
     const prompt = promptInput.value.trim();
     if (prompt.length < 6) {
       showTranslateHint("先写主体描述（至少 6 个字），再翻译。");
@@ -1555,6 +1573,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   // ---------- 批量生成 ----------
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (guest) {
+      goLogin();
+      return;
+    }
     if (generating) return;
     const prompt = promptInput.value.trim();
     if (prompt.length < 6) {
@@ -1754,8 +1776,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       .catch(() => null);
 
     if (!session?.user) {
-      // 未登录只显示登录卡：免费试用只发给登录用户，页面不放开任何生图控件。
-      // 还是要问一次配置，好把「登录后能免费几张」写进提示。
+      // 游客模式：整页照常展示（模型、参数、画布都能看），只有「用」的时候才要登录。
+      // 生成按钮改成登录入口，其余控件保持可用，用户先试排版再决定注册。
+      guest = true;
+      app.hidden = false;
+      btn.textContent = "登录后开始生成";
+
       const config = await fetch("/api/ai-image/generate", {
         headers: { Accept: "application/json" },
       })
@@ -1766,10 +1792,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         | undefined;
       if (freeTrial?.enabled) {
         const limit = Math.max(1, Number(freeTrial.dailyLimit ?? 1));
-        loginHint.textContent = `登录后每天可免费生成 ${limit} 张 1K 标准图，用完再按积分计费。`;
+        loginHint.textContent = `模型与参数可以先看；登录后每天免费生成 ${limit} 张 1K 标准图，用完再按积分计费。`;
       }
       loginCard.hidden = false;
-      statusEl.hidden = true;
+
+      await refreshService();
       return;
     }
     app.hidden = false;
