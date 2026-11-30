@@ -43,6 +43,7 @@ import "../../styles/admin-relay.css";
       <div class="rt-rail">
         <span class="rt-stat">渠道<strong data-rt-stat-channels>0</strong></span>
         <span class="rt-stat">已上架模型<strong data-rt-stat-models>0</strong></span>
+        <span class="rt-stat">服务状态<strong data-rt-stat-switch>—</strong></span>
         <span class="rt-stat">今日消耗<strong data-rt-stat-today>0</strong></span>
         <span class="rt-stat">累计请求<strong data-rt-stat-requests>0</strong></span>
       </div>
@@ -54,6 +55,41 @@ import "../../styles/admin-relay.css";
             <h2 id="rt-overview-title">运营总览</h2>
           </div>
           <span class="rt-note" data-rt-stats-time>正在读取统计…</span>
+        </div>
+
+        <div class="rt-switch" data-rt-switch>
+          <div class="rt-switch-head">
+            <div>
+              <p class="rt-switch-kicker">SERVICE SWITCH</p>
+              <h3>大模型 AI 服务</h3>
+              <p class="rt-switch-copy">
+                关闭后用户不能再创建密钥，<code>/v1</code> 全部端点返回 503；已发出的密钥不会被删除，
+                重新打开即可继续使用。用户端会显示下面的提示语。
+              </p>
+            </div>
+            <div class="rt-switch-side">
+              <span class="rt-switch-badge" data-rt-switch-badge data-state="off">读取中</span>
+              <label class="rt-toggle">
+                <input type="checkbox" data-rt-switch-input />
+                <span class="rt-toggle-track"><span class="rt-toggle-thumb"></span></span>
+                <span class="rt-toggle-text" data-rt-switch-text>开启</span>
+              </label>
+            </div>
+          </div>
+          <div class="rt-switch-foot">
+            <label class="rt-field rt-switch-notice">
+              <span>关闭时给用户看的提示语（最多 100 字）</span>
+              <input
+                data-rt-switch-notice
+                maxlength="100"
+                placeholder="功能暂未开启，请留意公告。"
+              />
+            </label>
+            <button class="rt-btn rt-btn-primary" type="button" data-rt-switch-save>
+              保存开关
+            </button>
+            <span class="rt-note" data-rt-switch-time></span>
+          </div>
         </div>
 
         <div class="rt-kpis" data-rt-kpis></div>
@@ -289,6 +325,13 @@ import "../../styles/admin-relay.css";
     const channelSubmit = document.querySelector<HTMLButtonElement>(
       "[data-rt-channel-submit]",
     );
+    const switchCard = document.querySelector<HTMLElement>("[data-rt-switch]");
+    const switchInput = document.querySelector<HTMLInputElement>("[data-rt-switch-input]");
+    const switchText = document.querySelector<HTMLElement>("[data-rt-switch-text]");
+    const switchBadge = document.querySelector<HTMLElement>("[data-rt-switch-badge]");
+    const switchNotice = document.querySelector<HTMLInputElement>("[data-rt-switch-notice]");
+    const switchSave = document.querySelector<HTMLButtonElement>("[data-rt-switch-save]");
+    const switchTime = document.querySelector<HTMLElement>("[data-rt-switch-time]");
 
     const setStatus = (
       message = "",
@@ -662,8 +705,87 @@ import "../../styles/admin-relay.css";
       channelStatsBox.append(wrap);
     };
 
-    const loadStats = async () => {
+    /** 总开关：卡片、顶部状态、市面提示语一起刷新 */
+    const renderSwitch = (data: {
+      enabled: boolean;
+      notice: string;
+      updatedAt: number;
+    }) => {
+      if (switchInput) switchInput.checked = data.enabled;
+      if (switchNotice && document.activeElement !== switchNotice) {
+        switchNotice.value = data.notice;
+      }
+      if (switchText) switchText.textContent = data.enabled ? "开启" : "关闭";
+      if (switchBadge) {
+        switchBadge.textContent = data.enabled ? "已开启" : "已关闭";
+        switchBadge.dataset.state = data.enabled ? "on" : "off";
+      }
+      if (switchCard) switchCard.dataset.state = data.enabled ? "on" : "off";
+      setStat("[data-rt-stat-switch]", data.enabled ? "运行中" : "已关闭");
+      if (switchTime) {
+        switchTime.textContent = data.updatedAt
+          ? `上次修改：${formatTime(data.updatedAt)}`
+          : "还没有修改过，默认开启";
+      }
+    };
+
+    const loadSwitch = async () => {
       try {
+        renderSwitch(
+          await api<{ enabled: boolean; notice: string; updatedAt: number }>(
+            "/api/admin/relay/settings",
+          ),
+        );
+      } catch {
+        if (switchBadge) {
+          switchBadge.textContent = "读取失败";
+          switchBadge.dataset.state = "off";
+        }
+        if (switchTime) switchTime.textContent = "开关状态读取失败，刷新页面重试";
+      }
+    };
+
+    switchInput?.addEventListener("change", () => {
+      if (switchText) switchText.textContent = switchInput.checked ? "开启" : "关闭";
+    });
+
+    switchSave?.addEventListener("click", async () => {
+      if (!switchInput) return;
+      const next = switchInput.checked;
+      if (
+        !next &&
+        !window.confirm(
+          "关闭后用户无法创建密钥，/v1 调用也会返回 503（老密钥保留）。确定关闭？",
+        )
+      ) {
+        return;
+      }
+      switchSave.disabled = true;
+      switchSave.textContent = "保存中…";
+      try {
+        renderSwitch(
+          await api<{ enabled: boolean; notice: string; updatedAt: number }>(
+            "/api/admin/relay/settings",
+            {
+              method: "PATCH",
+              body: JSON.stringify({
+                enabled: next,
+                notice: switchNotice?.value ?? "",
+              }),
+            },
+          ),
+        );
+        setStatus(next ? "大模型 AI 已开启。" : "大模型 AI 已关闭，用户端会显示提示语。", "success");
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "开关保存失败。", "error");
+        await loadSwitch();
+      } finally {
+        switchSave.disabled = false;
+        switchSave.textContent = "保存开关";
+      }
+    });
+
+    const loadStats = async () => {      try {
         const stats = await api<StatsPayload>("/api/admin/relay/stats");
         renderKpis(stats);
         renderTrend(stats);
@@ -924,6 +1046,7 @@ import "../../styles/admin-relay.css";
         setStat("[data-rt-stat-requests]", String(payload.stats?.requests ?? 0));
 
         renderChannels();
+        await loadSwitch();
         await loadStats();
         await loadModels();
         setStatus("");

@@ -577,3 +577,29 @@
 .page-relay [hidden] {
   display: none !important;
 }
+
+/* 总开关关闭时的提示条：页头下方，价目照常展示 */
+.rl-closed {
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule-2);
+  border-left: 2px solid var(--amber);
+  background: color-mix(in srgb, var(--bg-2) 58%, transparent);
+}
+
+.rl-closed[hidden] {
+  display: none;
+}
+
+.rl-closed strong {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.rl-closed p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}

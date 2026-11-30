@@ -26,6 +26,11 @@ import { SITE } from "../site.config";
       </div>
     </header>
 
+    <div class="rl-closed" data-rl-closed hidden>
+      <strong>大模型 AI 暂未开启</strong>
+      <p data-rl-closed-copy>功能暂未开启，请留意公告。</p>
+    </div>
+
     <p class="rl-status" data-rl-status aria-live="polite">正在读取账户…</p>
 
     <div class="rl-denied" data-rl-denied hidden>
@@ -111,6 +116,8 @@ import { SITE } from "../site.config";
     const denied = document.querySelector<HTMLElement>("[data-rl-denied]");
     const content = document.querySelector<HTMLElement>("[data-rl-content]");
     const modelsBox = document.querySelector<HTMLElement>("[data-rl-models]");
+    const closedBox = document.querySelector<HTMLElement>("[data-rl-closed]");
+    const closedCopy = document.querySelector<HTMLElement>("[data-rl-closed-copy]");
 
     const el = <K extends keyof HTMLElementTagNameMap>(
       tag: K,
@@ -257,6 +264,19 @@ import { SITE } from "../site.config";
     };
 
     const load = async () => {
+      // 总开关：关掉时先在页头挂一条提示，价目照常展示
+      try {
+        const status = await api<{ enabled: boolean; notice: string }>(
+          "/api/relay/status",
+        );
+        if (!status.enabled) {
+          if (closedBox) closedBox.hidden = false;
+          if (closedCopy) closedCopy.textContent = status.notice;
+        }
+      } catch {
+        // 状态接口异常不影响价目展示
+      }
+
       try {
         const payload = await api<{
           points: number;

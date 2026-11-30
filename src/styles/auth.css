@@ -1456,3 +1456,29 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 大模型 AI 总开关关闭时的提示条 */
+.account-relay-closed {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-left: 2px solid var(--amber);
+  background: var(--color-bg);
+}
+
+.account-relay-closed[hidden] {
+  display: none;
+}
+
+.account-relay-closed strong {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.account-relay-closed p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.7;
+}

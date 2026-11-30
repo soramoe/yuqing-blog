@@ -489,6 +489,7 @@ import AdminNav from "../../components/AdminNav.astro";
     week: { requests: number; points: number; errors: number; successRate: number | null };
     balance: { users: number; points: number };
     models?: Array<{ model: string; requests: number; points: number }>;
+    setting?: { enabled: boolean; notice: string };
   }
 
   const statusEl = document.getElementById("admin-index-status") as HTMLElement;
@@ -827,11 +828,14 @@ import AdminNav from "../../components/AdminNav.astro";
             : String(value);
 
       if (relay) {
+        const relayOn = relay.setting?.enabled ?? true;
         setTile(
           "relay",
-          `${relay.today.requests} 次`,
-          `今日 ${fmtPoints(relay.today.points)} 积分 · 余额 ${fmtPoints(relay.balance.points)} 积分`,
-          relay.today.requests > 0 ? "ok" : "off",
+          relayOn ? `${relay.today.requests} 次` : "已关闭",
+          relayOn
+            ? `今日 ${fmtPoints(relay.today.points)} 积分 · 余额 ${fmtPoints(relay.balance.points)} 积分`
+            : "开关已关闭，用户暂不能创建密钥",
+          relayOn ? (relay.today.requests > 0 ? "ok" : "off") : "warn",
         );
         setMetric("relay-today", `${relay.today.requests} 次`);
         setMetric("relay-today-points", `${fmtPoints(relay.today.points)} 积分`);

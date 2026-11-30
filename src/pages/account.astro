@@ -157,6 +157,11 @@ import AuthLayout from "../components/AuthLayout.astro";
           <span data-relay-keys>正在读取…</span>
         </div>
 
+        <div class="account-relay-closed" data-relay-closed hidden>
+          <strong>大模型 AI 暂未开启</strong>
+          <p data-relay-closed-copy>功能暂未开启，请留意公告。</p>
+        </div>
+
         <dl class="account-meta">
           <div>
             <dt>接口余额</dt>
@@ -176,7 +181,7 @@ import AuthLayout from "../components/AuthLayout.astro";
           </div>
         </dl>
 
-        <div class="account-relay-block">
+        <div class="account-relay-block" data-relay-create-block>
           <div class="account-relay-block-head">
             <h3>创建密钥</h3>
             <span>明文只在创建时显示一次</span>
@@ -1018,6 +1023,10 @@ import AuthLayout from "../components/AuthLayout.astro";
   const relayModelOptions = document.querySelector<HTMLElement>(
     "[data-relay-model-options]",
   );
+  const relayClosed = document.querySelector<HTMLElement>("[data-relay-closed]");
+  const relayClosedCopy = document.querySelector<HTMLElement>("[data-relay-closed-copy]");
+  const relayCreateBlock = document.querySelector<HTMLElement>("[data-relay-create-block]");
+  let relayEnabled = true;
   let relayLoaded = false;
   let relayModelNames: string[] | null = null;
 
@@ -1109,6 +1118,27 @@ import AuthLayout from "../components/AuthLayout.astro";
     if (!relayStatus) return;
     relayStatus.textContent = message;
     relayStatus.dataset.state = state;
+  };
+
+  /** 后台关了总开关：隐藏建钥表单，改成提示语；老密钥与记录照常展示 */
+  const applyRelayStatus = (enabled: boolean, notice?: string) => {
+    relayEnabled = enabled;
+    if (relayClosed) relayClosed.hidden = enabled;
+    if (relayClosedCopy && notice) relayClosedCopy.textContent = notice;
+    if (relayCreateBlock) relayCreateBlock.hidden = !enabled;
+    if (!enabled) relaySetText("[data-relay-keys]", "服务已关闭");
+  };
+
+  const loadRelayStatus = async () => {
+    try {
+      const status = await relayApi<{ enabled: boolean; notice: string }>(
+        "/api/relay/status",
+      );
+      applyRelayStatus(status.enabled, status.notice);
+    } catch {
+      // 状态接口挂了按开启处理，别凭空锁住用户
+      applyRelayStatus(true);
+    }
   };
 
   const renderRelayUsage = (payload: RelayUsagePayload) => {
@@ -1469,8 +1499,10 @@ import AuthLayout from "../components/AuthLayout.astro";
   const loadRelayUsage = async () => {
     relayNotice("正在读取接口数据…");
     try {
+      await loadRelayStatus();
       const payload = await relayApi<RelayUsagePayload>("/api/relay/keys");
       renderRelayUsage(payload);
+      if (!relayEnabled) relaySetText("[data-relay-keys]", "服务已关闭");
       await loadRelayModels();
       renderKeys(payload.keys ?? [], async () => {
         await loadRelayUsage();
@@ -1519,6 +1551,8 @@ import AuthLayout from "../components/AuthLayout.astro";
       await loadRelayUsage();
     } catch (error) {
       relayNotice(error instanceof Error ? error.message : "创建失败。", "error");
+      // 可能正好被后台关掉，刷新一下开关状态，免得用户反复点
+      await loadRelayStatus();
     } finally {
       if (relayKeySubmit) {
         relayKeySubmit.disabled = false;

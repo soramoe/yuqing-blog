@@ -11,6 +11,7 @@ import {
   listPublicModels,
   MICRO_PER_POINT,
   readRelayBalance,
+  readRelaySetting,
   RelayBalanceError,
   reserveMicro,
   resolveRelayModel,
@@ -562,6 +563,12 @@ export const onRequest: PagesFunction<Env, "path"> = async (context) => {
   const path = `/${segments.join("/")}`;
 
   try {
+    // 总开关关掉后整站暂停：老密钥保留，重新开启即可继续用
+    const setting = await readRelaySetting(context.env.DB);
+    if (!setting.enabled) {
+      return oaiError(setting.notice, 503, "service_unavailable", "relay_disabled");
+    }
+
     if (path === "/models") {
       if (method !== "GET") {
         return oaiError("该端点只支持 GET。", 405, "invalid_request_error", "method_not_allowed");

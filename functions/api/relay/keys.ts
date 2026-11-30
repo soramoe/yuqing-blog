@@ -8,6 +8,7 @@ import {
   maskKey,
   MICRO_PER_POINT,
   readRelayBalance,
+  readRelaySetting,
   safeText,
   sha256Hex,
   splitRules,
@@ -209,6 +210,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!user.ok) return user.response;
   const input = await readInput(request);
   if (!input) return json({ error: "请求内容格式无效。" }, 400);
+
+  // 功能总开关关掉时不允许再签发新密钥；老密钥保留，重开即恢复
+  const setting = await readRelaySetting(env.DB);
+  if (!setting.enabled) {
+    return json({ error: setting.notice, code: "relay_disabled" }, 403);
+  }
 
   const count = await env.DB.prepare(
     "SELECT COUNT(*) AS total FROM relay_api_key WHERE user_id = ? AND status <> 'revoked'",

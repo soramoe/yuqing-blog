@@ -1,5 +1,5 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
-import { chinaDayStart, json } from "../../../../src/lib/relay";
+import { chinaDayStart, json, readRelaySetting } from "../../../../src/lib/relay";
 import { authorizeAdmin, checkOrigin } from "./_shared";
 
 /**
@@ -201,10 +201,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     .all<Record<string, unknown>>();
 
   const todayRequests = Number(totals?.todayRequests ?? 0);
+  const setting = await readRelaySetting(env.DB);
 
   return json(
     {
       updatedAt: now,
+      setting: { enabled: setting.enabled, notice: setting.notice },
       today: {
         requests: todayRequests,
         points: points(totals?.todayMicro),

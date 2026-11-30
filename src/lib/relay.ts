@@ -366,6 +366,67 @@ export async function listPublicModels(db: D1Database) {
   return results ?? [];
 }
 
+/* ---------------------------------------------------------------------------
+ * 功能总开关
+ * 关掉以后：用户不能新建密钥，/v1 所有端点返回 503（老密钥保留，重开即恢复）。
+ * 表缺省视为开启，避免迁移未执行时把线上功能误关停。
+ * ------------------------------------------------------------------------- */
+
+export const DEFAULT_RELAY_NOTICE = "功能暂未开启，请留意公告。";
+
+export interface RelaySetting {
+  enabled: boolean;
+  notice: string;
+  updatedAt: number;
+  updatedBy: string;
+}
+
+export async function readRelaySetting(db: D1Database): Promise<RelaySetting> {
+  try {
+    const row = await db
+      .prepare(
+        `SELECT enabled, notice, updated_at AS updatedAt, updated_by AS updatedBy
+         FROM relay_setting WHERE id = 1`,
+      )
+      .first<{
+        enabled: number;
+        notice: string;
+        updatedAt: number;
+        updatedBy: string;
+      }>();
+    return {
+      enabled: Number(row?.enabled ?? 1) === 1,
+      notice: String(row?.notice ?? "").trim() || DEFAULT_RELAY_NOTICE,
+      updatedAt: Number(row?.updatedAt ?? 0),
+      updatedBy: String(row?.updatedBy ?? ""),
+    };
+  } catch {
+    // 迁移没跑过时表不存在，按「开启」处理，别把功能一并锁死
+    return { enabled: true, notice: DEFAULT_RELAY_NOTICE, updatedAt: 0, updatedBy: "" };
+  }
+}
+
+export async function writeRelaySetting(
+  db: D1Database,
+  input: { enabled: boolean; notice: string; updatedBy: string },
+): Promise<RelaySetting> {
+  const now = Date.now();
+  const notice = input.notice.trim().slice(0, 100) || DEFAULT_RELAY_NOTICE;
+  await db
+    .prepare(
+      `INSERT INTO relay_setting (id, enabled, notice, updated_at, updated_by)
+       VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         enabled = excluded.enabled,
+         notice = excluded.notice,
+         updated_at = excluded.updated_at,
+         updated_by = excluded.updated_by`,
+    )
+    .bind(input.enabled ? 1 : 0, notice, now, input.updatedBy)
+    .run();
+  return { enabled: input.enabled, notice, updatedAt: now, updatedBy: input.updatedBy };
+}
+
 export interface RelayAuth {
   keyId: string;
   userId: string;

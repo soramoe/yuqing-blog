@@ -629,3 +629,145 @@
   border-color: var(--amber);
   outline: none;
 }
+
+/* 功能总开关：运营总览顶部 */
+.rt-switch {
+  margin-bottom: 16px;
+  padding: 18px 20px 16px;
+  border: 1px solid var(--rule);
+  border-left: 2px solid var(--ok);
+  background: color-mix(in srgb, var(--bg-2) 62%, transparent);
+}
+
+.rt-switch[data-state="off"] {
+  border-left-color: var(--amber);
+}
+
+.rt-switch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px 24px;
+}
+
+.rt-switch-kicker {
+  margin: 0;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+}
+
+.rt-switch h3 {
+  margin: 5px 0 6px;
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+
+.rt-switch-copy {
+  margin: 0;
+  max-width: 58ch;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.75;
+}
+
+.rt-switch-side {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.rt-switch-badge {
+  padding: 3px 9px;
+  border: 1px solid var(--rule-2);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.rt-switch-badge[data-state="on"] {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--rule-2));
+  color: var(--ok);
+}
+
+.rt-switch-badge[data-state="off"] {
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--rule-2));
+  color: var(--amber);
+}
+
+.rt-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.rt-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.rt-toggle-track {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 22px;
+  border: 1px solid var(--rule-2);
+  background: var(--bg);
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+.rt-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--ink-3);
+  transition:
+    transform var(--dur-1) var(--ease),
+    background var(--dur-1) var(--ease);
+}
+
+.rt-toggle input:checked + .rt-toggle-track {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 16%, transparent);
+}
+
+.rt-toggle input:checked + .rt-toggle-track .rt-toggle-thumb {
+  transform: translateX(20px);
+  background: var(--ok);
+}
+
+.rt-toggle input:focus-visible + .rt-toggle-track {
+  border-color: var(--amber);
+  outline: 1px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.rt-toggle-text {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.rt-switch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 14px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.rt-switch-notice {
+  flex: 1 1 320px;
+}
