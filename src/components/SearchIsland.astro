@@ -29,7 +29,6 @@ const quickLinks = [
 ];
 const shouldIntro =
   Astro.url.pathname === "/blog/" || Astro.url.pathname === "/blog";
-const enablePagefind = import.meta.env.PROD;
 ---
 
 <aside
@@ -76,7 +75,7 @@ const enablePagefind = import.meta.env.PROD;
         data-island-results
       >
         <p class="island-result-state" data-island-result-state>
-          输入关键词，结果会直接显示在这里。
+          输入关键词，按标题、标签或正文搜索。
         </p>
         <ol class="island-result-list" data-island-result-list hidden></ol>
       </div>
@@ -88,7 +87,7 @@ const enablePagefind = import.meta.env.PROD;
   </div>
 </aside>
 
-<script define:vars={{ searchFallbackItems, enablePagefind }}>
+<script define:vars={{ searchFallbackItems }}>
   const island = document.querySelector("[data-search-island]");
   const trigger = island?.querySelector("[data-island-trigger]");
   const panel = island?.querySelector("[data-island-panel]");
@@ -99,19 +98,12 @@ const enablePagefind = import.meta.env.PROD;
 
   const fallbackItems = searchFallbackItems.map((item) => ({
     ...item,
-    searchable: [
-      item.title,
-      item.description,
-      item.category,
-      item.tags.join(" "),
-    ]
-      .join(" ")
-      .toLocaleLowerCase("zh-CN"),
+    body: "",
   }));
 
   let timer;
   let searchVersion = 0;
-  let pagefindPromise;
+  let indexPromise;
   // 焦点环只给键盘：鼠标点开搜索岛时 input 会被程序聚焦，
   // 但那是「点开」不是「在用键盘操作」，不该弹一圈琥珀色边框。
   let keyboardIntent = false;
@@ -123,19 +115,113 @@ const enablePagefind = import.meta.env.PROD;
     keyboardIntent = true;
   }, true);
 
-  const loadPagefind = () => {
-    if (!pagefindPromise) {
-      pagefindPromise = (async () => {
-        if (!enablePagefind) {
-          throw new Error("Pagefind is only available in production builds.");
-        }
-        const modulePath = "/pagefind/pagefind.js";
-        const pagefind = await import(/* @vite-ignore */ modulePath);
-        await pagefind.options?.({ excerptLength: 28 });
-        return pagefind;
-      })();
+  const normalize = (value) => value.toLocaleLowerCase("zh-CN");
+  const termsOf = (query) => normalize(query).split(/\s+/).filter(Boolean);
+
+  // 静态索引只在第一次搜索时拉一次；失败就退回构建期带下来的元数据。
+  const loadIndex = () => {
+    indexPromise ??= fetch("/search-index.json", {
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => (response.ok ? response.json() : []))
+      .catch(() => []);
+    return indexPromise;
+  };
+
+  const countOccurrences = (haystack, needle) => {
+    let count = 0;
+    let from = 0;
+    while (count < 5) {
+      const at = haystack.indexOf(needle, from);
+      if (at === -1) break;
+      count += 1;
+      from = at + needle.length;
     }
-    return pagefindPromise;
+    return count;
+  };
+
+  // 所有词都要出现（AND），然后按命中字段加权：标题 > 标签 > 分类 > 摘要 > 正文。
+  // 这样「AI 绘图」不会退化成「AI 或 绘图」，正文里只出现一次的词也排不到前面。
+  const scoreItem = (item, terms, phrase, recency) => {
+    const title = normalize(item.title);
+    const description = normalize(item.description ?? "");
+    const tags = normalize((item.tags ?? []).join(" "));
+    const category = normalize(item.category ?? "");
+    const body = normalize(item.body ?? "");
+    const haystack = `${title} ${description} ${tags} ${category} ${body}`;
+
+    if (!terms.every((term) => haystack.includes(term))) return null;
+
+    let score = recency;
+    let metadataHit = false;
+
+    if (phrase && title.includes(phrase)) score += 200;
+    if (phrase && tags.includes(phrase)) score += 80;
+    if (phrase && description.includes(phrase)) score += 30;
+    // 页面标题命中用户输入时直接导航优先；完全同名再多给一档
+    if (item.kind === "page" && phrase && title.includes(phrase)) score += 300;
+    if (item.kind === "page" && title === phrase) score += 120;
+
+    for (const term of terms) {
+      const titleAt = title.indexOf(term);
+      const inTitle = titleAt !== -1;
+      const inTags = tags.includes(term);
+      const inCategory = category.includes(term);
+      const inDescription = description.includes(term);
+
+      // 同一个词出现在标题里越靠前越相关（「让积分能改…」先于正文顺带提一句的）
+      if (inTitle) score += 80 + Math.max(0, 50 - titleAt * 3);
+      if (inTags) score += 60;
+      if (inCategory) score += 30;
+      if (inDescription) score += 15;
+      if (inTitle || inTags || inCategory || inDescription) metadataHit = true;
+
+      score += countOccurrences(body, term) * 4;
+    }
+
+    // 只在正文里出现的匹配降一档，避免长文里的常见词把所有短文章挤下去
+    if (!metadataHit) score -= 8;
+    return score;
+  };
+
+  const BOUNDARY = /[\s，。、；：！？,.;:!?）)】]/;
+
+  const makeExcerpt = (item, terms) => {
+    const body = item.body ?? "";
+    if (!body) return item.description ?? "";
+
+    const lower = normalize(body);
+    let at = -1;
+    for (const term of terms) {
+      const found = lower.indexOf(term);
+      if (found !== -1 && (at === -1 || found < at)) at = found;
+    }
+    if (at === -1) return item.description ?? "";
+
+    const startFloor = Math.max(0, at - 30);
+    const endFloor = Math.min(body.length, at + 70);
+    let start = startFloor;
+    let end = endFloor;
+
+    // 往前找最近的标点/空格，避免把「GitHub」切成「ub」
+    if (startFloor > 0) {
+      for (let i = startFloor; i < Math.min(at, startFloor + 12); i += 1) {
+        if (BOUNDARY.test(body[i])) {
+          start = i + 1;
+          break;
+        }
+      }
+    }
+    // 往后回退到最近的标点，避免切在词中间
+    for (let i = endFloor; i > Math.max(at + 20, endFloor - 12); i -= 1) {
+      if (BOUNDARY.test(body[i - 1])) {
+        end = i;
+        break;
+      }
+    }
+    if (end <= start) return item.description ?? "";
+
+    return `${start > 0 ? "…" : ""}${body.slice(start, end).trim()}${end < body.length ? "…" : ""}`;
   };
 
   const setOpen = (open, fromKeyboard = keyboardIntent) => {
@@ -148,72 +234,53 @@ const enablePagefind = import.meta.env.PROD;
 
     if (open) {
       requestAnimationFrame(() => input?.focus());
-      void loadPagefind().catch(() => undefined);
+      void loadIndex();
     }
   };
-
-  const getExcerptText = (excerpt) => {
-    if (!excerpt) return "";
-    const parsed = new DOMParser().parseFromString(excerpt, "text/html");
-    return parsed.body.textContent?.replace(/\s+/g, " ").trim() ?? "";
-  };
-
-  const getFallbackMatches = (terms) =>
-    fallbackItems
-      .filter((item) => terms.every((term) => item.searchable.includes(term)))
-      .map((item) => ({
-        title: item.title,
-        description: item.description,
-        meta: `${item.category} · ${item.date} · ${item.readingTime} MIN`,
-        url: item.url,
-      }));
 
   const renderResults = async (query) => {
     if (!input || !resultState || !resultList) return;
 
-    const normalized = query.trim().toLocaleLowerCase("zh-CN");
+    const phrase = normalize(query.trim()).replace(/\s+/g, " ");
+    const terms = termsOf(query);
     const version = ++searchVersion;
     resultList.replaceChildren();
 
-    if (!normalized) {
-      resultState.textContent = "输入关键词，结果会直接显示在这里。";
+    if (!terms.length) {
+      resultState.textContent = "输入关键词，按标题、标签或正文搜索。";
       resultList.hidden = true;
       return;
     }
 
-    const terms = normalized.split(/\s+/);
     resultState.textContent = "正在搜索…";
     resultList.hidden = true;
 
-    let matches;
-    try {
-      const pagefind = await loadPagefind();
-      const search = await pagefind.search(normalized);
-      const resultData = await Promise.all(
-        search.results.slice(0, 6).map((result) => result.data()),
-      );
-      matches = resultData.map((result) => ({
-        title: result.meta?.title || "未命名文章",
-        description: getExcerptText(result.excerpt),
-        meta: "BLOG ARTICLE",
-        url: result.url,
-      }));
-    } catch {
-      matches = getFallbackMatches(terms).slice(0, 6);
-    }
+    const loaded = await loadIndex();
+    const index = loaded.length ? loaded : fallbackItems;
+    const matches = index
+      .map((item, position) => ({
+        item,
+        score: scoreItem(
+          item,
+          terms,
+          phrase,
+          item.kind === "page" ? 0 : (index.length - position) * 0.2,
+        ),
+      }))
+      .filter((row) => row.score !== null)
+      .sort((a, b) => b.score - a.score);
 
     if (version !== searchVersion) return;
 
     if (matches.length === 0) {
-      resultState.textContent = `没有找到与“${query.trim()}”相关的文章。`;
-      resultList.hidden = true;
+      resultState.textContent = `没有找到与“${query.trim()}”相关的结果。`;
       return;
     }
 
-    resultState.textContent = `找到 ${matches.length} 篇文章`;
+    resultState.textContent = `找到 ${matches.length} 条结果`;
     resultList.hidden = false;
 
-    for (const item of matches) {
+    for (const { item } of matches) {
       const row = document.createElement("li");
       const link = document.createElement("a");
       const title = document.createElement("strong");
@@ -225,9 +292,12 @@ const enablePagefind = import.meta.env.PROD;
       title.className = "island-result-title";
       title.textContent = item.title;
       description.className = "island-result-description";
-      description.textContent = item.description;
+      description.textContent = makeExcerpt(item, terms);
       meta.className = "island-result-meta";
-      meta.textContent = item.meta;
+      meta.textContent =
+        item.kind === "page"
+          ? "站内页面"
+          : `${item.category} · ${item.date} · ${item.readingTime} MIN`;
 
       link.append(title, description, meta);
       row.append(link);

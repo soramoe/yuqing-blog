@@ -10,7 +10,7 @@
     "dev:all": "node scripts/dev.mjs",
     "deals:check": "node scripts/deals-check.mjs",
     "start": "astro dev",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build",
     "preview": "astro preview",
     "db:migrate:local": "wrangler d1 migrations apply yuqing-auth --local",
     "astro": "astro"
