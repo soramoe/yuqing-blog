@@ -1734,6 +1734,14 @@ a.account-recharge-tier:hover {
   opacity: 0.55;
 }
 
+.account-recharge-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
 @media (max-width: 520px) {
   .account-recharge-tiers {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -106,6 +106,45 @@ import "../../styles/admin-shop.css";
         </form>
       </section>
 
+      <section class="admin-operations-panel" aria-labelledby="recharge-tiers-title">
+        <div class="admin-points-section-heading">
+          <div>
+            <p class="eyebrow">RECHARGE TIERS</p>
+            <h2 id="recharge-tiers-title">充值档位</h2>
+            <p class="admin-operations-copy">
+              账户页「充值」弹窗显示的档位。改文字或链接保存后立即生效，无需部署；链接留空则该档位显示为「待配置」不可点。
+            </p>
+          </div>
+          <span data-recharge-count></span>
+        </div>
+        <div class="admin-recharge-list" data-recharge-tiers-list></div>
+        <form class="admin-recharge-create" data-recharge-create-form>
+          <label>
+            <span>显示文字</span>
+            <input
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              placeholder="例如：30元"
+              data-recharge-create-label
+              required
+            />
+          </label>
+          <label>
+            <span>跳转链接（可选）</span>
+            <input
+              type="url"
+              maxlength="500"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="https://…"
+              data-recharge-create-url
+            />
+          </label>
+          <button type="submit">新增档位</button>
+        </form>
+      </section>
+
       <section class="admin-shop-code-panel" aria-labelledby="point-code-generator-title">
         <div class="admin-points-section-heading">
           <div>
@@ -450,6 +489,15 @@ import "../../styles/admin-shop.css";
   );
   const codeForm = document.querySelector<HTMLFormElement>(
     "[data-admin-code-form]",
+  );
+  const rechargeList = document.querySelector<HTMLElement>(
+    "[data-recharge-tiers-list]",
+  );
+  const rechargeCount = document.querySelector<HTMLElement>(
+    "[data-recharge-count]",
+  );
+  const rechargeCreateForm = document.querySelector<HTMLFormElement>(
+    "[data-recharge-create-form]",
   );
   const codeAmountInput = document.querySelector<HTMLInputElement>(
     "[data-code-amount]",
@@ -852,6 +900,246 @@ import "../../styles/admin-shop.css";
       }
     }
   };
+
+  /** 充值档位：账户页充值弹窗的配置，保存即生效 */
+  interface AdminRechargeTier {
+    id: number;
+    label: string;
+    url: string;
+    sortOrder: number;
+    active: boolean;
+  }
+
+  let rechargeTiers: AdminRechargeTier[] = [];
+
+  const renderRechargeTiers = () => {
+    if (!rechargeList) return;
+    rechargeList.replaceChildren();
+    if (rechargeCount) {
+      rechargeCount.textContent = rechargeTiers.length
+        ? `${rechargeTiers.length} 个档位`
+        : "";
+    }
+    if (!rechargeTiers.length) {
+      const empty = document.createElement("p");
+      empty.className = "admin-points-empty";
+      empty.textContent = "还没有充值档位，用下面的表单新增。";
+      rechargeList.append(empty);
+      return;
+    }
+    for (const tier of rechargeTiers) {
+      const row = document.createElement("div");
+      row.className = "admin-recharge-row";
+      row.dataset.tierId = String(tier.id);
+
+      const labelInput = document.createElement("input");
+      labelInput.type = "text";
+      labelInput.maxLength = 40;
+      labelInput.autocomplete = "off";
+      labelInput.value = tier.label;
+      labelInput.dataset.rechargeLabel = "";
+
+      const urlInput = document.createElement("input");
+      urlInput.type = "url";
+      urlInput.maxLength = 500;
+      urlInput.autocomplete = "off";
+      urlInput.spellcheck = false;
+      urlInput.placeholder = "https://…（留空则不可点）";
+      urlInput.value = tier.url;
+      urlInput.dataset.rechargeUrl = "";
+
+      const orderInput = document.createElement("input");
+      orderInput.type = "number";
+      orderInput.min = 0;
+      orderInput.max = 999;
+      orderInput.value = String(tier.sortOrder);
+      orderInput.dataset.rechargeOrder = "";
+
+      const activeLabel = document.createElement("label");
+      activeLabel.className = "admin-recharge-active";
+      const activeInput = document.createElement("input");
+      activeInput.type = "checkbox";
+      activeInput.checked = tier.active;
+      activeInput.dataset.rechargeActive = "";
+      activeLabel.append(activeInput, "启用");
+
+      const saveButton = document.createElement("button");
+      saveButton.type = "button";
+      saveButton.textContent = "保存";
+      saveButton.dataset.rechargeSave = String(tier.id);
+
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "is-danger";
+      deleteButton.textContent = "删除";
+      deleteButton.dataset.rechargeDelete = String(tier.id);
+
+      const labelWrap = document.createElement("label");
+      const urlWrap = document.createElement("label");
+      const orderWrap = document.createElement("label");
+      for (const [wrap, spanText, input] of [
+        [labelWrap, "显示文字", labelInput],
+        [urlWrap, "跳转链接", urlInput],
+        [orderWrap, "顺序", orderInput],
+      ] as const) {
+        const span = document.createElement("span");
+        span.textContent = spanText;
+        wrap.append(span, input);
+      }
+      row.append(
+        labelWrap,
+        urlWrap,
+        orderWrap,
+        activeLabel,
+        saveButton,
+        deleteButton,
+      );
+      rechargeList.append(row);
+    }
+  };
+
+  const loadRechargeTiers = async () => {
+    const response = await fetch("/api/admin/recharge", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    const payload = (await response.json()) as {
+      tiers?: AdminRechargeTier[];
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new AdminRequestError(
+        payload.error || "充值档位读取失败。",
+        response.status,
+      );
+    }
+    rechargeTiers = payload.tiers ?? [];
+    renderRechargeTiers();
+  };
+
+  const saveRechargeTier = async (
+    action: "update" | "create" | "delete",
+    body: Record<string, unknown>,
+    pending: string,
+  ) => {
+    setStatus(pending);
+    const response = await fetch("/api/admin/recharge", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({ action, ...body }),
+    });
+    const payload = (await response.json()) as { ok?: boolean; error?: string };
+    if (!response.ok) {
+      throw new AdminRequestError(
+        payload.error || "充值档位保存失败。",
+        response.status,
+      );
+    }
+  };
+
+  rechargeList?.addEventListener("click", async (event) => {
+    const target = event.target as HTMLElement;
+    const saveButton = target.closest<HTMLButtonElement>(
+      "[data-recharge-save]",
+    );
+    const deleteButton = target.closest<HTMLButtonElement>(
+      "[data-recharge-delete]",
+    );
+    if (!saveButton && !deleteButton) return;
+
+    if (deleteButton) {
+      const id = Number(deleteButton.dataset.rechargeDelete);
+      if (!window.confirm("确定删除这个充值档位吗？")) return;
+      try {
+        await saveRechargeTier("delete", { id }, "正在删除充值档位…");
+        await loadRechargeTiers();
+        setStatus("充值档位已删除。", "success");
+      } catch (error) {
+        setStatus(
+          error instanceof Error ? error.message : "删除失败。",
+          "error",
+        );
+      }
+      return;
+    }
+
+    if (saveButton) {
+      const row = saveButton.closest<HTMLElement>(".admin-recharge-row");
+      if (!row) return;
+      const labelInput = row.querySelector<HTMLInputElement>(
+        "[data-recharge-label]",
+      );
+      const urlInput = row.querySelector<HTMLInputElement>(
+        "[data-recharge-url]",
+      );
+      const orderInput = row.querySelector<HTMLInputElement>(
+        "[data-recharge-order]",
+      );
+      const activeInput = row.querySelector<HTMLInputElement>(
+        "[data-recharge-active]",
+      );
+      try {
+        await saveRechargeTier(
+          "update",
+          {
+            id: Number(saveButton.dataset.rechargeSave),
+            label: labelInput?.value ?? "",
+            url: urlInput?.value ?? "",
+            sortOrder: Number(orderInput?.value ?? 99),
+            active: activeInput?.checked !== false,
+          },
+          "正在保存充值档位…",
+        );
+        await loadRechargeTiers();
+        setStatus("充值档位已保存，账户页弹窗下次打开即生效。", "success");
+      } catch (error) {
+        setStatus(
+          error instanceof Error ? error.message : "保存失败。",
+          "error",
+        );
+      }
+    }
+  });
+
+  rechargeCreateForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const labelInput = rechargeCreateForm.querySelector<HTMLInputElement>(
+      "[data-recharge-create-label]",
+    );
+    const urlInput = rechargeCreateForm.querySelector<HTMLInputElement>(
+      "[data-recharge-create-url]",
+    );
+    const submit = rechargeCreateForm.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
+    submit.disabled = true;
+    try {
+      await saveRechargeTier(
+        "create",
+        {
+          label: labelInput?.value ?? "",
+          url: urlInput?.value ?? "",
+          sortOrder: 99,
+          active: true,
+        },
+        "正在新增充值档位…",
+      );
+      rechargeCreateForm.reset();
+      await loadRechargeTiers();
+      setStatus("充值档位已新增，可在列表中调整顺序。", "success");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "新增失败。",
+        "error",
+      );
+    } finally {
+      submit.disabled = false;
+    }
+  });
 
   const loadOperations = async () => {
     const [campaignPayload, announcementPayload] = await Promise.all([
@@ -1329,7 +1617,7 @@ import "../../styles/admin-shop.css";
       }
 
       try {
-        await Promise.all([loadUsers(), loadOperations()]);
+        await Promise.all([loadUsers(), loadOperations(), loadRechargeTiers()]);
         if (denied) denied.hidden = true;
         if (content) content.hidden = false;
       } catch (error) {

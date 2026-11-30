@@ -471,7 +471,6 @@ import AuthLayout from "../components/AuthLayout.astro";
 
 <script>
   import { authClient } from "../lib/auth-client";
-  import { RECHARGE_TIERS } from "../data/recharge-tiers";
   import type {
     GalleryUploadStatus,
     OwnedGalleryItem,
@@ -1647,10 +1646,38 @@ import AuthLayout from "../components/AuthLayout.astro";
     }
   };
 
-  const renderRechargeTiers = () => {
+  /**
+   * 档位来自数据库（后台 /admin/points/ 可编辑），每次打开弹窗都重新拉取，
+   * 这样站长在后台保存后立即生效，不需要重新部署。
+   */
+  let rechargeTiersLoaded = false;
+  const renderRechargeTiers = async () => {
     if (!rechargeTiers) return;
+    let tiers: { label: string; url: string }[] = [];
+    try {
+      const response = await fetch("/api/recharge/tiers", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.ok) {
+        const data = (await response.json()) as {
+          tiers?: { label: string; url: string }[];
+        };
+        tiers = Array.isArray(data.tiers) ? data.tiers : [];
+      }
+    } catch {
+      tiers = [];
+    }
+    rechargeTiersLoaded = true;
     rechargeTiers.replaceChildren();
-    for (const tier of RECHARGE_TIERS) {
+    if (!tiers.length) {
+      const empty = document.createElement("p");
+      empty.className = "account-recharge-empty";
+      empty.textContent = "暂无可用的充值档位。";
+      rechargeTiers.append(empty);
+      return;
+    }
+    for (const tier of tiers) {
       const url = safeRechargeUrl(tier.url);
       const item = url
         ? document.createElement("a")
@@ -1693,13 +1720,18 @@ import AuthLayout from "../components/AuthLayout.astro";
   };
 
   walletRecharge?.addEventListener("click", () => {
-    if (rechargeDialog && !rechargeDialog.open) rechargeDialog.showModal();
+    if (rechargeDialog && !rechargeDialog.open) {
+      rechargeDialog.showModal();
+      // 每次打开都拉最新档位，后台保存后立即生效
+      void renderRechargeTiers();
+    }
   });
   rechargeClose?.addEventListener("click", () => rechargeDialog?.close());
   rechargeDialog?.addEventListener("click", (event) => {
     if (event.target === rechargeDialog) rechargeDialog.close();
   });
-  renderRechargeTiers();
+  // 首次进页面预热一次，首次打开弹窗更快
+  if (!rechargeTiersLoaded) void renderRechargeTiers();
 
   const accountTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-account-tab]"),
