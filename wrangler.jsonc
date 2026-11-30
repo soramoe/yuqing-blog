@@ -22,5 +22,11 @@
       "binding": "MEDIA_PRIVATE_BUCKET",
       "bucket_name": "yuqing-private-media"
     }
-  ]
+  ],
+  // 提示词翻译 / 按模型改写 / 生图兜底翻译都依赖 Workers AI 绑定；
+  // c8c7f16 清理配置时误删，导致两个按钮都报「没有可用的 AI 绑定」。
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  }
 }

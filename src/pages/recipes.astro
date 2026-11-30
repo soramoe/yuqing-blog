@@ -5,7 +5,7 @@ import "../styles/recipes.css";
 
 <BaseLayout
   title="AI 绘图广场"
-  description="AI 绘图广场：站内用户分享的配方与精选提示词，按用途和模型筛选，点开就能拿去创作。"
+  description="AI 绘图广场：站内用户分享的配方与精选提示词，按分类和模型筛选，点开就能拿去创作。"
   bodyClass="page-recipes"
 >
   <div class="container recipes-shell">
@@ -16,7 +16,7 @@ import "../styles/recipes.css";
         <a class="recipes-create" href="/ai-image/">去创作 →</a>
       </div>
       <p class="recipes-lede">
-        站内用户分享的配方，加上编辑部整理的精选提示词。按用途、模型筛选，
+        站内用户分享的配方，加上编辑部整理的精选提示词。按分类、模型筛选，
         点开任意一条就能带着提示词回到生图页继续出图。
       </p>
     </header>
@@ -62,8 +62,8 @@ import "../styles/recipes.css";
           data-source="curated"
           aria-pressed="false">精选提示词</button>
       </div>
-      <div class="recipes-filter-row" data-category-row role="group" aria-label="用途分类">
-        <span class="recipes-filter-label">用途</span>
+      <div class="recipes-filter-row" data-category-row role="group" aria-label="分类">
+        <span class="recipes-filter-label">分类</span>
         <button
           type="button"
           class="recipes-chip is-active"
