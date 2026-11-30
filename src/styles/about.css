@@ -28,8 +28,8 @@
   margin: 22px 0 26px;
   font-size: var(--text-page-title);
   font-weight: 800;
-  letter-spacing: -0.075em;
-  line-height: 0.82;
+  letter-spacing: var(--track-display);
+  line-height: 1.05;
 }
 
 .page-about .about-hero h1 span,
@@ -94,7 +94,7 @@
   justify-content: space-between;
   gap: 16px;
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
 }
@@ -156,13 +156,13 @@
 
 .page-about .about-orbit-core strong {
   font-size: var(--text-4xl);
-  line-height: 0.9;
+  line-height: 1.05;
 }
 
 .page-about .about-orbit-core small {
   margin-top: 7px;
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.05em;
 }
@@ -173,7 +173,7 @@
   padding: 3px 7px;
   background: var(--surface);
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.08em;
 }
@@ -194,35 +194,37 @@
 }
 
 .page-about .about-metrics {
-  display: grid;
+  display: flex;
   margin: 0;
-  border-top: 1px solid var(--strong-border);
-  border-left: 1px solid var(--border);
-  border-bottom: 1px solid var(--strong-border);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid var(--rule-2);
+  border-bottom: 1px solid var(--rule-2);
 }
 
 .page-about .about-metrics > div {
-  display: grid;
-  gap: 6px;
-  padding: 16px 18px;
-  border-right: 1px solid var(--border);
-  grid-template-columns: 1fr auto;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 14px 20px;
+  border-left: 1px solid var(--rule-2);
+}
+
+.page-about .about-metrics > div:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
 .page-about .about-metrics dt {
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
 }
 
 .page-about .about-metrics dd {
   margin: 0;
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-2xl);
   line-height: 1;
-  grid-row: span 2;
 }
 
 .page-about .about-metrics span {
@@ -244,7 +246,7 @@
 
 .page-about .about-side-label span {
   color: var(--accent);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.08em;
 }
@@ -260,7 +262,7 @@
 .page-about .about-story-content h2 {
   margin: 0;
   font-size: var(--text-page-title);
-  letter-spacing: -0.06em;
+  letter-spacing: var(--track-display);
   line-height: 1.05;
 }
 
@@ -272,28 +274,27 @@
   max-width: 720px;
   margin: 28px 0 44px;
   color: var(--muted);
-  font-family: Georgia, "Songti SC", serif;
+  font-family: var(--font-display);
   font-size: var(--text-lg);
   line-height: 1.9;
 }
 
 .page-about .about-principles {
   display: grid;
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
+  gap: 10px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .page-about .about-principles article {
   min-height: 190px;
   padding: 18px;
-  border-right: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border-radius: var(--r-1);
+  background: var(--surface);
 }
 
 .page-about .about-principles article > span {
   color: var(--accent);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
 }
@@ -301,7 +302,7 @@
 .page-about .about-principles h3 {
   margin: 35px 0 9px;
   font-size: var(--text-base);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--track-display);
 }
 
 .page-about .about-principles p {
@@ -327,7 +328,7 @@
   height: 64px;
   place-items: center;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--text-2xl);
   font-weight: 800;
 }
@@ -335,7 +336,7 @@
 .page-about .about-author-copy h2 {
   margin: 5px 0 5px;
   font-size: var(--text-2xl);
-  letter-spacing: -0.035em;
+  letter-spacing: var(--track-display);
 }
 
 .page-about .about-author-copy > p:last-child {
@@ -356,7 +357,7 @@
   padding: 7px 9px;
   border: 1px solid var(--border);
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.05em;
 }
@@ -427,11 +428,17 @@
   }
 
   .page-about .about-metrics {
-    grid-template-columns: 1fr;
+    flex-direction: column;
   }
 
   .page-about .about-metrics > div {
-    grid-template-columns: 1fr auto;
+    padding: 10px 0;
+    border-top: 1px solid var(--rule-2);
+    border-left: 0;
+  }
+
+  .page-about .about-metrics > div:first-child {
+    border-top: 0;
   }
 
   .page-about .about-story {

@@ -1,130 +1,51 @@
 <article class="game-entry" data-snake-game>
-  <button
-    class="game-entry-trigger"
-    type="button"
-    aria-expanded="false"
-    aria-controls="snake-player-panel"
-    aria-label="打开并开始游戏：贪吃蛇"
-    data-snake-toggle
-  >
-    <span class="game-preview" aria-hidden="true">
-      <span class="preview-snake">
-        <i style="--x: 3; --y: 8"></i>
-        <i style="--x: 4; --y: 8"></i>
-        <i style="--x: 5; --y: 8"></i>
-        <i style="--x: 6; --y: 8"></i>
-        <i style="--x: 7; --y: 8"></i>
-      </span>
-      <span class="preview-food"></span>
-      <span class="preview-label">PLAYABLE / 01</span>
-    </span>
+  <div class="snake-stage">
+    <div class="snake-canvas-wrap">
+      <canvas
+        width="720"
+        height="450"
+        tabindex="0"
+        role="img"
+        aria-label="贪吃蛇游戏区域。使用方向键或 WASD 控制移动。"
+        data-snake-canvas
+      >
+        你的浏览器不支持 Canvas，无法运行贪吃蛇游戏。
+      </canvas>
 
-    <span class="game-entry-copy">
-      <span class="game-entry-meta">
-        <span>ARCADE / 01</span>
-        <span><i aria-hidden="true"></i> READY TO PLAY</span>
-      </span>
-      <span class="game-entry-title">
-        <strong>贪吃蛇</strong>
-        <span data-snake-toggle-label>立即游玩 ↗</span>
-      </span>
-      <span class="game-entry-description">
-        控制小蛇吃掉光点，避开墙壁和自己的尾巴。键盘、方向按钮和滑动都能操作。
-      </span>
-      <span class="game-entry-tags" aria-hidden="true">
-        <span># 街机</span>
-        <span># 键盘</span>
-        <span># 触屏</span>
-      </span>
-    </span>
-  </button>
-
-  <section
-    class="snake-player"
-    id="snake-player-panel"
-    aria-labelledby="snake-game-title"
-    hidden
-    data-snake-player
-  >
-    <header class="snake-player-heading">
-      <div>
-        <p class="snake-eyebrow">INLINE GAME / SNAKE</p>
-        <h2 id="snake-game-title">贪吃蛇</h2>
+      <div class="snake-overlay" data-snake-overlay>
+        <p class="snake-eyebrow" data-snake-overlay-label>SNAKE</p>
+        <h3 data-snake-overlay-title>按方向键开始</h3>
+        <p data-snake-overlay-copy>吃掉光点会变长，速度也会慢慢加快。</p>
+        <button type="button" data-snake-start>开始游戏</button>
       </div>
-      <button class="snake-close" type="button" data-snake-close>
-        收起游戏 <span aria-hidden="true">×</span>
-      </button>
-    </header>
-
-    <div class="snake-layout">
-      <div class="snake-stage">
-        <div class="snake-scoreboard" aria-live="polite">
-          <div>
-            <span>SCORE</span>
-            <strong data-snake-score>000</strong>
-          </div>
-          <div>
-            <span>BEST</span>
-            <strong data-snake-best>000</strong>
-          </div>
-          <div>
-            <span>LENGTH</span>
-            <strong data-snake-length>03</strong>
-          </div>
-          <div class="snake-state">
-            <span data-snake-status>准备开始</span>
-            <button type="button" data-snake-pause disabled>暂停</button>
-          </div>
-        </div>
-
-        <div class="snake-canvas-wrap">
-          <canvas
-            width="720"
-            height="540"
-            tabindex="0"
-            role="img"
-            aria-label="贪吃蛇游戏区域。使用方向键或 WASD 控制移动。"
-            data-snake-canvas
-          >
-            你的浏览器不支持 Canvas，无法运行贪吃蛇游戏。
-          </canvas>
-
-          <div class="snake-overlay" data-snake-overlay hidden>
-            <p class="snake-eyebrow" data-snake-overlay-label>READY?</p>
-            <h3 data-snake-overlay-title>准备好了吗？</h3>
-            <p data-snake-overlay-copy>
-              吃掉光点会变长，速度也会慢慢加快。
-            </p>
-            <button type="button" data-snake-start>开始游戏</button>
-          </div>
-        </div>
-      </div>
-
-      <aside class="snake-controls" aria-label="贪吃蛇操作说明">
-        <div>
-          <p class="snake-eyebrow">CONTROLS</p>
-          <h3>怎么玩</h3>
-        </div>
-
-        <div class="snake-instructions">
-          <p><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</p>
-          <p><kbd>Space</kbd> / <kbd>P</kbd> 暂停</p>
-          <p><kbd>Esc</kbd> 收起游戏</p>
-        </div>
-
-        <div class="snake-pad" aria-label="方向控制">
-          <button type="button" data-snake-direction="up" aria-label="向上">↑</button>
-          <button type="button" data-snake-direction="left" aria-label="向左">←</button>
-          <button type="button" data-snake-direction="down" aria-label="向下">↓</button>
-          <button type="button" data-snake-direction="right" aria-label="向右">→</button>
-        </div>
-
-        <p class="snake-tip">
-          不要撞墙，也不要咬到自己的尾巴。吃得越多，跑得越快。
-        </p>
-      </aside>
     </div>
-  </section>
+  </div>
+
+  <div class="snake-record">
+    <div class="snake-record-main">
+      <strong class="snake-record-name">贪吃蛇</strong>
+      <p class="snake-record-meta">
+        <span>最长记录 <b data-snake-best>000</b></span>
+        <span>本局 <b data-snake-score>000</b></span>
+        <span>长度 <b data-snake-length>03</b></span>
+      </p>
+    </div>
+    <div class="snake-record-actions">
+      <span class="snake-state-label" data-snake-status>准备开始</span>
+      <button type="button" class="snake-button" data-snake-restart>
+        重新开始
+      </button>
+      <button type="button" class="snake-button" data-snake-pause disabled>
+        暂停
+      </button>
+    </div>
+  </div>
+
+  <p class="snake-help">
+    <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+    <span><kbd>Space</kbd> 暂停</span>
+    <span>触屏滑动也能玩</span>
+  </p>
 </article>
 
 <script>
@@ -132,21 +53,13 @@
   type GameStatus = "ready" | "playing" | "paused" | "over";
 
   const gridColumns = 24;
-  const gridRows = 18;
+  const gridRows = 15;
   const canvasWidth = 720;
-  const canvasHeight = 540;
+  const canvasHeight = 450;
   const cellWidth = canvasWidth / gridColumns;
   const cellHeight = canvasHeight / gridRows;
 
   const game = document.querySelector<HTMLElement>("[data-snake-game]");
-  const toggle = game?.querySelector<HTMLButtonElement>("[data-snake-toggle]");
-  const toggleLabel = game?.querySelector<HTMLElement>(
-    "[data-snake-toggle-label]",
-  );
-  const player = game?.querySelector<HTMLElement>("[data-snake-player]");
-  const closeButton = game?.querySelector<HTMLButtonElement>(
-    "[data-snake-close]",
-  );
   const canvas = game?.querySelector<HTMLCanvasElement>("[data-snake-canvas]");
   const context = canvas?.getContext("2d");
   const scoreLabel = game?.querySelector<HTMLElement>("[data-snake-score]");
@@ -155,6 +68,9 @@
   const statusLabel = game?.querySelector<HTMLElement>("[data-snake-status]");
   const pauseButton = game?.querySelector<HTMLButtonElement>(
     "[data-snake-pause]",
+  );
+  const restartButton = game?.querySelector<HTMLButtonElement>(
+    "[data-snake-restart]",
   );
   const overlay = game?.querySelector<HTMLElement>("[data-snake-overlay]");
   const overlayLabel = game?.querySelector<HTMLElement>(
@@ -172,10 +88,6 @@
 
   if (
     game &&
-    toggle &&
-    toggleLabel &&
-    player &&
-    closeButton &&
     canvas &&
     context &&
     scoreLabel &&
@@ -183,6 +95,7 @@
     lengthLabel &&
     statusLabel &&
     pauseButton &&
+    restartButton &&
     overlay &&
     overlayLabel &&
     overlayTitle &&
@@ -202,12 +115,6 @@
       ArrowRight: { x: 1, y: 0 },
       d: { x: 1, y: 0 },
       D: { x: 1, y: 0 },
-    };
-    const touchDirections: Record<string, Point> = {
-      up: { x: 0, y: -1 },
-      down: { x: 0, y: 1 },
-      left: { x: -1, y: 0 },
-      right: { x: 1, y: 0 },
     };
 
     let snake: Point[] = [];
@@ -256,8 +163,7 @@
       }
 
       food =
-        freeCells[Math.floor(Math.random() * freeCells.length)] ??
-        { x: 2, y: 2 };
+        freeCells[Math.floor(Math.random() * freeCells.length)] ?? { x: 2, y: 2 };
     }
 
     function resetGame() {
@@ -305,22 +211,22 @@
     }
 
     function roundRect(
-      context: CanvasRenderingContext2D,
+      ctx: CanvasRenderingContext2D,
       x: number,
       y: number,
       width: number,
       height: number,
       radius: number,
     ) {
-      context.beginPath();
-      context.roundRect(x, y, width, height, radius);
+      ctx.beginPath();
+      ctx.roundRect(x, y, width, height, radius);
     }
 
     function drawGame() {
-      context.fillStyle = "#0e1311";
+      context.fillStyle = "#0b0f12";
       context.fillRect(0, 0, canvasWidth, canvasHeight);
 
-      context.strokeStyle = "rgba(130, 152, 255, 0.09)";
+      context.strokeStyle = "rgba(228, 160, 85, 0.14)";
       context.lineWidth = 1;
       for (let x = 1; x < gridColumns; x += 1) {
         context.beginPath();
@@ -338,11 +244,17 @@
       const foodX = (food.x + 0.5) * cellWidth;
       const foodY = (food.y + 0.5) * cellHeight;
       context.save();
-      context.shadowColor = "#ffb45c";
+      context.shadowColor = "#e4a055";
       context.shadowBlur = 20;
-      context.fillStyle = "#ffb45c";
+      context.fillStyle = "#e4a055";
       context.beginPath();
-      context.arc(foodX, foodY, Math.min(cellWidth, cellHeight) * 0.23, 0, Math.PI * 2);
+      context.arc(
+        foodX,
+        foodY,
+        Math.min(cellWidth, cellHeight) * 0.23,
+        0,
+        Math.PI * 2,
+      );
       context.fill();
       context.restore();
 
@@ -353,7 +265,7 @@
         const width = cellWidth - inset * 2;
         const height = cellHeight - inset * 2;
 
-        context.fillStyle = index === 0 ? "#c6d0ff" : "#8298ff";
+        context.fillStyle = index === 0 ? "#f1c68c" : "#e4a055";
         roundRect(context, x, y, width, height, index === 0 ? 9 : 7);
         context.fill();
       });
@@ -367,7 +279,7 @@
         const sideX = direction.y * 5;
         const sideY = direction.x * 5;
 
-        context.fillStyle = "#10110f";
+        context.fillStyle = "#17120a";
         for (const side of [-1, 1]) {
           context.beginPath();
           context.arc(
@@ -386,7 +298,6 @@
       if (frameId) window.cancelAnimationFrame(frameId);
       frameId = 0;
       setStatus("over", "游戏结束");
-      overlay.hidden = false;
       const isNewBest = score > bestScore;
 
       if (isNewBest) {
@@ -512,33 +423,9 @@
     function changeDirection(nextDirection: Point) {
       if (status === "over" || status === "ready") return;
       const isReverse =
-        nextDirection.x === -direction.x &&
-        nextDirection.y === -direction.y;
+        nextDirection.x === -direction.x && nextDirection.y === -direction.y;
       if (!isReverse) queuedDirection = nextDirection;
       if (status === "paused") pauseGame("playing");
-    }
-
-    function openGame() {
-      player.hidden = false;
-      game.classList.add("is-open");
-      toggle.setAttribute("aria-expanded", "true");
-      toggleLabel.textContent = "收起游戏 ↑";
-      startGame();
-      window.requestAnimationFrame(() => {
-        player.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
-    }
-
-    function closeGame() {
-      if (frameId) window.cancelAnimationFrame(frameId);
-      frameId = 0;
-      player.hidden = true;
-      game.classList.remove("is-open");
-      toggle.setAttribute("aria-expanded", "false");
-      toggleLabel.textContent = "立即游玩 ↗";
-      setStatus("ready", "准备开始");
-      hideOverlay();
-      toggle.focus({ preventScroll: true });
     }
 
     function updateBestLabel() {
@@ -546,29 +433,9 @@
       updateScoreboard();
     }
 
-    toggle.addEventListener("click", () => {
-      if (player.hidden) {
-        openGame();
-      } else {
-        closeGame();
-      }
-    });
-
-    closeButton.addEventListener("click", closeGame);
+    restartButton.addEventListener("click", startGame);
     startButton.addEventListener("click", startGame);
     pauseButton.addEventListener("click", togglePause);
-
-    for (const button of game.querySelectorAll<HTMLButtonElement>(
-      "[data-snake-direction]",
-    )) {
-      button.addEventListener("click", () => {
-        const directionName = button.dataset.snakeDirection;
-        const nextDirection = directionName
-          ? touchDirections[directionName]
-          : null;
-        if (nextDirection) changeDirection(nextDirection);
-      });
-    }
 
     canvas.addEventListener("pointerdown", (event) => {
       pointerStart = { x: event.clientX, y: event.clientY };
@@ -582,6 +449,9 @@
       pointerStart = null;
 
       if (Math.max(Math.abs(deltaX), Math.abs(deltaY)) < 18) return;
+      if (status === "ready" || status === "over") {
+        startGame();
+      }
       changeDirection(
         Math.abs(deltaX) > Math.abs(deltaY)
           ? { x: Math.sign(deltaX), y: 0 }
@@ -594,24 +464,25 @@
     });
 
     document.addEventListener("keydown", (event) => {
-      if (player.hidden) return;
-
       const nextDirection = directionByKey[event.key];
       if (nextDirection) {
-        event.preventDefault();
-        changeDirection(nextDirection);
+        if (status === "ready" || status === "over") {
+          event.preventDefault();
+          startGame();
+          changeDirection(nextDirection);
+          return;
+        }
+        if (status === "playing" || status === "paused") {
+          event.preventDefault();
+          changeDirection(nextDirection);
+        }
         return;
       }
 
       if (event.key === " " || event.key === "p" || event.key === "P") {
+        if (status === "ready") return;
         event.preventDefault();
         togglePause();
-        return;
-      }
-
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeGame();
       }
     });
 
@@ -627,291 +498,17 @@
 
 <style>
   .game-entry {
-    margin-top: 26px;
-    border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--surface) 62%, transparent);
-  }
-
-  .game-entry-trigger {
-    display: grid;
-    width: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    text-align: left;
-    grid-template-columns: minmax(210px, 0.34fr) minmax(0, 1fr);
-  }
-
-  .game-entry-trigger:hover .preview-snake,
-  .game-entry-trigger:focus-visible .preview-snake {
-    filter: brightness(1.15);
-  }
-
-  .game-preview {
-    position: relative;
-    display: block;
-    overflow: hidden;
-    min-height: 250px;
-    border-right: 1px solid var(--border);
-    background:
-      linear-gradient(rgba(130, 152, 255, 0.09) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(130, 152, 255, 0.09) 1px, transparent 1px),
-      radial-gradient(circle at 72% 33%, rgba(130, 152, 255, 0.15), transparent 28%),
-      #0e1311;
-    background-size: 26px 26px, 26px 26px, auto, auto;
-  }
-
-  .preview-snake {
-    position: absolute;
-    top: 34%;
-    left: 20%;
-    width: 260px;
-    height: 150px;
-    transform: rotate(-5deg);
-    transition: filter 180ms ease;
-  }
-
-  .preview-snake i {
-    position: absolute;
-    left: calc(var(--x) * 23px);
-    top: calc(var(--y) * 13px);
-    width: 26px;
-    height: 20px;
-    border-radius: 5px;
-    background: #8298ff;
-    box-shadow: 0 0 16px rgba(130, 152, 255, 0.22);
-  }
-
-  .preview-snake i:last-child {
-    background: #c6d0ff;
-  }
-
-  .preview-food {
-    position: absolute;
-    top: 30%;
-    left: 56%;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: #ffb45c;
-    box-shadow: 0 0 20px #ffb45c;
-  }
-
-  .preview-label {
-    position: absolute;
-    bottom: 18px;
-    left: 20px;
-    color: rgba(238, 240, 233, 0.54);
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-    letter-spacing: 0.08em;
-  }
-
-  .game-entry-copy {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    padding: clamp(22px, 3.4vw, 40px);
-  }
-
-  .game-entry-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    color: var(--muted);
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-    letter-spacing: 0.06em;
-  }
-
-  .game-entry-meta i {
-    display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-right: 5px;
-    border-radius: 50%;
-    background: #73d59b;
-  }
-
-  .game-entry-title {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 24px;
-    margin: 22px 0 12px;
-  }
-
-  .game-entry-title strong {
-    font-size: var(--text-4xl);
-    letter-spacing: -0.055em;
-    line-height: 1;
-  }
-
-  .game-entry-title > span {
-    flex: 0 0 auto;
-    color: var(--accent);
-    font-size: var(--text-xs);
-  }
-
-  .game-entry-description {
-    max-width: 720px;
-    color: var(--muted);
-    font-size: var(--text-sm);
-    line-height: 1.7;
-  }
-
-  .game-entry-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 9px;
-    margin-top: auto;
-    padding-top: 24px;
-    color: var(--muted);
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-  }
-
-  .game-entry.is-open .game-preview {
-    background-color: #111613;
-  }
-
-  .game-entry.is-open .game-entry-title > span {
-    color: var(--muted);
-  }
-
-  .snake-player {
-    padding: clamp(18px, 3vw, 34px);
-    border-top: 1px solid var(--strong-border);
-    background: #0c0f0d;
-  }
-
-  .snake-player[hidden] {
-    display: none;
-  }
-
-  .snake-player-heading {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 24px;
-    margin-bottom: 20px;
-  }
-
-  .snake-eyebrow {
-    margin: 0;
-    color: rgba(238, 240, 233, 0.46);
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-    letter-spacing: 0.08em;
-  }
-
-  .snake-player-heading h2 {
-    margin: 7px 0 0;
-    font-size: var(--text-3xl);
-    letter-spacing: -0.045em;
-    line-height: 1;
-  }
-
-  .snake-close,
-  .snake-overlay button,
-  .snake-state button {
-    min-height: 40px;
-    padding: 0 14px;
-    border: 1px solid rgba(238, 240, 233, 0.22);
-    background: transparent;
-    color: #eef0e9;
-    cursor: pointer;
-    font-size: var(--text-xs);
-  }
-
-  .snake-close:hover,
-  .snake-overlay button:hover,
-  .snake-state button:hover:not(:disabled) {
-    border-color: #8298ff;
-    color: #c6d0ff;
-  }
-
-  .snake-close span {
-    margin-left: 5px;
-    color: #8298ff;
-  }
-
-  .snake-layout {
-    display: grid;
-    align-items: start;
-    gap: 18px;
-    grid-template-columns: minmax(0, 1fr) minmax(180px, 0.28fr);
+    margin-top: 28px;
   }
 
   .snake-stage {
     min-width: 0;
   }
 
-  .snake-scoreboard {
-    display: grid;
-    align-items: center;
-    margin-bottom: 10px;
-    border: 1px solid rgba(238, 240, 233, 0.13);
-    grid-template-columns: repeat(3, minmax(70px, 0.5fr)) minmax(130px, 1fr);
-  }
-
-  .snake-scoreboard > div {
-    display: grid;
-    min-height: 62px;
-    align-content: center;
-    gap: 3px;
-    padding: 10px 14px;
-    border-right: 1px solid rgba(238, 240, 233, 0.1);
-  }
-
-  .snake-scoreboard > div:last-child {
-    border-right: 0;
-  }
-
-  .snake-scoreboard span {
-    color: rgba(238, 240, 233, 0.42);
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-    letter-spacing: 0.06em;
-  }
-
-  .snake-scoreboard strong {
-    color: #eef0e9;
-    font-family: Consolas, monospace;
-    font-size: var(--text-lg);
-    font-weight: 500;
-  }
-
-  .snake-state {
-    display: flex !important;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px !important;
-    grid-template-columns: none !important;
-  }
-
-  .snake-state button:disabled {
-    cursor: default;
-    opacity: 0.42;
-  }
-
   .snake-canvas-wrap {
     position: relative;
     overflow: hidden;
-    border: 1px solid rgba(130, 152, 255, 0.25);
-    background: #0e1311;
-  }
-
-  .snake-canvas-wrap::after {
-    position: absolute;
-    inset: 0;
-    border: 1px solid rgba(255, 255, 255, 0.025);
-    content: "";
-    pointer-events: none;
+    background: #0b0f12;
   }
 
   .snake-canvas-wrap canvas {
@@ -923,7 +520,7 @@
   }
 
   .snake-canvas-wrap canvas:focus-visible {
-    box-shadow: inset 0 0 0 2px #8298ff;
+    box-shadow: inset 0 0 0 2px #e4a055;
   }
 
   .snake-overlay {
@@ -931,66 +528,146 @@
     inset: 0;
     display: grid;
     place-content: center;
-    justify-items: start;
+    justify-items: center;
+    gap: 2px;
     padding: 24px;
-    background: rgba(8, 11, 9, 0.84);
-    backdrop-filter: blur(5px);
+    background:
+      radial-gradient(
+        ellipse at 50% 46%,
+        rgba(8, 11, 9, 0.94) 0%,
+        rgba(8, 11, 9, 0.9) 42%,
+        rgba(8, 11, 9, 0.52) 100%
+      );
+    text-align: center;
   }
 
   .snake-overlay[hidden] {
     display: none;
   }
 
+  .snake-eyebrow {
+    margin: 0;
+    color: rgba(233, 227, 214, 0.5);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.18em;
+  }
+
   .snake-overlay h3 {
-    margin: 8px 0 7px;
-    font-size: var(--text-3xl);
-    letter-spacing: -0.04em;
-    line-height: 1.05;
+    margin: 8px 0 6px;
+    color: #e9e3d6;
+    font-size: var(--text-2xl);
+    letter-spacing: 0.01em;
+    line-height: 1.1;
   }
 
   .snake-overlay p:not(.snake-eyebrow) {
-    max-width: 520px;
-    margin: 0 0 18px;
-    color: rgba(238, 240, 233, 0.62);
-    font-size: var(--text-xs);
-  }
-
-  .snake-overlay button {
-    background: #8298ff;
-    border-color: #8298ff;
-    color: #0c0f0d;
-    font-weight: 700;
-  }
-
-  .snake-overlay button:hover {
-    background: #c6d0ff;
-    border-color: #c6d0ff;
-    color: #0c0f0d;
-  }
-
-  .snake-controls {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    padding: 18px;
-    border: 1px solid rgba(238, 240, 233, 0.13);
-  }
-
-  .snake-controls h3 {
-    margin: 7px 0 0;
-    font-size: var(--text-lg);
-  }
-
-  .snake-instructions {
-    display: grid;
-    gap: 9px;
-    color: rgba(238, 240, 233, 0.58);
+    max-width: 32em;
+    margin: 0 0 16px;
+    color: rgba(233, 227, 214, 0.6);
     font-size: var(--text-xs);
     line-height: 1.7;
   }
 
-  .snake-instructions p {
-    margin: 0;
+  .snake-overlay button {
+    min-height: 36px;
+    padding: 0 18px;
+    border: 1px solid #e4a055;
+    background: #e4a055;
+    color: #0b0f12;
+    cursor: pointer;
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  .snake-overlay button:hover {
+    border-color: #f1c68c;
+    background: #f1c68c;
+  }
+
+  .snake-record {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding-top: 16px;
+    border-top: 1px solid var(--rule);
+  }
+
+  .snake-record-name {
+    display: block;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--w-semibold);
+    line-height: 1.2;
+  }
+
+  .snake-record-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 7px 0 0;
+    color: var(--ink-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+  }
+
+  .snake-record-meta b {
+    color: var(--text);
+    font-weight: var(--w-medium);
+  }
+
+  .snake-record-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .snake-state-label {
+    margin-right: 4px;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+
+  .snake-button {
+    min-height: 34px;
+    padding: 0 14px;
+    border: 1px solid var(--rule-2);
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    font-size: var(--text-xs);
+  }
+
+  .snake-button:hover:not(:disabled) {
+    border-color: var(--amber);
+    color: var(--accent);
+  }
+
+  .snake-button:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .snake-help {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    margin: 14px 0 0;
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+
+  .snake-help > span {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
   }
 
   kbd {
@@ -998,171 +675,38 @@
     min-width: 20px;
     min-height: 20px;
     place-items: center;
-    padding: 1px 4px;
-    border: 1px solid rgba(238, 240, 233, 0.2);
-    background: rgba(255, 255, 255, 0.04);
-    color: #eef0e9;
-    font-family: Consolas, monospace;
-    font-size: var(--text-xs);
-  }
-
-  .snake-pad {
-    display: grid;
-    width: 144px;
-    margin-inline: auto;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-areas:
-      ". up ."
-      "left down right";
-  }
-
-  .snake-pad button {
-    display: grid;
-    min-width: 44px;
-    min-height: 44px;
-    place-items: center;
-    padding: 0;
-    border: 1px solid rgba(238, 240, 233, 0.18);
-    background: rgba(255, 255, 255, 0.035);
-    color: #eef0e9;
-    cursor: pointer;
-    font-size: var(--text-base);
-    touch-action: manipulation;
-  }
-
-  .snake-pad button:hover,
-  .snake-pad button:active {
-    border-color: #8298ff;
-    background: rgba(130, 152, 255, 0.16);
-    color: #c6d0ff;
-  }
-
-  .snake-pad [data-snake-direction="up"] {
-    grid-area: up;
-  }
-
-  .snake-pad [data-snake-direction="left"] {
-    grid-area: left;
-  }
-
-  .snake-pad [data-snake-direction="down"] {
-    grid-area: down;
-  }
-
-  .snake-pad [data-snake-direction="right"] {
-    grid-area: right;
-  }
-
-  .snake-tip {
-    margin: auto 0 0;
-    padding-top: 16px;
-    border-top: 1px solid rgba(238, 240, 233, 0.1);
-    color: rgba(238, 240, 233, 0.42);
-    font-size: var(--text-xs);
-    line-height: 1.7;
-  }
-
-  @media (max-width: 820px) {
-    .game-entry-trigger {
-      grid-template-columns: 1fr;
-    }
-
-    .game-preview {
-      min-height: 230px;
-      border-right: 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .snake-layout {
-      grid-template-columns: 1fr;
-    }
-
-    .snake-controls {
-      display: grid;
-      align-items: center;
-      grid-template-columns: 1fr auto;
-    }
-
-    .snake-instructions,
-    .snake-tip {
-      grid-column: 1;
-    }
-
-    .snake-pad {
-      grid-column: 2;
-      grid-row: 1 / span 3;
-    }
+    padding: 0 4px;
+    border: 1px solid var(--rule-2);
+    background: color-mix(in srgb, var(--bg-2) 70%, transparent);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
   }
 
   @media (max-width: 520px) {
     .game-entry {
-      margin-top: 18px;
-    }
-
-    .game-preview {
-      min-height: 190px;
-    }
-
-    .preview-snake {
-      left: 13%;
-      transform: rotate(-5deg) scale(0.88);
-      transform-origin: left center;
-    }
-
-    .preview-food {
-      left: 62%;
-    }
-
-    .game-entry-copy {
-      padding: 22px 18px 24px;
-    }
-
-    .game-entry-title {
-      display: grid;
-      gap: 12px;
       margin-top: 20px;
     }
 
-    .game-entry-title > span {
-      justify-self: start;
+    .snake-overlay {
+      padding: 16px;
     }
 
-    .snake-player {
-      padding: 16px 12px 20px;
+    .snake-overlay h3 {
+      font-size: var(--text-lg);
     }
 
-    .snake-player-heading {
-      gap: 12px;
+    .snake-overlay p:not(.snake-eyebrow) {
+      display: none;
     }
 
-    .snake-scoreboard {
-      grid-template-columns: repeat(3, 1fr);
-    }
-
-    .snake-scoreboard > div {
-      min-height: 56px;
-      padding: 8px 10px;
-    }
-
-    .snake-state {
-      grid-column: 1 / -1;
-      min-height: 48px !important;
+    .snake-record-actions {
+      width: 100%;
       justify-content: space-between;
-      border-top: 1px solid rgba(238, 240, 233, 0.1);
     }
 
-    .snake-controls {
-      display: flex;
-      align-items: stretch;
-    }
-
-    .snake-pad {
-      width: 168px;
-    }
-
-    .snake-pad button {
-      min-width: 54px;
-      min-height: 52px;
+    .snake-help {
+      gap: 6px 14px;
     }
   }
 </style>

@@ -196,7 +196,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-card {
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--r-2);
     background: var(--surface);
     padding: 1.6rem;
     display: grid;
@@ -231,17 +231,17 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: var(--surface);
   }
   .ai-badge[data-state="online"] {
-    color: #7ec699;
-    border-color: rgb(83 160 112 / 45%);
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 45%, transparent);
   }
   .ai-badge[data-state="cooldown"],
   .ai-badge[data-state="busy"] {
-    color: #e2a355;
-    border-color: rgb(205 125 54 / 45%);
+    color: var(--amber);
+    border-color: color-mix(in srgb, var(--amber) 45%, transparent);
   }
   .ai-badge[data-state="offline"] {
-    color: var(--bad, #e07a5f);
-    border-color: rgb(224 122 95 / 45%);
+    color: var(--red);
+    border-color: color-mix(in srgb, var(--red) 45%, transparent);
   }
   .ai-chip strong {
     color: var(--text);
@@ -289,7 +289,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 100%;
     padding: 0.62rem 0.7rem;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-2);
     background: var(--surface);
     color: var(--text);
     font-size: 0.9rem;
@@ -308,7 +308,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     margin: 0.45rem 0 0;
     font-size: 0.72rem;
     color: var(--muted);
-    font-family: Consolas, monospace;
+    font-family: var(--font-mono);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -317,7 +317,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: grid;
     gap: 0.9rem;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--r-2);
     background: var(--surface);
     padding: 1.4rem;
   }
@@ -332,7 +332,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-form select {
     padding: 0.62rem 0.85rem;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-2);
     background: var(--background);
     color: var(--text);
     font: inherit;
@@ -391,7 +391,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-translate-btn {
     padding: 0.32rem 0.7rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-1);
     background: transparent;
     color: var(--accent);
     font-size: 0.78rem;
@@ -432,7 +432,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-ref-drop {
     padding: 0.7rem 0.85rem;
     border: 1px dashed var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-2);
     color: var(--muted);
     font-size: 0.8rem;
     cursor: pointer;
@@ -450,13 +450,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     width: 72px;
     height: 72px;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: var(--r-1);
     border: 1px solid var(--border);
   }
   .ai-ref-clear {
     border: 0;
     background: transparent;
-    color: var(--bad, #e07a5f);
+    color: var(--red);
     cursor: pointer;
     font-size: 0.75rem;
     padding: 0.2rem;
@@ -493,7 +493,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     max-height: 72vh;
     padding: 0;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--r-2);
     background: color-mix(in srgb, var(--border) 16%, var(--background));
     overflow: hidden;
   }
@@ -584,7 +584,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     font-size: 0.72rem;
     padding: 0.24rem 0.6rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-1);
     background: transparent;
     color: var(--accent);
     text-decoration: none;
@@ -599,7 +599,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     height: 64px;
     padding: 0;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--r-2);
     background: var(--background);
     color: var(--muted);
     font-size: 0.7rem;
@@ -619,14 +619,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     box-shadow: 0 0 0 1px var(--accent);
   }
   .ai-thumb[data-state="failed"] {
-    color: var(--bad, #e07a5f);
+    color: var(--red);
   }
   /* 历史缩略图由 JS 动态创建，样式需全局生效 */
   .ai-history img {
     width: 72px;
     height: 72px;
     object-fit: cover;
-    border-radius: 10px;
+    border-radius: var(--r-2);
     border: 1px solid var(--border);
     cursor: pointer;
   }

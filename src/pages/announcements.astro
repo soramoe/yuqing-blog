@@ -116,30 +116,23 @@ import "../styles/announcements.css";
 
   const renderAnnouncement = (
     announcement: AnnouncementArchiveItem,
-    index: number,
   ) => {
     const item = document.createElement("li");
     item.className = "announcement-item";
     item.dataset.type = announcement.type;
 
-    const indexLabel = document.createElement("span");
-    indexLabel.className = "announcement-index";
-    indexLabel.textContent = String(index + 1).padStart(2, "0");
-
     const content = document.createElement("article");
     const header = document.createElement("header");
-    const heading = document.createElement("div");
     const type = document.createElement("span");
     type.className = "announcement-type";
     type.textContent = typeLabels[announcement.type];
     const title = document.createElement("h2");
     title.textContent = announcement.title;
-    heading.append(type, title);
 
     const time = document.createElement("time");
     time.dateTime = new Date(announcement.createdAt).toISOString();
     time.textContent = formatDate(announcement.createdAt);
-    header.append(heading, time);
+    header.append(type, title, time);
 
     const body = document.createElement("p");
     body.textContent = announcement.body;
@@ -168,7 +161,7 @@ import "../styles/announcements.css";
 
     content.append(header, body);
     if (footer.childElementCount > 0) content.append(footer);
-    item.append(indexLabel, content);
+    item.append(content);
     return item;
   };
 
@@ -192,8 +185,8 @@ import "../styles/announcements.css";
         filter === "current" ? "当前没有公告。" : "还没有历史公告。";
       list.append(empty);
     } else {
-      rows.forEach((announcement, index) =>
-        list.append(renderAnnouncement(announcement, index)),
+      rows.forEach((announcement) =>
+        list.append(renderAnnouncement(announcement)),
       );
     }
   };
@@ -208,16 +201,33 @@ import "../styles/announcements.css";
     });
   });
 
+  const showFailure = (message: string) => {
+    loading?.setAttribute("hidden", "");
+    if (!list) return;
+    list.replaceChildren();
+    const empty = document.createElement("li");
+    empty.className = "announcements-empty";
+    empty.textContent = message;
+    list.append(empty);
+    list.hidden = false;
+    status?.setAttribute("hidden", "");
+  };
+
   fetch("/api/announcements?archive=1", {
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   })
     .then(async (response) => {
-      const payload = (await response.json()) as {
-        announcements?: AnnouncementArchiveItem[];
-        error?: string;
-      };
-      if (!response.ok) throw new Error(payload.error || "公告读取失败。");
+      if (!response.ok) {
+        throw new Error(`公告读取失败（${response.status}）。`);
+      }
+      const raw = await response.text();
+      let payload: { announcements?: AnnouncementArchiveItem[] } = {};
+      try {
+        payload = JSON.parse(raw) as { announcements?: AnnouncementArchiveItem[] };
+      } catch {
+        throw new Error("公告读取失败，请稍后重试。");
+      }
       announcements = payload.announcements ?? [];
       const current = announcements.filter((item) => !item.expired);
       const history = announcements.filter((item) => item.expired);
@@ -227,12 +237,7 @@ import "../styles/announcements.css";
       loading?.setAttribute("hidden", "");
       if (list) list.hidden = false;
     })
-    .catch((error) => {
-      loading?.setAttribute("hidden", "");
-      if (status) {
-        status.textContent =
-          error instanceof Error ? error.message : "公告读取失败。";
-        status.dataset.state = "error";
-      }
+    .catch(() => {
+      showFailure("公告暂时读取不到，稍后再来看看。");
     });
 </script>

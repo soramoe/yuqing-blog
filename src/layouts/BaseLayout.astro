@@ -146,7 +146,7 @@ const structuredData = noindex
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#10110f" />
+    <meta name="theme-color" content="#ffffff" />
     {noindex && <meta name="robots" content="noindex, follow" />}
     {!noindex && <link rel="canonical" href={canonical} />}
     <link
@@ -179,13 +179,25 @@ const structuredData = noindex
     <script is:inline>
       (() => {
         document.documentElement.classList.add("js");
+        // 先于绘制决定主题：默认纯白；URL 参数 > 本地选择 > 浅色。
+        try {
+          const forced = new URLSearchParams(location.search).get("theme");
+          const stored = localStorage.getItem("theme");
+          const dark = forced === "dark" || (!forced && stored === "dark");
+          if (dark) document.documentElement.dataset.theme = "dark";
+          else delete document.documentElement.dataset.theme;
+        } catch {
+          /* 隐私模式下 localStorage 不可用，保持默认白底 */
+        }
       })();
     </script>
   </head>
   <body class:list={[bodyClass, { "has-search-island": showSearchIsland }]}>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
-    {showSearchIsland && <SearchIsland />}
+    {/* 桌面是 fixed 浮层，顺序无所谓；窄屏回到文档流后必须排在顶栏之后，
+        否则搜索框会顶在站名和导航上面，第一屏既看不到品牌也看不到内容。 */}
     <Header />
+    {showSearchIsland && <SearchIsland />}
     {showAnnouncements && <AnnouncementBanner />}
     <main id="main-content" tabindex="-1">
       <slot />

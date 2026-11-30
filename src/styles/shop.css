@@ -4,8 +4,8 @@
 
 .page-shop .auth-card h1 {
   margin: var(--space-2) 0 var(--space-5);
-  font-size: var(--text-sm);
-  letter-spacing: -0.055em;
+  font-size: var(--text-xl);
+  letter-spacing: var(--track-display);
   line-height: 1;
 }
 
@@ -74,7 +74,7 @@
   color: var(--color-primary);
   font-family: var(--font-family-mono);
   font-size: clamp(3rem, 7vw, 5rem);
-  letter-spacing: -0.075em;
+  letter-spacing: var(--track-display);
   line-height: 0.95;
 }
 
@@ -99,7 +99,7 @@
 .shop-code-form h2 {
   margin: var(--space-1) 0;
   font-size: var(--text-lg);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--track-display);
 }
 
 .shop-code-form p:not(.eyebrow) {
@@ -147,7 +147,7 @@
 .shop-code-form button:hover:not(:disabled) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .shop-code-form button:disabled {
@@ -328,7 +328,7 @@
 .shop-card-footer button:hover:not(:disabled) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .shop-card-footer button:disabled {

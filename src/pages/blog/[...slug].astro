@@ -69,11 +69,6 @@ const relatedPosts = allPosts
     <header class="article-header">
       <div class="article-topline">
         <span>分类 / {post.data.category}</span>
-        <div class="tag-list" aria-label="文章标签">
-          {post.data.tags.map((tag) => (
-            <a href={`/tags/${encodeURIComponent(tag)}/`} class="tag">#{tag}</a>
-          ))}
-        </div>
       </div>
 
       <h1>
@@ -99,6 +94,15 @@ const relatedPosts = allPosts
         {post.data.updatedDate && (
           <span>更新于 {formatDate(post.data.updatedDate)}</span>
         )}
+        {
+          post.data.tags.length > 0 && (
+            <div class="tag-list article-tags" aria-label="文章标签">
+              {post.data.tags.map((tag) => (
+                <a href={`/tags/${encodeURIComponent(tag)}/`} class="tag">#{tag}</a>
+              ))}
+            </div>
+          )
+        }
       </div>
       {
         cover && (

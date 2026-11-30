@@ -72,7 +72,7 @@
 .admin-shop-orders button:hover:not(:disabled) {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .admin-shop-code-form button:disabled,

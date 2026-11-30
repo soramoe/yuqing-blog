@@ -18,7 +18,7 @@
 .admin-story-header h1 {
   margin: var(--space-2) 0 var(--space-2);
   font-size: var(--text-page-title);
-  letter-spacing: -0.06em;
+  letter-spacing: var(--track-display);
 }
 
 .admin-story-header p:not(.eyebrow) {
@@ -342,7 +342,7 @@
 .admin-story-form-actions button:hover:not(:disabled) {
   border-color: var(--color-accent-orange);
   background: var(--color-accent-orange);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .admin-story-form-actions button:disabled {

@@ -39,10 +39,14 @@ const images = [...galleryImages, ...coverImages].sort((a, b) =>
   schemaType="CollectionPage"
   bodyClass="page-gallery"
 >
-  <h1 class="sr-only">{SITE.name}图库</h1>
+  <header class="container gallery-heading">
+    <p class="eyebrow">VISUAL LOG</p>
+    <h1>图库</h1>
+    <p class="gallery-lede">封面、截图与随手拍。公开投稿经站长审核后显示。</p>
+  </header>
 
   <div class="container gallery-page-toolbar">
-    <span>公开投稿经站长审核后显示</span>
+    <span>{images.length} 张公开图片</span>
     <a href="/upload/">投稿图片 <span aria-hidden="true"><ArrowUpRight /></span></a>
   </div>
 
@@ -91,6 +95,7 @@ const images = [...galleryImages, ...coverImages].sort((a, b) =>
                   fetchpriority={index === 0 ? "high" : "auto"}
                   decoding="async"
                 />
+                <span>{image.title}</span>
               </a>
             );
           })}

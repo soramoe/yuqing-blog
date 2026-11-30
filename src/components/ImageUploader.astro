@@ -6,72 +6,117 @@ interface Props {
 }
 
 const { mode } = Astro.props;
+const isPublic = mode === "public";
 const maxMegabytes = Math.round(GALLERY_UPLOAD_MAX_BYTES / 1024 / 1024);
 ---
 
 <section
-  class="image-uploader"
+  class:list={["image-uploader", { "is-split": isPublic }]}
   data-image-uploader
   data-upload-mode={mode}
   aria-labelledby={`image-uploader-title-${mode}`}
 >
-  <div class="image-uploader-heading">
-    <div>
-      <p class="eyebrow">{mode === "admin" ? "DIRECT PUBLISH" : "PUBLIC SUBMISSION"}</p>
-      <h2 id={`image-uploader-title-${mode}`}>
-        {mode === "admin" ? "上传并发布" : "投稿图片"}
-      </h2>
-    </div>
-    <span data-upload-quota>
-      {mode === "admin" ? "站长上传无需审核" : "正在读取今日额度…"}
-    </span>
-  </div>
-
   <form data-image-upload-form>
-    <label class="image-dropzone" data-image-dropzone>
-      <input
-        type="file"
-        accept="image/jpeg,image/png,image/webp,image/avif"
-        multiple
-        data-image-input
-      />
-      <span class="image-dropzone-icon" aria-hidden="true">＋</span>
-      <strong data-image-pick-label>选择或拖入图片</strong>
-      <small>支持一次选择多张，JPG、PNG、WebP、AVIF，单张原图最大 {maxMegabytes} MB</small>
-    </label>
+    <div class="uploader-main">
+      <div class:list={["image-uploader-heading", { "sr-only": isPublic }]}>
+        <div>
+          <p class="eyebrow">
+            {mode === "admin" ? "DIRECT PUBLISH" : "PUBLIC SUBMISSION"}
+          </p>
+          <h2 id={`image-uploader-title-${mode}`}>
+            {mode === "admin" ? "上传并发布" : "投稿图片"}
+          </h2>
+        </div>
+        {
+          !isPublic && (
+            <span data-upload-quota>站长上传无需审核</span>
+          )
+        }
+      </div>
 
-    <div
-      class="image-upload-preview-list"
-      data-image-preview
-      hidden
-    ></div>
+      <label class="image-dropzone" data-image-dropzone>
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/avif"
+          multiple
+          data-image-input
+        />
+        <span class="image-dropzone-icon" aria-hidden="true">＋</span>
+        <strong data-image-pick-label>把图片拖到这里</strong>
+        <small>
+          或点击选择 · JPG / PNG / WebP / AVIF · 单张不超过 {maxMegabytes} MB
+        </small>
+      </label>
 
-    <label class="image-title-field">
-      <span>标题（可选）</span>
-      <input
-        type="text"
-        maxlength="80"
-        placeholder="不填写时使用文件名或当天日期"
-        data-image-title
-      />
-    </label>
+      <section class="upload-pending">
+        <div class="upload-pending-head">
+          <h3>待提交</h3>
+          <span class="upload-pending-count" data-upload-count>0 / 5</span>
+        </div>
+        <p class="upload-pending-empty" data-upload-empty>还没有选择图片</p>
+        <div class="image-upload-preview-list" data-image-preview hidden></div>
+      </section>
 
-    <label class="image-privacy-field">
-      <input type="checkbox" data-image-private />
-      <span>
-        <strong>设为私密图片</strong>
-        <small>图库只展示马赛克预览；原图存入私有 R2，仅你和管理员可读取。</small>
-      </span>
-    </label>
+      <div class="upload-fields">
+        <label class="image-title-field">
+          <span>标题（可选）</span>
+          <input
+            type="text"
+            maxlength="80"
+            placeholder="不填写时使用文件名或当天日期"
+            data-image-title
+          />
+        </label>
 
-    <div class="image-upload-foot">
-      <p data-image-upload-status aria-live="polite">
-        图片会自动压缩为 480、960、1920 三档 WebP。
-      </p>
-      <button type="submit" data-image-submit disabled>
-        {mode === "admin" ? "上传并发布" : "提交审核"}
-      </button>
+        <label class="image-privacy-field">
+          <input type="checkbox" data-image-private />
+          <span>
+            <strong>设为私密图片</strong>
+            <small>
+              图库只展示马赛克预览；原图存入私有 R2，仅你和管理员可读取。
+            </small>
+          </span>
+        </label>
+      </div>
+
+      <div class="image-upload-foot">
+        <p data-image-upload-status aria-live="polite">
+          图片会自动压缩为 480、960、1920 三档 WebP。
+        </p>
+        <div class="upload-foot-actions">
+          <button type="button" class="upload-clear" data-upload-clear disabled>
+            清空
+          </button>
+          <button type="submit" data-image-submit disabled>
+            {mode === "admin" ? "上传并发布" : "提交审核"}
+          </button>
+        </div>
+      </div>
     </div>
+
+    {
+      isPublic && (
+        <aside class="uploader-side">
+          <div class="uploader-quota">
+            <h3>今日额度</h3>
+            <p class="uploader-quota-value" data-upload-quota>
+              正在读取今日额度…
+            </p>
+            <p class="uploader-quota-note">
+              登录后额度提升到每天 5 张，并可以在「我的投稿」里看到审核状态。
+            </p>
+            <a
+              class="uploader-quota-link"
+              href="/login/?next=%2Fupload%2F"
+              data-upload-login
+            >
+              去登录
+            </a>
+          </div>
+          <slot name="aside" />
+        </aside>
+      )
+    }
   </form>
 </section>
 
@@ -101,6 +146,12 @@ const maxMegabytes = Math.round(GALLERY_UPLOAD_MAX_BYTES / 1024 / 1024);
     );
     const quotaLabel = root.querySelector<HTMLElement>("[data-upload-quota]");
     const submit = root.querySelector<HTMLButtonElement>("[data-image-submit]");
+    const countLabel = root.querySelector<HTMLElement>("[data-upload-count]");
+    const emptyHint = root.querySelector<HTMLElement>("[data-upload-empty]");
+    const clearButton = root.querySelector<HTMLButtonElement>(
+      "[data-upload-clear]",
+    );
+    const loginLink = root.querySelector<HTMLElement>("[data-upload-login]");
 
     interface SelectedImage {
       id: string;
@@ -151,6 +202,15 @@ const maxMegabytes = Math.round(GALLERY_UPLOAD_MAX_BYTES / 1024 / 1024);
         submit.disabled =
           busy || selectedImages.length === 0 || Boolean(problem);
       }
+      if (clearButton) clearButton.disabled = busy || selectedImages.length === 0;
+      if (countLabel) {
+        const limit = quotaInfo?.dailyLimit;
+        countLabel.textContent =
+          mode === "public" && limit
+            ? `${selectedImages.length} / ${limit}`
+            : `${selectedImages.length} 张`;
+      }
+      if (emptyHint) emptyHint.hidden = selectedImages.length > 0;
       if (problem) setStatus(problem, "error");
     };
 
@@ -293,8 +353,9 @@ const maxMegabytes = Math.round(GALLERY_UPLOAD_MAX_BYTES / 1024 / 1024);
         if (quotaLabel) {
           quotaLabel.textContent = quotaInfo.isAdmin
             ? "站长请使用专用上传入口"
-            : `${quotaInfo.authenticated ? "已登录" : "未登录"} · 今日剩余 ${quotaInfo.remaining}/${quotaInfo.dailyLimit} 张`;
+            : `${quotaInfo.authenticated ? "已登录" : "未登录"} · 今日剩余 ${quotaInfo.remaining} / ${quotaInfo.dailyLimit} 张`;
         }
+        if (loginLink && quotaInfo.authenticated) loginLink.hidden = true;
         updateSubmit();
       } catch {
         if (quotaLabel) quotaLabel.textContent = "今日额度暂时无法读取";
@@ -363,6 +424,17 @@ const maxMegabytes = Math.round(GALLERY_UPLOAD_MAX_BYTES / 1024 / 1024);
 
     input?.addEventListener("change", () => {
       void chooseFiles(Array.from(input.files ?? []));
+    });
+
+    clearButton?.addEventListener("click", () => {
+      if (busy) return;
+      selectedImages.forEach(releaseImage);
+      selectedImages = [];
+      if (input) input.value = "";
+      if (title) title.value = "";
+      if (privateInput) privateInput.checked = false;
+      renderPreviews();
+      setStatus("已清空待提交的图片。");
     });
 
     ["dragenter", "dragover"].forEach((eventName) => {

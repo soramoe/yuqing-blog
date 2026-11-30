@@ -15,17 +15,25 @@ import "../styles/upload.css";
       <p class="eyebrow">PUBLIC SUBMISSION</p>
       <h1>投稿图片</h1>
       <p>
-        匿名用户每天可以投稿 1 张，登录用户每天可以投稿 5 张。
-        上传内容不会立即公开，需要站长审核后才会出现在图库。勾选“私密”
-        后，公开页面只会展示马赛克锁定预览，原图存放在私有存储中。
+        匿名用户每天可以投稿 1 张，登录用户每天可以投稿 5 张。上传内容不会立即公开，
+        需要站长审核后才会出现在图库。勾选“私密”后，公开页面只展示马赛克锁定预览，
+        原图存放在私有存储中。
       </p>
     </header>
 
-    <ImageUploader mode="public" />
+    <ImageUploader mode="public">
+      <section slot="aside" class="upload-panel">
+        <h3>投稿须知</h3>
+        <ol class="upload-rules">
+          <li>只接受自己拍摄或有权使用的图片。</li>
+          <li>不要上传含个人信息的截图。</li>
+          <li>审核通常在 24 小时内完成，通过后出现在图库。</li>
+        </ol>
+      </section>
+    </ImageUploader>
 
     <div class="upload-page-links">
       <a href="/gallery/">← 返回图库</a>
-      <a href="/login/?next=%2Fupload%2F">登录账号</a>
     </div>
   </div>
 </BaseLayout>

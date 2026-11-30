@@ -39,7 +39,7 @@ export function getSiteTagUsage(): Promise<Map<string, number>> {
 
 /**
  * 卡片标签按信息量排序：越少见的标签越靠前，全站通用标签（Astro、Cloudflare）
- * 排到最后，交给样式里「最多两排」的截断隐藏。原顺序作为同频次时的次序。
+ * 排到最后。卡片最多显示 3 枚，超过的交给页面自己决定是否展示。
  */
 export function rankTagsForCard(
   tags: string[],
@@ -48,6 +48,7 @@ export function rankTagsForCard(
   return tags
     .map((tag, index) => ({ tag, index, weight: usage.get(tag) ?? 0 }))
     .sort((a, b) => a.weight - b.weight || a.index - b.index)
+    .slice(0, 3)
     .map((item) => item.tag);
 }
 

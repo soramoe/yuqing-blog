@@ -36,26 +36,25 @@ const currentPath = Astro.url.pathname;
   .admin-nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.5rem;
+    gap: 1.2rem;
+    margin-bottom: 1rem;
+    border-bottom: 1px solid var(--rule);
   }
   .admin-nav a {
-    padding: 0.38rem 0.85rem;
-    border: 1px solid var(--border);
-    border-radius: 999px;
+    margin-bottom: -1px;
+    padding: 0.5rem 0;
+    border-bottom: 2px solid transparent;
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.8125rem;
     text-decoration: none;
     white-space: nowrap;
   }
   .admin-nav a:hover {
     color: var(--text);
-    border-color: var(--text);
   }
   .admin-nav a.active {
-    color: var(--on-accent, #fff);
-    background: var(--accent);
-    border-color: var(--accent);
-    font-weight: 650;
+    border-bottom-color: var(--amber);
+    color: var(--text);
+    font-weight: 600;
   }
 </style>

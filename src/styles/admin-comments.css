@@ -18,7 +18,7 @@
 .admin-comments-header h1 {
   margin: var(--space-2) 0 var(--space-2);
   font-size: var(--text-page-title);
-  letter-spacing: -0.06em;
+  letter-spacing: var(--track-display);
 }
 
 .admin-comments-header p:not(.eyebrow) {

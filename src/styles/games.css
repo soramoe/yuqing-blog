@@ -24,9 +24,9 @@
 .page-games .games-title-row h1 {
   margin: 0;
   font-size: var(--text-page-title);
-  font-weight: 800;
-  letter-spacing: -0.075em;
-  line-height: 0.82;
+  font-weight: var(--w-semibold);
+  letter-spacing: var(--track-display);
+  line-height: 1.15;
 }
 
 .page-games .games-title-row > p {
@@ -54,14 +54,14 @@
 .page-games .games-list-heading h2 {
   margin: 8px 0 0;
   font-size: var(--text-2xl);
-  letter-spacing: -0.035em;
+  letter-spacing: var(--track-display);
   line-height: 1.1;
 }
 
 .page-games .games-list-heading > span {
   padding-bottom: 2px;
   color: var(--muted);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
 }

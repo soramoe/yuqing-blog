@@ -262,13 +262,13 @@ import "../../styles/admin-story.css";
     color: var(--text);
   }
   .admin-ai-provider small[data-configured="true"] {
-    color: #7ec699;
+    color: var(--color-success);
   }
   .admin-ai-provider small[data-configured="false"] {
-    color: var(--color-danger, #e07a5f);
+    color: var(--color-danger);
   }
   .admin-ai-provider small[data-cooldown="true"] {
-    color: #e2a355;
+    color: var(--color-warning);
   }
   .admin-ai-provider-fields {
     display: grid;
@@ -285,7 +285,7 @@ import "../../styles/admin-story.css";
   .admin-ai-provider-fields select {
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-1);
     background: var(--surface);
     color: var(--text);
     font: inherit;
@@ -321,7 +321,7 @@ import "../../styles/admin-story.css";
   .usage-bar-num {
     font-size: 0.72rem;
     color: var(--muted);
-    font-family: Consolas, monospace;
+    font-family: var(--font-mono);
     white-space: nowrap;
   }
 </style>
@@ -1138,14 +1138,14 @@ import "../../styles/admin-story.css";
   .admin-ai-provider-actions button {
     padding: 0.3rem 0.7rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--r-1);
     background: transparent;
-    color: var(--color-danger, #e07a5f);
+    color: var(--color-danger);
     font-size: 0.75rem;
     cursor: pointer;
   }
   .admin-ai-provider-actions button:hover {
-    border-color: var(--color-danger, #e07a5f);
+    border-color: var(--color-danger);
   }
   .admin-ai-provider-actions button:disabled {
     opacity: 0.5;
@@ -1154,10 +1154,10 @@ import "../../styles/admin-story.css";
   [data-ann-form-status][data-state="error"],
   [data-ai-create-status][data-state="error"],
   [data-ai-binding-message][data-state="error"] {
-    color: var(--color-danger, #e07a5f);
+    color: var(--color-danger);
   }
   [data-ai-create-status][data-state="success"],
   [data-ai-binding-message][data-state="success"] {
-    color: #7ec699;
+    color: var(--color-success);
   }
 </style>

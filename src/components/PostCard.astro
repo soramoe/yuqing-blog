@@ -31,7 +31,7 @@ const cover = showCover && post.data.cover
 ---
 
 <article
-  class="post-card"
+  class:list={["post-card", { "no-cover": !showCover }]}
   style={`--reveal-delay: ${Math.min(index, 5) * 55}ms`}
 >
   <div class="post-cover">
@@ -53,7 +53,6 @@ const cover = showCover && post.data.cover
           />
         ) : (
           <div class="cover-fallback" aria-hidden="true">
-            <span class="cover-label">FIELD NOTE</span>
             <span class="cover-glyph">
               {post.data.tags[0]?.slice(0, 1) ?? "渔"}
             </span>

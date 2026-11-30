@@ -7,18 +7,13 @@
   max-width: 880px;
   min-height: 520px;
   border: 1px solid var(--color-border-strong);
-  background:
-    linear-gradient(
-      135deg,
-      color-mix(in srgb, var(--color-primary) 7%, transparent),
-      transparent 52%
-    ),
-    var(--color-bg);
+  border-radius: var(--r-2);
+  background: var(--color-bg);
   grid-template-columns: minmax(220px, 0.7fr) minmax(0, 1.3fr);
 }
 
 .auth-shell-compact {
-  max-width: 1040px;
+  max-width: var(--container-max-width);
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -42,7 +37,7 @@
 .auth-intro p {
   position: relative;
   z-index: 1;
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
 }
 
 .auth-index {
@@ -99,7 +94,7 @@
   display: block;
   margin-top: 10px;
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   letter-spacing: 0.12em;
   text-align: right;
@@ -119,8 +114,8 @@
 .auth-card h1 {
   margin: 12px 0 14px;
   font-size: var(--text-page-title);
-  letter-spacing: -0.065em;
-  line-height: 0.96;
+  letter-spacing: var(--track-display);
+  line-height: 1.2;
 }
 
 .auth-description {
@@ -144,7 +139,7 @@
 .auth-button:hover {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-text);
+  color: var(--on-accent);
 }
 
 .auth-button:disabled {
@@ -168,7 +163,7 @@
   gap: 12px;
   margin: 20px 0;
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -225,17 +220,22 @@
 .auth-code-form input {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--ink-3);
+  border-radius: var(--r-1);
   outline: none;
-  background: var(--color-bg);
+  background: var(--color-bg-secondary);
   color: var(--color-text);
   font: inherit;
   font-size: var(--text-sm);
 }
 
 .auth-email-form input:focus,
-.auth-code-form input:focus {
+.auth-code-form input:focus,
+.auth-email-form input:focus-visible,
+.auth-code-form input:focus-visible {
   border-color: var(--color-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 .auth-email-form button,
@@ -265,7 +265,7 @@
 
 .auth-code-form input {
   min-height: 54px;
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-2xl);
   letter-spacing: 0.25em;
   text-align: center;
@@ -301,7 +301,7 @@
 .auth-status {
   margin: 18px 0 0;
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   line-height: 1.7;
 }
@@ -345,7 +345,7 @@
 
 .page-account .auth-card h1 {
   margin-bottom: 24px;
-  font-size: var(--text-sm);
+  font-size: var(--text-xl);
 }
 
 .account-head {
@@ -393,7 +393,7 @@
   display: block;
   margin-top: 4px;
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
@@ -420,7 +420,7 @@
 
 .account-meta dt {
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -486,7 +486,7 @@
 
 .account-tab span {
   color: color-mix(in srgb, var(--color-text-secondary) 70%, transparent);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -551,7 +551,7 @@
 
 .account-method-row span {
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -627,7 +627,7 @@
 }
 
 .account-email-bind-form [data-bind-code] {
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.16em;
 }
 
@@ -686,7 +686,7 @@
   min-height: 1em;
   margin: 0 0 10px;
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -749,7 +749,7 @@
 .account-gallery-card header span,
 .account-gallery-card small {
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -815,7 +815,7 @@
 
 .account-admin-heading > span {
   color: var(--color-text-secondary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -843,7 +843,7 @@
 
 .account-admin-grid span {
   color: var(--color-primary);
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
 
@@ -919,7 +919,7 @@
 
   .page-account .auth-card h1 {
     margin-bottom: 18px;
-    font-size: var(--text-sm);
+    font-size: var(--text-xl);
   }
 
   .account-head {

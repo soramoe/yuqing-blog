@@ -242,7 +242,7 @@ import AdminNav from "../../components/AdminNav.astro";
     color: var(--accent);
   }
   .admin-dash-tile[data-state="warn"] strong {
-    color: #d99a45;
+    color: var(--color-warning);
   }
   .admin-dash-tile[data-state="off"] strong {
     color: var(--muted);
@@ -325,11 +325,11 @@ import AdminNav from "../../components/AdminNav.astro";
     font-size: 0.68rem;
   }
   .admin-dash-badge[data-state="ok"] {
-    color: #7ec699;
+    color: var(--color-success);
     border-color: rgb(83 160 112 / 45%);
   }
   .admin-dash-badge[data-state="warn"] {
-    color: #e2a355;
+    color: var(--color-warning);
     border-color: rgb(205 125 54 / 45%);
   }
   .admin-dash-badge[data-state="off"] {
@@ -361,10 +361,10 @@ import AdminNav from "../../components/AdminNav.astro";
     font-weight: 500;
   }
   .admin-dash-table td[data-status="failed"] {
-    color: #e07a5f;
+    color: var(--color-danger);
   }
   .admin-dash-table td[data-status="succeeded"] {
-    color: #7ec699;
+    color: var(--color-success);
   }
   .admin-dash-error {
     color: var(--muted);
