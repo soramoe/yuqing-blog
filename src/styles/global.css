@@ -314,15 +314,23 @@ select:focus {
   padding: 0 9px 10px;
 }
 
+/* 搜索行不画整圈框：面板本身是浮层，再套一个圆角盒子会和面板边线打架。
+   改成一条下划线，和结果、快捷导航的发丝线同一套语言。 */
 .island-search-form {
   display: flex;
-  min-height: 44px;
+  min-height: 46px;
   align-items: center;
   gap: 9px;
-  padding: 5px 6px 5px 12px;
-  border: 1px solid var(--overlay-line);
-  border-radius: var(--radius-xl);
-  background: var(--overlay-faint);
+  padding: 4px 4px 7px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--rule-2);
+  border-radius: 0;
+  background: transparent;
+  transition: border-color var(--dur-1) var(--ease);
+}
+
+.island-search-form:hover {
+  border-bottom-color: var(--ink-3);
 }
 
 .island-search-form > span {
@@ -331,9 +339,10 @@ select:focus {
   line-height: 1;
 }
 
-.island-search-form:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 28%, transparent);
+/* 焦点环只跟键盘走：鼠标点开时程序会聚焦 input，那不算键盘操作 */
+.search-island.is-keyboard .island-search-form:focus-within {
+  border-bottom-color: var(--color-primary);
+  box-shadow: 0 2px 0 0 color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 .island-search-form input {
@@ -344,6 +353,12 @@ select:focus {
   background: transparent;
   color: var(--text);
   font-size: var(--text-sm);
+}
+
+/* 全局 input:focus 会再给输入框套一圈 3px 琥珀光晕，
+   和搜索行的下划线是两套指示；这里只留下划线，环交给表单。 */
+.island-search-form #island-search-input:focus {
+  box-shadow: none;
 }
 
 .island-search-form input::placeholder {
@@ -363,8 +378,8 @@ select:focus {
 }
 
 .island-search-results {
-  margin-top: 8px;
-  border-top: 1px solid var(--overlay-line);
+  margin-top: 10px;
+  border-top: 0;
 }
 
 .island-result-state {

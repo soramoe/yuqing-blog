@@ -530,6 +530,7 @@ node serve-mock.mjs                                                # 登录态 m
 18. **sitemap 与 robots 是两份来源**：`astro.config.mjs` 的 `SITEMAP_EXCLUDE` 管「不写进 sitemap」，`public/robots.txt` 管「不许爬」。noindex 页面两边都要覆盖；新增公开页要确认没被正则误伤。
 19. **`/stories/community/` 只是跳转页**，靠 `?view=library` 进小说书库；书库的样式在 `stories.css` 的 `.community-*` 段。删跳转页或改 query 名会打断旧链接。
 20. **`home.css` 在 `global.css` 里全局引入**，不是首页专属；往里加规则等于全站生效。
+21. **程序聚焦 + `:focus-within` 会在鼠标点击时画出焦点环**。搜索岛点开会 `input.focus()`，`.island-search-form` 原来是一整圈圆角框 + `:focus-within` 琥珀边框和 2px 光晕，看起来像「点一下就多了一圈框」；全局 `input:focus` 还会再给输入框单独套一层 3px 琥珀光晕。现在搜索行只画一条底线（`--rule-2`），焦点时底线转琥珀 + 2px 下划线；输入框用 `#island-search-input:focus` 压掉全局光晕。输入模态仍要分开：`pointerdown` 记鼠标、`keydown` 记键盘，只在 `.is-keyboard` 下显示焦点色；不要改成 `:has(input:focus-visible)`，Chromium 对文本输入在鼠标聚焦时也匹配 `:focus-visible`。
 
 ---
 
@@ -537,6 +538,7 @@ node serve-mock.mjs                                                # 登录态 m
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-12-01 | **搜索岛边界重做**：搜索行从「一整圈圆角框 + 全局 input 的 3px 光晕」改成一条下划线，和面板里的结果 / 快捷导航用同一套发丝线；焦点只在键盘操作时把底线转琥珀并加 2px 下划线，鼠标点开保持静态 1px。输入模态用 `.is-keyboard` 区分（`pointerdown` 清、`keydown` 置） |
 | 2026-11-30 | **生图页模型下拉重做外观**：原来是浮在面板上的小三角 + 绝对定位的「热」标，读起来像标签不像控件。改成整块控件：`--aw-panel-3` 底 + `--aw-line-2` 框、右侧 38px 箭头槽（竖线分隔 + 实心三角）、hover 框与箭头转色、`:focus-within` 琥珀焦点环；「热」移到「图片模型」节标题。无可用模型时用 `:has(select[hidden])` 连同「热」整块隐藏，不再留空框 |
 | 2026-11-30 | **按规范清理代码债**：`recipes.css` 全面收口（`.container` 外壳、按钮方角、新令牌、无 hex 兜底、空态改 `--ink-2`/`--bg-3`、780→820 断点）；`ai-image.astro` 13 处 12px、`auth.css`/`admin-users.css` 12 处 10–11px 全部换令牌，负字距改 `--track-display`，4/5/8px 圆角并到 `--r-1`/`--r-2`，`aw-pill` 改方角；6 处 `font-weight: 800` → `--w-semibold`；`!important` 39 → 14（改特异性替代）；删未使用的 coral/sage，橙色令牌别名到琥珀；`home.css` 从全局改为只在首页引入；`rl-empty` / `rt-empty` 对比度 4.36 → 4.90；`SITEMAP_EXCLUDE` 补 `/relay/`。构建通过，recipes / ai-image 六档溢出 0，明暗对比度 0 |
 | 2026-11-30 | **文档与代码对齐**：补 §5 漏掉的路由（`/recipes/`、`/relay/`、`/relay/docs/`、`/stories/read/`、`/stories/community/`，并把 `/admin/*` 拆成真实样式映射，补后台首页与 AI 配置 / 生图管理），修正 `/account/` 为五分区 tab、内联样式页清单；§3 补 §3.4 其余令牌；§4 补弹层 / chips / 文字 tab / 侧栏导航四节，修正「全站只有两处 `!important`」；§6 更新为 5 个模式片、380px 左栏、50 个 id 与配方/分享链路；§7 补全 1200 / 980 / 860 / 760 / 720 / 640 / 620 断点；§8 补 sitemap 验收；§9 补 recipes 旧写法、全局 home.css 等 5 条坑 |

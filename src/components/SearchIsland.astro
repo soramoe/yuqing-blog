@@ -112,6 +112,16 @@ const enablePagefind = import.meta.env.PROD;
   let timer;
   let searchVersion = 0;
   let pagefindPromise;
+  // 焦点环只给键盘：鼠标点开搜索岛时 input 会被程序聚焦，
+  // 但那是「点开」不是「在用键盘操作」，不该弹一圈琥珀色边框。
+  let keyboardIntent = false;
+
+  document.addEventListener("pointerdown", () => {
+    keyboardIntent = false;
+  }, true);
+  document.addEventListener("keydown", () => {
+    keyboardIntent = true;
+  }, true);
 
   const loadPagefind = () => {
     if (!pagefindPromise) {
@@ -128,9 +138,11 @@ const enablePagefind = import.meta.env.PROD;
     return pagefindPromise;
   };
 
-  const setOpen = (open) => {
+  const setOpen = (open, fromKeyboard = keyboardIntent) => {
     if (!island || !trigger || !panel) return;
+    if (open) keyboardIntent = fromKeyboard;
     island.classList.toggle("is-open", open);
+    island.classList.toggle("is-keyboard", open && fromKeyboard);
     trigger.setAttribute("aria-expanded", String(open));
     panel.setAttribute("aria-hidden", String(!open));
 
@@ -224,8 +236,15 @@ const enablePagefind = import.meta.env.PROD;
   };
 
   if (island && trigger && panel && form && input) {
-    trigger.addEventListener("click", () => {
-      setOpen(!island.classList.contains("is-open"));
+    trigger.addEventListener("click", (event) => {
+      setOpen(!island.classList.contains("is-open"), event.detail === 0);
+    });
+
+    // 键盘 Tab 进来时补上环，鼠标点进来时保持没有环
+    form.addEventListener("focusin", () => {
+      if (island.classList.contains("is-open")) {
+        island.classList.toggle("is-keyboard", keyboardIntent);
+      }
     });
 
     input.addEventListener("input", () => {
@@ -258,7 +277,7 @@ const enablePagefind = import.meta.env.PROD;
 
       if (event.key === "/" && !isTyping) {
         event.preventDefault();
-        setOpen(true);
+        setOpen(true, true);
       }
     });
   }
