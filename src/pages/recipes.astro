@@ -552,7 +552,7 @@ import "../styles/recipes.css";
     if (item.needsReference) notes.push("这条提示词依赖参考图，建议先准备一张主体图。");
     if (item.needsMask) notes.push("原提示词用于局部编辑/蒙版，直接文生图效果可能不同。");
     if (item.testedProvider) {
-      notes.push(`实际跑通模型：${item.testedModel || item.providerName || item.modelHint}，使用时会优先预选。`);
+      notes.push(`推荐模型：${item.testedModel || item.providerName || item.modelHint}，使用时会优先预选。`);
     } else if (item.source === "curated") {
       notes.push("这是通用提示词，未绑定具体模型，效果随所选模型变化。");
     }

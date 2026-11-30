@@ -408,9 +408,12 @@ needs_mask       是否依赖蒙版/局部编辑
 supports_negative 是否含负面词
 max_reference_count 参考图上限
 model_hint       原始适用模型（展示用）
-tested_provider  实际跑通的 image_provider.id（路由依据）
-tested_model     实际跑通模型名
+tested_provider  推荐/验证过的 image_provider.id（路由预选依据）
+tested_model     推荐/验证过的模型名
 ```
+
+初始 40 条种子填的是**推荐模型**，尚未逐条消耗额度实跑；上线后应抽跑校准并更新
+这两列。前端文案展示为「推荐模型」，不要写成已实测。
 
 分类固定枚举（`src/lib/image-recipe.ts` 的 `RECIPE_CATEGORIES`）：
 `portrait | scene | layout | product | sheet | style | other`。
