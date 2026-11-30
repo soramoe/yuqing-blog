@@ -71,7 +71,8 @@
 | --- | --- | --- | --- |
 | `--bg` | `#ffffff` | `#101214` | 页面底 |
 | `--bg-2` | `#f8f6f2` | `#171a1d` | 面板 / 悬停底 |
-| `--bg-3` | `#f0ece5` | `#1e2226` | 抬起层：画布底、缩略图底、代码底 |
+| `--bg-3` | `#f0ece5` | `#1e2226` | 抬起层：画布底、缩略图底、行内代码底 |
+| `--code-bg` | `#faf8f4` | `#182027` | 代码块底板。**必须与 `astro.config.mjs` 里 `editor.background` 逐字节一致** |
 | `--ink` | `#191714` | `#eae6df` | 正文与标题 |
 | `--ink-2` | `#6b655c` | `#aaa49a` | 次要文字、动作链接 |
 | `--ink-3` | `#736d62` | `#8f877c` | 标签、序号、说明 |
@@ -96,8 +97,10 @@
 | `--amber-ink` / `--amber` | 5.02 | 8.37 |
 | `--ok` / `--bg` | 5.32 | 8.01 |
 | `--red` / `--bg` | 6.57 | 5.77 |
+| `--amber-2` / `--bg-3`（行内代码） | 6.02 | 10.06 |
+| 语法色 / `--code-bg`（代码块最暗一档） | 5.69 | 4.80 |
 
-全部 ≥4.5。**新加的前景色必须落在这张表的量级**，`--ink-3` 已经是最低一档，不要再往下调浅。
+全部 ≥4.5。**新加的前景色必须落在这张表的量级**，`--ink-3` 已经是最低一档，不要再往下调浅。代码块的 13 个语法色各自实测值写在 `astro.config.mjs` 的 `tokenColors` 注释里，改色时顺手更新。
 
 ### 3.2 字号
 
@@ -242,6 +245,34 @@ padding: 20px 22px;
 
 `6px` 圆点 + `box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 14%, transparent)`，颜色跟状态走。不要做成带文字的胶囊徽标。
 
+### 4.9 代码块（`.prose pre.astro-code`）
+
+结构由 Shiki 生成，**不能改 DOM**，所以间距/边框/滚动全在 CSS 里做。三层职责必须分清：
+
+```
+pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden（不是滚动容器）
+├─ ::before             ← 语言标签条（attr(data-language)），绝对定位钉在框上
+└─ code                 ← 真正的横向滚动容器（overflow-x:auto），承载 40px/22px/20px 内边距
+```
+
+```css
+.prose pre { overflow: hidden; border: 1px solid var(--rule-2); background: var(--code-bg); }
+.prose pre[data-language]::before { position: absolute; top: 0; left: 0; right: 0;
+  border-bottom: 1px solid var(--rule-2); background: var(--code-bg);
+  color: var(--ink-2); font: 11px/1.4 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; }
+.prose pre code { display: block; overflow-x: auto; padding: 20px 22px;
+  font-size: 14px; line-height: 1.72; tab-size: 2; }
+.prose pre[data-language] code { padding-top: 40px; }
+```
+
+约定：
+
+- **滚动必须在内层 `code` 上。** 滚动容器放在 `pre` 上时，`::before` 的语言条会跟着代码横向滚走（老结构的真实 bug）。
+- Shiki 给 `<pre>` 内联了 `background-color` **和 `overflow-x: auto`**，样式表压不掉，只能用 `!important` 覆盖 `.prose .astro-code`——这是全站唯一被允许的两处 `!important`（另一处是 `[hidden]`）。
+- 行内代码用 `--bg-3` 底 + **`--amber-2`**（`--amber` 在 `--bg-3` 上只有 4.26:1）。
+- 块内字号 14px / 行高 1.72，**不要吃 `.prose code` 的 `0.86em`**（会掉到 13.76px）。
+- 语法色在 `astro.config.mjs` 的 `shikiLight` / `shikiNight`（`tokenColors`），不在 CSS 里。改色时把对比度写在注释旁边，底座是 `--code-bg`，**每个 token 都要 ≥4.5**。
+
 ---
 
 ## 5. 页面台账
@@ -252,7 +283,7 @@ padding: 20px 22px;
 | --- | --- | --- |
 | `/` | `home.css` | 刊头 + 左大图特写 + 右索引 |
 | `/blog/`、`/categories/*`、`/tags/*` | `global.css` | 2 列封面卡，无封面用带琥珀顶线的文字卡；标签最多 3 枚 |
-| `/blog/[slug]` | `global.css` | 衬线大标题 + 提要 + 页边注目录 + 双主题代码块 |
+| `/blog/[slug]` | `global.css` | 衬线大标题 + 提要 + 页边注目录 + 双主题代码块（见 §4.9） |
 | `/gallery/` | `global.css` | 瀑布流 3 列，按张数收缩：1 张 → 720 单列、2 张 → 900 双列；注记压在 35% 起的渐隐遮罩上 |
 | `/upload/` | `upload.css` | 左虚线投放区 + 待提交列表（`n/5` 计数、清空），右今日额度 + 投稿须知，底部动作右对齐 |
 | `/announcements/` | `announcements.css` | 描边类型标签 + 标题同行 + 右对齐日期的行列表；失败显示空态 |
@@ -376,6 +407,9 @@ node contrast-ai.mjs                                               # 生图页�
 5. **`color-mix()` 与半透明底**：面板底用 `color-mix(in srgb, var(--bg-2) 62%, transparent)`，深浅主题自动适配；不要写死 `#faf8f5` 这类值。
 6. **本地 `astro dev` 的 `/api/*` 是 502**（代理到 8788 的 wrangler 没起）。要跑接口用 `npm run dev:api`，否则登录态页面只能靠注入模拟。
 7. **构建末尾的 `SAFE_DELETE_BULK_CONFIRM_REQUIRED`** 是沙箱禁止批量删 `dist/.vite`，不影响产物，不要当成失败去回滚。
+8. **Shiki 会往 `<pre>` 写内联 `overflow-x: auto`**，不只写 `background-color`。只在样式表里改背景不改 `overflow` 的话，语言条会跟着横向滚动跑掉，而且两个滚动容器会打架（见 §4.9）。
+9. **代码块底板有两份来源**：`--code-bg`（CSS）与 `shikiLight/shikiNight` 的 `editor.background`（构建期内联）。改一个必须改另一个，否则主题切换时黑边/白边露出来。
+10. **`astro.config.mjs` 是多会话共用的**：里面同时躺着 sitemap 过滤（SEO 会话）和 Shiki 主题（本文件）。只提交自己那部分时，用 `git show HEAD:astro.config.mjs` 取基线、手工拼出「只有自己改动」的版本再 `git update-index --cacheinfo` 暂存，别整文件 `git add`。
 
 ---
 
@@ -383,6 +417,7 @@ node contrast-ai.mjs                                               # 生图页�
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-11-30 | **修浅色代码块看不清**：线上一直是 Shiki 默认 `github-dark`（内联 `#24292e`），暖白页上砸一块深色板、注释只有 2.9:1；同时双主题配置此前从未提交。现落地 `--code-bg`(#faf8f4) + 重调 `shikiLight` 全部 token（最低 5.69:1）、深色注释 `#6c767d`→`#828c93`(4.80)；行内代码改 `--amber-2`(6.02)；滚动容器移到内层 `code`，语言条不再随横向滚动跑掉；块内字号钉 14px/1.72。详见 §4.9 |
 | 2026-11-30 | 本文件建立。同日重做 AI 生图页：状态胶囊→仪表行、表单分四节带序号、单价移到主操作旁、画布改为装裱框 + 衬线水印空态、缩略图 68px 带选中描边、结果动作改文字链；单栏时表单收窄到 560px；溢出与对比度全绿 |
 | 2026-11-30 | 公告改行列表并修「接口失败把 JSON 错误打屏」；投稿改双栏投放；游戏改整幅屏幕区；互动小说表单列宽 1:0.52 |
 | 2026-11-30 | 全站令牌收口：`--text-xs` 12→13px、Shiki 双主题、生图页色值令牌化、圆角并到 `--r-1/2` |

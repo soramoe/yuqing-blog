@@ -46,6 +46,134 @@ const serveDistAssets = () => ({
   },
 });
 
+// 代码块主题跟随站点色板（夜航）。此前走 Shiki 默认 github-dark，
+// 构建产物里写死内联 background-color:#24292e，样式表覆盖不掉。
+// 代码块主题跟随站点明暗。双主题由 Shiki 输出 CSS 变量，
+// 由 html[data-theme="dark"] 的样式切换，不依赖重建。
+// 浅色代码配色以「在 #faf8f4 上每个 token 都 ≥4.5:1」为硬约束调出来的。
+// 旧值（comment #6e7781 / punctuation #6b7280 / keyword #b45309）放在暖白底上
+// 只有 3.86 / 4.11 / 4.26，注释和标点几乎糊成一片 —— 这是「代码看不清」的主因。
+const shikiLight = {
+  name: "yuqing-day",
+  type: "light",
+  colors: {
+    // 必须与 --code-bg 一致（design-system.css），否则样式表与内联色打架
+    "editor.background": "#faf8f4",
+    "editor.foreground": "#1c1a17",
+  },
+  tokenColors: [
+    {
+      scope: ["comment", "punctuation.definition.comment"],
+      settings: { foreground: "#5b6068", fontStyle: "italic" }, // 5.97
+    },
+    {
+      scope: ["string", "constant.other.symbol"],
+      settings: { foreground: "#0b6b63" }, // 6.00
+    },
+    {
+      scope: ["constant.numeric", "constant.language"],
+      settings: { foreground: "#8a3d0a" }, // 7.19
+    },
+    {
+      scope: ["keyword", "storage.type", "storage.modifier"],
+      settings: { foreground: "#a04a08" }, // 5.69
+    },
+    {
+      scope: ["entity.name.function", "support.function"],
+      settings: { foreground: "#1b3f9e" }, // 8.79
+    },
+    {
+      scope: ["entity.name.type", "entity.name.class", "support.type"],
+      settings: { foreground: "#7c2d12" }, // 8.83
+    },
+    {
+      scope: ["variable", "variable.other", "meta.object-literal.key"],
+      settings: { foreground: "#1c1a17" }, // 16.37
+    },
+    {
+      scope: ["punctuation", "meta.brace"],
+      settings: { foreground: "#5b6068" }, // 5.97 标点也要读得出来
+    },
+    {
+      scope: ["entity.name.tag", "support.class.component"],
+      settings: { foreground: "#a04a08" }, // 5.69
+    },
+    {
+      scope: ["markup.heading", "markup.bold"],
+      settings: { foreground: "#111315", fontStyle: "bold" },
+    },
+    { scope: ["markup.italic"], settings: { fontStyle: "italic" } },
+    {
+      scope: ["markup.inline.raw", "markup.fenced_code"],
+      settings: { foreground: "#9a4408" }, // 6.18
+    },
+    { scope: ["invalid"], settings: { foreground: "#a81f16" } }, // 6.89
+  ],
+};
+
+const shikiNight = {
+  name: "yuqing-night",
+  type: "dark",
+  colors: {
+    "editor.background": "#182027",
+    "editor.foreground": "#e9e3d6",
+  },
+  tokenColors: [
+    {
+      scope: ["comment", "punctuation.definition.comment"],
+      settings: { foreground: "#828c93", fontStyle: "italic" }, // 4.80（旧值 #6c767d 只有 3.55）
+    },
+    {
+      scope: ["string", "constant.other.symbol"],
+      settings: { foreground: "#8fbfae" },
+    },
+    {
+      scope: ["constant.numeric", "constant.language"],
+      settings: { foreground: "#d9a86c" },
+    },
+    {
+      scope: ["keyword", "storage.type", "storage.modifier"],
+      settings: { foreground: "#e4a055" },
+    },
+    {
+      scope: ["entity.name.function", "support.function"],
+      settings: { foreground: "#d7c3a5" },
+    },
+    {
+      scope: ["entity.name.type", "entity.name.class", "support.type"],
+      settings: { foreground: "#e7c98f" },
+    },
+    {
+      scope: ["variable", "variable.other", "meta.object-literal.key"],
+      settings: { foreground: "#e9e3d6" },
+    },
+    {
+      scope: ["punctuation", "meta.brace"],
+      settings: { foreground: "#9aa3a8" },
+    },
+    {
+      scope: ["entity.name.tag", "support.class.component"],
+      settings: { foreground: "#e4a055" },
+    },
+    {
+      scope: ["markup.heading", "markup.bold"],
+      settings: { foreground: "#e9e3d6", fontStyle: "bold" },
+    },
+    {
+      scope: ["markup.italic"],
+      settings: { fontStyle: "italic" },
+    },
+    {
+      scope: ["markup.inline.raw", "markup.fenced_code"],
+      settings: { foreground: "#e4a055" },
+    },
+    {
+      scope: ["invalid"],
+      settings: { foreground: "#d4736a" },
+    },
+  ],
+};
+
 export default defineConfig({
   site: "https://xhz6.com",
   prefetch: {
@@ -53,6 +181,11 @@ export default defineConfig({
     defaultStrategy: "hover",
   },
   integrations: [mdx(), sitemap()],
+  markdown: {
+    shikiConfig: {
+      themes: { light: shikiLight, dark: shikiNight },
+    },
+  },
   // 固定绑 IPv4。Astro 默认只监听 [::1]，而 Windows 上 127.0.0.1 是另一条栈，会连不上。
   server: {
     host: "127.0.0.1",

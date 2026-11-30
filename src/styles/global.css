@@ -1300,23 +1300,26 @@ h3 {
   padding-left: 1.35em;
 }
 
+/* 行内代码：底色仍用 --bg-3（浅灰够薄），字色用 --amber-2 而不是 --amber ——
+   --amber 在 --bg-3 上只有 4.26:1，小字不达标；--amber-2 是 6.02:1。 */
 .prose code {
   padding: 0.12em 0.32em;
   border-radius: var(--r-1);
   background: var(--bg-3);
-  color: var(--amber);
+  color: var(--amber-2);
   font-family: var(--font-mono);
   font-size: 0.86em;
 }
 
+/* 框负责边框与语言条，横向滚动交给内层 code ——
+   否则 ::before 的语言条会跟着代码一起横向滚走（旧结构的老毛病）。 */
 .prose pre {
   position: relative;
-  overflow-x: auto;
+  overflow: hidden;
   margin: 1.8em 0;
-  padding: 42px 22px 20px;
-  border: 1px solid var(--rule);
+  border: 1px solid var(--rule-2);
   border-radius: var(--r-1);
-  background: var(--elevated);
+  background: var(--code-bg);
   color: var(--text-strong);
 }
 
@@ -1326,8 +1329,9 @@ h3 {
   right: 0;
   left: 0;
   padding: 7px 14px;
-  border-bottom: 1px solid var(--rule);
-  color: var(--ink-3);
+  border-bottom: 1px solid var(--rule-2);
+  background: var(--code-bg);
+  color: var(--ink-2);
   content: attr(data-language);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
@@ -1336,10 +1340,27 @@ h3 {
   text-transform: uppercase;
 }
 
+/* 块内代码：字号/行高单独给，不再吃 .prose code 的 0.86em（那样只有 13.76px） */
 .prose pre code {
-  padding: 0;
+  display: block;
+  overflow-x: auto;
+  padding: 20px 22px;
   background: transparent;
   color: inherit;
+  font-size: 14px;
+  line-height: 1.72;
+  tab-size: 2;
+}
+
+.prose pre[data-language] code {
+  padding-top: 40px;
+}
+
+/* 兜底：如果以后有人直接写裸 <pre>（不走 Shiki，没有 .astro-code 也没有内层 code），
+   别让 overflow:hidden 把长行裁掉 */
+.prose pre:not(.astro-code) {
+  overflow-x: auto;
+  padding: 20px 22px;
 }
 
 /* Shiki 双主题：默认输出浅色内联样式，深色由 CSS 变量接管 */
@@ -1352,9 +1373,11 @@ h3 {
   text-decoration: var(--shiki-dark-text-decoration) !important;
 }
 
-/* 浅色下 Shiki 自带的是冷灰 #f7f8f9，和纸感面板不是一族，统一换成 --bg-3 */
-:root:not([data-theme="dark"]) .astro-code {
-  background-color: var(--bg-3) !important;
+/* 代码块底板以令牌为准，压掉 Shiki 内联的 editor.background / overflow-x
+   （Shiki 给 <pre> 内联了 overflow-x:auto，会和内层 code 的滚动打架） */
+.prose .astro-code {
+  background-color: var(--code-bg) !important;
+  overflow: hidden !important;
 }
 
 .comments {
