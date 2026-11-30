@@ -174,6 +174,10 @@ const IMG2IMG_ADAPTERS = new Set(["ark-images", "openai-images"]);
 export const providerSupportsInitImage = (adapter: string) =>
   IMG2IMG_ADAPTERS.has(adapter);
 
+/** 走云端 API 的适配器（Workers AI 走绑定，不算）；用于模型列表的「云端」标签 */
+export const providerUsesCloudApi = (adapter: string) =>
+  adapter !== "workers-ai";
+
 // 英文优先的适配器：这些服务上用英文提示词更贴描述（尤其 GPT 图像模型）。
 // 注意这只影响「有英文就用英文」，没翻译成功时仍回退原文，不会阻断生图。
 const ENGLISH_FIRST_ADAPTERS = new Set(["openai-images"]);

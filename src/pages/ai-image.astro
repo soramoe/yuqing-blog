@@ -96,11 +96,23 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 </span>
               </div>
               <div class="aw-select-wrap">
-                <select
-                  id="model-select"
-                  class="ai-select"
+                <button
+                  type="button"
+                  id="model-trigger"
+                  class="aw-model-trigger"
                   hidden
-                  aria-label="选择生图模型"></select>
+                  aria-haspopup="listbox"
+                  aria-expanded="false">
+                  <span id="model-trigger-name" class="aw-model-trigger-name"></span>
+                  <span id="model-trigger-cloud" class="aw-cloud" hidden>云端</span>
+                  <span class="aw-model-caret" aria-hidden="true">▾</span>
+                </button>
+                <div
+                  id="model-menu"
+                  class="aw-model-menu"
+                  role="listbox"
+                  aria-label="选择生图模型"
+                  hidden></div>
               </div>
               <p id="model-hint" class="aw-model-hint" hidden></p>
             </section>
@@ -763,16 +775,106 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-select-wrap {
     position: relative;
-    overflow: hidden;
+    overflow: visible;
+  }
+  /* 没有可选模型时整块不占位 */
+  .aw-select-wrap:has(> .aw-model-trigger[hidden]) {
+    display: none;
+  }
+  .aw-model-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 38px 0 12px;
     border: 1px solid var(--aw-line-2);
     border-radius: var(--aw-radius);
     background: var(--aw-panel-3);
+    color: var(--aw-text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
     transition: border-color var(--dur-1) var(--ease),
       box-shadow var(--dur-1) var(--ease);
   }
-  /* 没有可选模型时（select 被 JS 隐藏）整块不占位，避免只剩一个空框和「热」 */
-  .aw-select-wrap:has(> select[hidden]) {
+  .aw-model-trigger:hover,
+  .aw-model-trigger[aria-expanded="true"] {
+    border-color: var(--aw-accent);
+  }
+  .aw-model-trigger-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .aw-cloud {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border: 1px solid color-mix(in srgb, var(--aw-accent) 48%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--aw-accent) 10%, transparent);
+    color: var(--aw-accent-2);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+  }
+  .aw-model-caret {
+    position: absolute;
+    right: 12px;
+    color: var(--aw-dim);
+    font-size: 11px;
+    pointer-events: none;
+  }
+  .aw-model-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 30;
+    display: grid;
+    gap: 2px;
+    max-height: 280px;
+    padding: 4px;
+    border: 1px solid var(--aw-line-2);
+    border-radius: var(--aw-radius);
+    background: var(--aw-panel);
+    box-shadow: var(--shadow-pop);
+    overflow: auto;
+  }
+  .aw-model-menu[hidden] {
     display: none;
+  }
+  .aw-model-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--aw-text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .aw-model-option:hover,
+  .aw-model-option[aria-selected="true"] {
+    background: var(--aw-panel-3);
+  }
+  .aw-model-option[aria-selected="true"] {
+    color: var(--aw-accent-2);
+  }
+  .aw-model-option-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .aw-select-wrap select {
     width: 100%;
@@ -1637,6 +1739,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     cooldownUntil?: number | null;
     supportsInitImage?: boolean;
     prefersEnglish?: boolean;
+    cloud?: boolean;
   }
 
   interface BatchSlot {
@@ -1671,7 +1774,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const priceChip = $("price-chip") as HTMLElement;
   const priceValue = $("price-value") as HTMLElement;
   const priceHdHint = $("price-hd-hint") as HTMLElement;
-  const modelSelect = $("model-select") as HTMLSelectElement;
+  const modelTrigger = $("model-trigger") as HTMLButtonElement;
+  const modelTriggerName = $("model-trigger-name") as HTMLElement;
+  const modelTriggerCloud = $("model-trigger-cloud") as HTMLElement;
+  const modelMenu = $("model-menu") as HTMLElement;
   const modelHint = $("model-hint") as HTMLElement;
   const form = document.getElementById("gen-form") as HTMLFormElement;
   const btn = $("submit") as HTMLButtonElement;
@@ -1812,31 +1918,56 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   };
 
   // 模型下拉只显示名字：在线/未配置/接口异常等状态统一由「服务在线」灯表达
+  function closeModelMenu() {
+    modelMenu.hidden = true;
+    modelTrigger.setAttribute("aria-expanded", "false");
+  }
+
   function renderModels() {
-    modelSelect.replaceChildren();
+    modelMenu.replaceChildren();
     const usable = models.filter((m) => m.status !== "unconfigured");
     if (!usable.length) {
-      modelSelect.hidden = true;
+      modelTrigger.hidden = true;
+      modelMenu.hidden = true;
       modelHint.hidden = true;
       return;
     }
-    modelSelect.hidden = false;
+    modelTrigger.hidden = false;
     if (!models.some((m) => m.id === selectedModelId)) {
       const firstReady = models.find((m) => m.status === "ready");
       selectedModelId = (firstReady ?? usable[0]).id;
     }
     for (const m of models) {
       if (m.status === "unconfigured") continue;
-      const opt = document.createElement("option");
-      opt.value = m.id;
-      opt.textContent = m.name;
-      opt.selected = m.id === selectedModelId;
-      modelSelect.appendChild(opt);
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "aw-model-option";
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(m.id === selectedModelId));
+      const name = document.createElement("span");
+      name.className = "aw-model-option-name";
+      name.textContent = m.name;
+      option.appendChild(name);
+      // 云端 API 标签：名称右侧
+      if (m.cloud) {
+        const cloud = document.createElement("span");
+        cloud.className = "aw-cloud";
+        cloud.textContent = "云端";
+        option.appendChild(cloud);
+      }
+      option.addEventListener("click", () => {
+        closeModelMenu();
+        if (m.id !== selectedModelId) selectModel(m.id);
+      });
+      modelMenu.appendChild(option);
     }
     const current = models.find((m) => m.id === selectedModelId);
+    modelTriggerName.textContent = current?.name ?? "";
+    modelTriggerCloud.hidden = !current?.cloud;
     modelHint.hidden = false;
     modelHint.textContent = current
       ? `当前模型 ${current.model}` +
+        (current.cloud ? " · 云端 API" : "") +
         (current.supportsInitImage ? " · 支持参考图" : " · 不支持参考图（将忽略）") +
         (current.prefersEnglish ? " · 英文提示词优先" : "") +
         (current.status === "cooldown" ? " · 冷却中，稍后可生成" : "") +
@@ -1921,8 +2052,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     return "选择模型，填好提示词，点「开始生成」。";
   }
 
-  modelSelect.addEventListener("change", () => {
-    selectedModelId = modelSelect.value;
+  function selectModel(id: string) {
+    selectedModelId = id;
     renderModels();
     applyModelLanguageHint();
     updateServiceBadge();
@@ -1936,6 +2067,28 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     ) {
       void requestTranslation();
     }
+  }
+
+  modelTrigger.addEventListener("click", () => {
+    if (modelTrigger.hidden) return;
+    const open = modelMenu.hidden;
+    modelMenu.hidden = !open;
+    modelTrigger.setAttribute("aria-expanded", String(open));
+  });
+
+  document.addEventListener("click", (event) => {
+    if (modelMenu.hidden) return;
+    const target = event.target as Node;
+    if (
+      !modelMenu.contains(target) &&
+      !modelTrigger.contains(target)
+    ) {
+      closeModelMenu();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !modelMenu.hidden) closeModelMenu();
   });
 
   async function refreshService() {

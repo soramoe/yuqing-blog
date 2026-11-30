@@ -14,6 +14,7 @@ import {
   isProviderConfigured,
   providerPrefersEnglish,
   providerSupportsInitImage,
+  providerUsesCloudApi,
 } from "../../../src/lib/image-providers";
 import {
   isApiFailure,
@@ -91,6 +92,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         cooldownUntil: p.cooldownUntil ?? null,
         supportsInitImage: providerSupportsInitImage(p.adapter),
         prefersEnglish: providerPrefersEnglish(p.adapter),
+        cloud: providerUsesCloudApi(p.adapter),
       };
     });
   const cooldownSeconds = Math.max(
