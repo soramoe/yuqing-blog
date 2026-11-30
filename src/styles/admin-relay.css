@@ -134,6 +134,145 @@
   background: color-mix(in srgb, var(--bg-2) 62%, transparent);
 }
 
+/* 运营总览：KPI 行 */
+.rt-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 1px;
+  margin-bottom: 16px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.rt-kpi {
+  padding: 12px 14px 13px;
+  background: var(--bg);
+}
+
+.rt-kpi-label {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+}
+
+.rt-kpi strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.rt-kpi small {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+/* 近 14 天柱状图 */
+.rt-kpis:empty,
+.rt-chart:empty {
+  display: none;
+}
+
+.rt-chart-panel {
+  margin-bottom: 18px;
+}
+
+.rt-chart-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-bottom: 6px;
+}
+
+.rt-chart-head h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 400;
+}
+
+.rt-chart-head span {
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+}
+
+.rt-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 128px;
+  padding-top: 8px;
+  border-bottom: 1px solid var(--rule-2);
+}
+
+.rt-col {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+}
+
+.rt-col-bar {
+  background: var(--amber);
+  opacity: 0.82;
+  min-height: 2px;
+}
+
+.rt-col[data-empty="1"] .rt-col-bar {
+  background: var(--rule-2);
+  opacity: 1;
+}
+
+.rt-col-label {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* 两列榜单 */
+.rt-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 18px 22px;
+  margin-bottom: 22px;
+}
+
+.rt-sub-title {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+.rt-split .rt-table-wrap,
+.rt-split .rt-table {
+  min-width: 0;
+}
+
+.rt-split .rt-table td,
+.rt-split .rt-table th {
+  padding-inline: 6px;
+}
+
+.rt-muted {
+  color: var(--ink-3);
+}
+
 .rt-form {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

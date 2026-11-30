@@ -47,10 +47,44 @@ import "../../styles/admin-relay.css";
         <span class="rt-stat">累计请求<strong data-rt-stat-requests>0</strong></span>
       </div>
 
+      <section class="rt-section" aria-labelledby="rt-overview-title">
+        <div class="rt-section-head">
+          <div>
+            <p class="eyebrow">01 / OVERVIEW</p>
+            <h2 id="rt-overview-title">运营总览</h2>
+          </div>
+          <span class="rt-note" data-rt-stats-time>正在读取统计…</span>
+        </div>
+
+        <div class="rt-kpis" data-rt-kpis></div>
+
+        <div class="rt-panel rt-chart-panel">
+          <div class="rt-chart-head">
+            <h3>近 14 天用量</h3>
+            <span>柱高为请求数，悬停看当日消耗</span>
+          </div>
+          <div class="rt-chart" data-rt-trend></div>
+        </div>
+
+        <div class="rt-split">
+          <div>
+            <h3 class="rt-sub-title">用户消耗（近 7 天）</h3>
+            <div data-rt-top-users></div>
+          </div>
+          <div>
+            <h3 class="rt-sub-title">模型消耗（近 7 天）</h3>
+            <div data-rt-top-models></div>
+          </div>
+        </div>
+
+        <h3 class="rt-sub-title">渠道运行状态</h3>
+        <div data-rt-channel-stats></div>
+      </section>
+
       <section class="rt-section" aria-labelledby="rt-channels-title">
         <div class="rt-section-head">
           <div>
-            <p class="eyebrow">01 / CHANNELS</p>
+            <p class="eyebrow">02 / CHANNELS</p>
             <h2 id="rt-channels-title">上游渠道</h2>
           </div>
           <span class="rt-note">密钥在库里加密存储，页面只显示是否已配置</span>
@@ -117,7 +151,7 @@ import "../../styles/admin-relay.css";
       <section class="rt-section" aria-labelledby="rt-models-title">
         <div class="rt-section-head">
           <div>
-            <p class="eyebrow">02 / MODELS</p>
+            <p class="eyebrow">03 / MODELS</p>
             <h2 id="rt-models-title">模型与定价</h2>
           </div>
           <span class="rt-note">
@@ -145,6 +179,47 @@ import "../../styles/admin-relay.css";
       createdAt: number;
       modelCount: number;
       enabledModelCount: number;
+    }
+
+    interface StatsPayload {
+      updatedAt: number;
+      today: { requests: number; points: number; tokens: number };
+      yesterday: { requests: number; points: number };
+      week: { requests: number; points: number; errors: number; successRate: number | null };
+      total: { requests: number; points: number; tokens: number };
+      balance: { users: number; points: number; spentPoints: number };
+      keys: { total: number; active: number };
+      trend: Array<{ day: string; requests: number; points: number }>;
+      channels: Array<{
+        id: string;
+        name: string;
+        baseUrl: string;
+        priority: number;
+        enabled: boolean;
+        timeoutMs: number;
+        note: string;
+        modelCount: number;
+        enabledModels: number;
+        todayRequests: number;
+        todayPoints: number;
+        weekRequests: number;
+        successRate: number | null;
+        lastOkAt: number | null;
+        lastError: string;
+      }>;
+      users: Array<{
+        userId: string;
+        name: string;
+        email: string;
+        requests: number;
+        points: number;
+      }>;
+      models: Array<{
+        model: string;
+        requests: number;
+        points: number;
+        tokens: number;
+      }>;
     }
 
     interface ModelItem {
@@ -204,6 +279,12 @@ import "../../styles/admin-relay.css";
     const gateRetry = document.querySelector<HTMLButtonElement>("[data-rt-gate-retry]");
     const channelsBox = document.querySelector<HTMLElement>("[data-rt-channels]");
     const modelsBox = document.querySelector<HTMLElement>("[data-rt-models]");
+    const kpisBox = document.querySelector<HTMLElement>("[data-rt-kpis]");
+    const trendBox = document.querySelector<HTMLElement>("[data-rt-trend]");
+    const topUsersBox = document.querySelector<HTMLElement>("[data-rt-top-users]");
+    const topModelsBox = document.querySelector<HTMLElement>("[data-rt-top-models]");
+    const channelStatsBox = document.querySelector<HTMLElement>("[data-rt-channel-stats]");
+    const statsTimeEl = document.querySelector<HTMLElement>("[data-rt-stats-time]");
     const channelForm = document.querySelector<HTMLFormElement>("[data-rt-channel-form]");
     const channelSubmit = document.querySelector<HTMLButtonElement>(
       "[data-rt-channel-submit]",
@@ -381,8 +462,226 @@ import "../../styles/admin-relay.css";
       }
     };
 
-    const renderModels = () => {
-      if (!modelsBox) return;
+    const tokenLabel = (value: number) => {
+      if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
+      if (value >= 1000) return `${(value / 1000).toFixed(1)}K`;
+      return String(value);
+    };
+
+    const buildTable = (head: string[], rows: string[][], monoColumns: number[]) => {
+      const wrap = el("div", "rt-table-wrap");
+      const table = el("table", "rt-table");
+      const thead = el("thead");
+      const headRow = el("tr");
+      for (const label of head) headRow.append(el("th", undefined, label));
+      thead.append(headRow);
+
+      const tbody = el("tbody");
+      for (const row of rows) {
+        const tr = el("tr");
+        row.forEach((cell, index) => {
+          tr.append(el("td", monoColumns.includes(index) ? "rt-mono" : undefined, cell));
+        });
+        tbody.append(tr);
+      }
+      table.append(thead, tbody);
+      wrap.append(table);
+      return wrap;
+    };
+
+    const renderKpis = (stats: StatsPayload) => {
+      if (!kpisBox) return;
+      kpisBox.textContent = "";
+
+      const delta =
+        stats.yesterday.requests > 0
+          ? Math.round(
+              ((stats.today.requests - stats.yesterday.requests) /
+                stats.yesterday.requests) *
+                100,
+            )
+          : null;
+
+      const cells: Array<[string, string, string]> = [
+        [
+          "今日请求",
+          String(stats.today.requests),
+          delta === null ? "昨天无请求" : `较昨日 ${delta > 0 ? "+" : ""}${delta}%`,
+        ],
+        [
+          "今日消耗",
+          formatPoints(stats.today.points),
+          `昨日 ${formatPoints(stats.yesterday.points)}`,
+        ],
+        ["近 7 日消耗", formatPoints(stats.week.points), `${stats.week.requests} 次请求`],
+        ["累计消耗", formatPoints(stats.total.points), `${stats.total.requests} 次请求`],
+        [
+          "接口余额",
+          formatPoints(stats.balance.points),
+          `${stats.balance.users} 个用户 · ${stats.keys.active} 把有效密钥`,
+        ],
+        [
+          "今日 tokens",
+          tokenLabel(stats.today.tokens),
+          `近 7 日成功率 ${
+            stats.week.successRate === null ? "—" : `${stats.week.successRate}%`
+          }`,
+        ],
+      ];
+
+      for (const [label, value, note] of cells) {
+        const cell = el("div", "rt-kpi");
+        cell.append(el("span", "rt-kpi-label", label));
+        cell.append(el("strong", undefined, value));
+        cell.append(el("small", undefined, note));
+        kpisBox.append(cell);
+      }
+    };
+
+    const renderTrend = (stats: StatsPayload) => {
+      if (!trendBox) return;
+      trendBox.textContent = "";
+      const peak = stats.trend.reduce((max, item) => Math.max(max, item.requests), 0);
+      if (!peak) {
+        trendBox.append(el("div", "rt-empty", "近 14 天还没有调用。"));
+        return;
+      }
+
+      for (const item of stats.trend) {
+        const col = el("div", "rt-col");
+        col.dataset.empty = item.requests === 0 ? "1" : "0";
+        const height = item.requests === 0 ? 2 : Math.max(4, (item.requests / peak) * 82);
+        const bar = el("div", "rt-col-bar");
+        bar.style.height = `${height}%`;
+        bar.title = `${item.day} · ${item.requests} 次 · ${formatPoints(item.points)} 积分`;
+        const label = el("span", "rt-col-label", item.day.slice(5));
+        col.append(bar, label);
+        trendBox.append(col);
+      }
+    };
+
+    const renderTopUsers = (stats: StatsPayload) => {
+      if (!topUsersBox) return;
+      topUsersBox.textContent = "";
+      if (!stats.users.length) {
+        topUsersBox.append(el("div", "rt-empty", "近 7 天还没有用户调用。"));
+        return;
+      }
+      topUsersBox.append(
+        buildTable(
+          ["用户", "请求", "消耗"],
+          stats.users.map((row) => [
+            row.name || row.email || row.userId.slice(0, 8),
+            String(row.requests),
+            formatPoints(row.points),
+          ]),
+          [1, 2],
+        ),
+      );
+    };
+
+    const renderTopModels = (stats: StatsPayload) => {
+      if (!topModelsBox) return;
+      topModelsBox.textContent = "";
+      if (!stats.models.length) {
+        topModelsBox.append(el("div", "rt-empty", "近 7 天还没有模型调用。"));
+        return;
+      }
+      topModelsBox.append(
+        buildTable(
+          ["模型", "请求", "tokens", "消耗"],
+          stats.models.map((row) => [
+            row.model,
+            String(row.requests),
+            tokenLabel(row.tokens),
+            formatPoints(row.points),
+          ]),
+          [1, 2, 3],
+        ),
+      );
+    };
+
+    const renderChannelStats = (stats: StatsPayload) => {
+      if (!channelStatsBox) return;
+      channelStatsBox.textContent = "";
+      if (!stats.channels.length) {
+        channelStatsBox.append(el("div", "rt-empty", "还没有渠道。"));
+        return;
+      }
+
+      const wrap = el("div", "rt-table-wrap");
+      const table = el("table", "rt-table");
+      const thead = el("thead");
+      const headRow = el("tr");
+      for (const label of [
+        "渠道",
+        "状态",
+        "模型",
+        "今日",
+        "近 7 日",
+        "成功率",
+        "最近成功",
+        "最近错误",
+      ]) {
+        headRow.append(el("th", undefined, label));
+      }
+      thead.append(headRow);
+
+      const tbody = el("tbody");
+      for (const channel of stats.channels) {
+        const tr = el("tr");
+
+        const nameCell = el("td");
+        nameCell.append(el("div", undefined, channel.name));
+        nameCell.append(el("div", "rt-mono rt-muted", channel.baseUrl));
+        tr.append(nameCell);
+
+        const stateCell = el("td");
+        const badge = el("span", "rt-state", channel.enabled ? "启用" : "停用");
+        badge.dataset.state = channel.enabled ? "on" : "off";
+        stateCell.append(badge);
+        tr.append(stateCell);
+
+        tr.append(
+          el("td", "rt-mono", `${channel.enabledModels}/${channel.modelCount}`),
+          el("td", "rt-mono", `${channel.todayRequests} 次 / ${formatPoints(channel.todayPoints)}`),
+          el("td", "rt-mono", `${channel.weekRequests} 次`),
+          el(
+            "td",
+            "rt-mono",
+            channel.successRate === null ? "—" : `${channel.successRate}%`,
+          ),
+          el("td", "rt-mono", formatTime(channel.lastOkAt)),
+          el("td", "rt-muted", channel.lastError || "—"),
+        );
+        tbody.append(tr);
+      }
+
+      table.append(thead, tbody);
+      wrap.append(table);
+      channelStatsBox.append(wrap);
+    };
+
+    const loadStats = async () => {
+      try {
+        const stats = await api<StatsPayload>("/api/admin/relay/stats");
+        renderKpis(stats);
+        renderTrend(stats);
+        renderTopUsers(stats);
+        renderTopModels(stats);
+        renderChannelStats(stats);
+        if (statsTimeEl) {
+          statsTimeEl.textContent = `统计更新于 ${formatTime(stats.updatedAt)}`;
+        }
+      } catch (error) {
+        if (statsTimeEl) {
+          statsTimeEl.textContent =
+            error instanceof Error ? `统计读取失败：${error.message}` : "统计读取失败";
+        }
+      }
+    };
+
+    const renderModels = () => {      if (!modelsBox) return;
       modelsBox.textContent = "";
       if (!models.length) {
         modelsBox.append(
@@ -625,6 +924,7 @@ import "../../styles/admin-relay.css";
         setStat("[data-rt-stat-requests]", String(payload.stats?.requests ?? 0));
 
         renderChannels();
+        await loadStats();
         await loadModels();
         setStatus("");
       } catch (error) {

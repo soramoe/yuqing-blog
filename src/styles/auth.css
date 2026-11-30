@@ -1020,3 +1020,64 @@
     grid-column: auto;
   }
 }
+
+/* 账户中心 · 接口调用 */
+.account-relay-status {
+  margin: 14px 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.account-relay-status[data-state="error"] {
+  color: var(--color-danger);
+}
+
+.account-relay-logs {
+  display: grid;
+  margin-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.account-relay-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.account-relay-log strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.account-relay-meta {
+  display: block;
+  margin-top: 3px;
+  color: var(--color-text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.account-relay-cost {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.account-relay-log[data-state="error"] .account-relay-cost {
+  color: var(--color-danger);
+}
+
+.account-relay-empty {
+  margin: 0;
+  padding: 24px 14px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  text-align: center;
+}

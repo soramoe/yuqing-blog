@@ -82,16 +82,10 @@ import { SITE } from "../site.config";
         <div data-rl-models></div>
       </section>
 
-      <section class="rl-section" aria-labelledby="rl-log-title">
-        <div class="rl-section-head">
-          <div>
-            <p class="eyebrow">03 / USAGE</p>
-            <h2 id="rl-log-title">调用记录</h2>
-          </div>
-          <span class="rl-note">最近 50 条</span>
-        </div>
-        <div data-rl-logs></div>
-      </section>
+      <p class="rl-doc-hint">
+        调用记录与用量明细已移到
+        <a href="/account/">账户中心 · 接口调用</a>，这里只保留密钥与价目。
+      </p>
     </div>
   </div>
 
@@ -104,19 +98,6 @@ import { SITE } from "../site.config";
       dailyLimitPoints: number;
       status: string;
       lastUsedAt: number | null;
-      createdAt: number;
-    }
-
-    interface UsageItem {
-      id: string;
-      model: string;
-      promptTokens: number;
-      completionTokens: number;
-      points: number;
-      status: string;
-      httpStatus: number;
-      latencyMs: number;
-      isStream: boolean;
       createdAt: number;
     }
 
@@ -167,7 +148,6 @@ import { SITE } from "../site.config";
     const denied = document.querySelector<HTMLElement>("[data-rl-denied]");
     const content = document.querySelector<HTMLElement>("[data-rl-content]");
     const keysBox = document.querySelector<HTMLElement>("[data-rl-keys]");
-    const logsBox = document.querySelector<HTMLElement>("[data-rl-logs]");
     const modelsBox = document.querySelector<HTMLElement>("[data-rl-models]");
     const revealBox = document.querySelector<HTMLElement>("[data-rl-reveal]");
     const keyForm = document.querySelector<HTMLFormElement>("[data-rl-key-form]");
@@ -336,41 +316,6 @@ import { SITE } from "../site.config";
       }
     };
 
-    const renderLogs = (logs: UsageItem[]) => {
-      if (!logsBox) return;
-      logsBox.textContent = "";
-      if (!logs.length) {
-        logsBox.append(el("div", "rl-empty", "还没有调用记录。接入后这里会按次显示。"));
-        return;
-      }
-
-      for (const log of logs) {
-        const row = el("article", "rl-log");
-        row.dataset.state = log.status === "ok" ? "ok" : "error";
-
-        const main = el("div");
-        main.append(el("h3", undefined, log.model));
-        const meta = el("p", undefined);
-        meta.textContent = [
-          `${log.promptTokens} + ${log.completionTokens} tokens`,
-          log.isStream ? "流式" : "非流式",
-          `${log.latencyMs} ms`,
-          log.status === "ok" ? `HTTP ${log.httpStatus}` : log.status === "interrupted" ? "已中断" : "失败",
-          time(log.createdAt),
-        ].join(" · ");
-        main.append(meta);
-
-        const cost = el(
-          "span",
-          "rl-log-cost",
-          log.status === "ok" ? `${num(log.points, 4)} 积分` : "未计费",
-        );
-
-        row.append(main, cost);
-        logsBox.append(row);
-      }
-    };
-
     /** 单价：最多 4 位小数，尾随 0 去掉 */
     const yuan = (value: number) =>
       `¥${new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 4 }).format(value)}`;
@@ -488,7 +433,6 @@ import { SITE } from "../site.config";
           todaySpentPoints: number;
           totalRequests: number;
           keys: KeyItem[];
-          usage: UsageItem[];
         }>("/api/relay/keys");
 
         if (denied) denied.hidden = true;
@@ -500,7 +444,6 @@ import { SITE } from "../site.config";
         setStat("[data-rl-total]", String(payload.totalRequests ?? 0));
 
         renderKeys(payload.keys ?? []);
-        renderLogs(payload.usage ?? []);
         setStatus("");
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) {

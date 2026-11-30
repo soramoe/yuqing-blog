@@ -69,6 +69,17 @@ import AuthLayout from "../components/AuthLayout.astro";
         class="account-tab"
         type="button"
         role="tab"
+        id="account-tab-relay"
+        aria-controls="account-panel-relay"
+        aria-selected="false"
+        data-account-tab="relay"
+      >
+        <span>04</span>接口调用
+      </button>
+      <button
+        class="account-tab"
+        type="button"
+        role="tab"
         id="account-tab-admin"
         aria-controls="account-panel-admin"
         aria-selected="false"
@@ -76,7 +87,7 @@ import AuthLayout from "../components/AuthLayout.astro";
         data-account-admin-tab
         hidden
       >
-        <span>04</span>站长工具
+        <span>05</span>站长工具
       </button>
     </div>
 
@@ -128,6 +139,48 @@ import AuthLayout from "../components/AuthLayout.astro";
         </div>
         <p class="account-gallery-status" data-account-gallery-status aria-live="polite"></p>
         <div class="account-gallery-list" data-account-gallery-list></div>
+      </section>
+
+      <section
+        class="account-panel"
+        id="account-panel-relay"
+        role="tabpanel"
+        aria-labelledby="account-tab-relay"
+        data-account-panel="relay"
+        hidden
+      >
+        <div class="account-admin-heading">
+          <div>
+            <p class="eyebrow">API USAGE</p>
+            <h2>接口调用</h2>
+          </div>
+          <span data-relay-keys>正在读取…</span>
+        </div>
+
+        <dl class="account-meta">
+          <div>
+            <dt>接口余额</dt>
+            <dd data-relay-balance>读取中</dd>
+          </div>
+          <div>
+            <dt>今日消耗</dt>
+            <dd data-relay-today>读取中</dd>
+          </div>
+          <div>
+            <dt>累计调用</dt>
+            <dd data-relay-total>读取中</dd>
+          </div>
+          <div>
+            <dt>文档与密钥</dt>
+            <dd>
+              <a href="/relay/">管理密钥</a> ·
+              <a href="/relay/docs/">接入文档</a>
+            </dd>
+          </div>
+        </dl>
+
+        <p class="account-relay-status" data-relay-status aria-live="polite"></p>
+        <div class="account-relay-logs" data-relay-logs></div>
       </section>
 
       <section
@@ -862,6 +915,124 @@ import AuthLayout from "../components/AuthLayout.astro";
     });
   }
 
+  // 接口调用：进标签页时才拉，避免每次打开账户页都多一次请求
+  const relayLogsBox = document.querySelector<HTMLElement>("[data-relay-logs]");
+  const relayStatus = document.querySelector<HTMLElement>("[data-relay-status]");
+  let relayLoaded = false;
+
+  interface RelayUsageRow {
+    id: string;
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    points: number;
+    status: string;
+    httpStatus: number;
+    latencyMs: number;
+    isStream: boolean;
+    createdAt: number;
+  }
+
+  interface RelayUsagePayload {
+    points: number;
+    balancePoints: number;
+    todaySpentPoints: number;
+    totalRequests: number;
+    keys: Array<{ id: string; status: string }>;
+    usage: RelayUsageRow[];
+  }
+
+  const relaySetText = (selector: string, text: string) => {
+    const node = document.querySelector<HTMLElement>(selector);
+    if (node) node.textContent = text;
+  };
+
+  const relayPoints = (value: number) =>
+    value >= 1
+      ? new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value)
+      : Number(value.toFixed(4)).toString();
+
+  const relayWhen = (timestamp: number) =>
+    new Intl.DateTimeFormat("zh-CN", {
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(new Date(timestamp));
+
+  const renderRelayUsage = (payload: RelayUsagePayload) => {
+    relaySetText("[data-relay-balance]", `${relayPoints(payload.balancePoints)} 积分`);
+    relaySetText("[data-relay-today]", `${relayPoints(payload.todaySpentPoints)} 积分`);
+    relaySetText("[data-relay-total]", `${payload.totalRequests ?? 0} 次`);
+
+    const activeKeys = (payload.keys ?? []).filter((key) => key.status === "active").length;
+    relaySetText("[data-relay-keys]", `有效密钥 ${activeKeys} 把`);
+
+    if (!relayLogsBox) return;
+    relayLogsBox.replaceChildren();
+    const rows = payload.usage ?? [];
+    if (!rows.length) {
+      const empty = document.createElement("p");
+      empty.className = "account-relay-empty";
+      empty.textContent = "还没有调用记录。去 /relay/ 建一枚密钥就能开始调用。";
+      relayLogsBox.appendChild(empty);
+      return;
+    }
+
+    for (const row of rows) {
+      const item = document.createElement("article");
+      item.className = "account-relay-log";
+      item.dataset.state = row.status === "ok" ? "ok" : "error";
+
+      const main = document.createElement("div");
+      const title = document.createElement("strong");
+      title.textContent = row.model;
+      const meta = document.createElement("span");
+      meta.className = "account-relay-meta";
+      meta.textContent = [
+        `${row.promptTokens} + ${row.completionTokens} tokens`,
+        row.isStream ? "流式" : "非流式",
+        `${row.latencyMs} ms`,
+        row.status === "ok"
+          ? `HTTP ${row.httpStatus}`
+          : row.status === "interrupted"
+            ? "已中断"
+            : "失败",
+        relayWhen(row.createdAt),
+      ].join(" · ");
+      main.append(title, meta);
+
+      const cost = document.createElement("span");
+      cost.className = "account-relay-cost";
+      cost.textContent = row.status === "ok" ? `${relayPoints(row.points)} 积分` : "未计费";
+
+      item.append(main, cost);
+      relayLogsBox.appendChild(item);
+    }
+  };
+
+  const loadRelayUsage = async () => {
+    if (!relayLogsBox) return;
+    if (relayStatus) relayStatus.textContent = "正在读取调用记录…";
+    try {
+      const response = await fetch("/api/relay/keys", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) {
+        throw new Error(response.status === 401 ? "请先登录。" : "调用记录读取失败。");
+      }
+      const payload = (await response.json()) as RelayUsagePayload;
+      renderRelayUsage(payload);
+      if (relayStatus) relayStatus.textContent = "";
+    } catch (error) {
+      if (relayStatus) {
+        relayStatus.textContent =
+          error instanceof Error ? error.message : "调用记录读取失败。";
+        relayStatus.dataset.state = "error";
+      }
+      relayLogsBox.replaceChildren();
+    }
+  };
+
   const accountTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-account-tab]"),
   );
@@ -879,6 +1050,10 @@ import AuthLayout from "../components/AuthLayout.astro";
     accountPanels.forEach((panel) => {
       panel.hidden = panel.dataset.accountPanel !== name;
     });
+    if (name === "relay" && !relayLoaded) {
+      relayLoaded = true;
+      void loadRelayUsage();
+    }
   };
 
   accountTabs.forEach((tab, index) => {

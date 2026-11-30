@@ -60,6 +60,11 @@ import AdminNav from "../../components/AdminNav.astro";
           <strong data-tile-value>–</strong>
           <small data-tile-note></small>
         </article>
+        <article class="admin-dash-tile" data-tile="relay">
+          <p class="admin-dash-tile-label">大模型接口</p>
+          <strong data-tile-value>–</strong>
+          <small data-tile-note></small>
+        </article>
       </div>
 
       <div class="admin-dash-grid">
@@ -113,6 +118,40 @@ import AdminNav from "../../components/AdminNav.astro";
             </div>
           </dl>
           <p class="admin-dash-note" data-story-note></p>
+        </section>
+
+        <section class="admin-dash-panel admin-dash-panel-wide">
+          <header class="admin-dash-panel-head">
+            <h2>大模型接口</h2>
+            <a href="/admin/relay/">管理 →</a>
+          </header>
+          <dl class="admin-dash-metrics">
+            <div>
+              <dt>今日请求</dt>
+              <dd data-metric="relay-today">–</dd>
+            </div>
+            <div>
+              <dt>今日消耗</dt>
+              <dd data-metric="relay-today-points">–</dd>
+            </div>
+            <div>
+              <dt>近 7 日消耗</dt>
+              <dd data-metric="relay-week-points">–</dd>
+            </div>
+            <div>
+              <dt>接口余额</dt>
+              <dd data-metric="relay-balance">–</dd>
+            </div>
+            <div>
+              <dt>今日 tokens</dt>
+              <dd data-metric="relay-tokens">–</dd>
+            </div>
+            <div>
+              <dt>7 日成功率</dt>
+              <dd data-metric="relay-success">–</dd>
+            </div>
+          </dl>
+          <ul class="admin-dash-models" data-dash-relay-models></ul>
         </section>
 
         <section class="admin-dash-panel admin-dash-panel-wide">
@@ -445,6 +484,13 @@ import AdminNav from "../../components/AdminNav.astro";
     imageGenerationEnabled?: boolean;
   }
 
+  interface RelayStatsPayload {
+    today: { requests: number; points: number; tokens: number };
+    week: { requests: number; points: number; errors: number; successRate: number | null };
+    balance: { users: number; points: number };
+    models?: Array<{ model: string; requests: number; points: number }>;
+  }
+
   const statusEl = document.getElementById("admin-index-status") as HTMLElement;
   const denied = document.getElementById("admin-index-denied") as HTMLElement;
   const gateTitle = document.querySelector(
@@ -464,6 +510,9 @@ import AdminNav from "../../components/AdminNav.astro";
     "[data-dash-refresh]",
   ) as HTMLButtonElement;
   const modelsEl = document.querySelector("[data-dash-models]") as HTMLElement;
+  const relayModelsEl = document.querySelector(
+    "[data-dash-relay-models]",
+  ) as HTMLElement | null;
   const attemptsBody = document.querySelector(
     "[data-dash-attempts]",
   ) as HTMLElement;
@@ -631,7 +680,7 @@ import AdminNav from "../../components/AdminNav.astro";
         "ok",
       );
 
-      const [imageResult, generateResult, storyResult] =
+      const [imageResult, generateResult, storyResult, relayResult] =
         await Promise.allSettled([
           fetch("/api/admin/image", {
             credentials: "same-origin",
@@ -650,6 +699,14 @@ import AdminNav from "../../components/AdminNav.astro";
           fetch("/api/story/status", {
             headers: { Accept: "application/json" },
           }).then((response) => response.json() as Promise<StoryPayload>),
+          fetch("/api/admin/relay/stats", {
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          }).then((response) =>
+            response.ok
+              ? (response.json() as Promise<RelayStatsPayload>)
+              : Promise.reject(new Error(`HTTP ${response.status}`)),
+          ),
         ]);
 
       const image =
@@ -658,6 +715,8 @@ import AdminNav from "../../components/AdminNav.astro";
         generateResult.status === "fulfilled" ? generateResult.value : null;
       const story =
         storyResult.status === "fulfilled" ? storyResult.value : null;
+      const relay =
+        relayResult.status === "fulfilled" ? relayResult.value : null;
 
       // 生图总开关
       const enabled = image?.settings?.enabled ?? generate?.enabled ?? false;
@@ -755,6 +814,61 @@ import AdminNav from "../../components/AdminNav.astro";
         setMetric("story-points", "—");
         setMetric("story-limit", "—");
         setMetric("story-trial", "—");
+      }
+
+      // 大模型接口：今天有没有人在用、消耗多少、还剩多少余额
+      const fmtPoints = (value: number) =>
+        value >= 100 ? String(Math.round(value)) : String(Number(value.toFixed(2)));
+      const fmtTokens = (value: number) =>
+        value >= 1_000_000
+          ? `${(value / 1_000_000).toFixed(1)}M`
+          : value >= 1000
+            ? `${(value / 1000).toFixed(1)}K`
+            : String(value);
+
+      if (relay) {
+        setTile(
+          "relay",
+          `${relay.today.requests} 次`,
+          `今日 ${fmtPoints(relay.today.points)} 积分 · 余额 ${fmtPoints(relay.balance.points)} 积分`,
+          relay.today.requests > 0 ? "ok" : "off",
+        );
+        setMetric("relay-today", `${relay.today.requests} 次`);
+        setMetric("relay-today-points", `${fmtPoints(relay.today.points)} 积分`);
+        setMetric("relay-week-points", `${fmtPoints(relay.week.points)} 积分`);
+        setMetric(
+          "relay-balance",
+          `${fmtPoints(relay.balance.points)} 积分 · ${relay.balance.users} 人`,
+        );
+        setMetric("relay-tokens", fmtTokens(relay.today.tokens));
+        setMetric(
+          "relay-success",
+          relay.week.successRate === null ? "—" : `${relay.week.successRate}%`,
+        );
+
+        if (relayModelsEl) {
+          relayModelsEl.replaceChildren();
+          const rows = (relay.models ?? []).slice(0, 6);
+          if (!rows.length) {
+            const item = document.createElement("li");
+            item.textContent = "近 7 天还没有模型调用。";
+            relayModelsEl.appendChild(item);
+          }
+          for (const row of rows) {
+            const item = document.createElement("li");
+            item.textContent = `${row.model} · ${row.requests} 次 · ${fmtPoints(row.points)} 积分`;
+            relayModelsEl.appendChild(item);
+          }
+        }
+      } else {
+        setTile("relay", "读取失败", "统计接口未响应", "warn");
+        setMetric("relay-today", "—");
+        setMetric("relay-today-points", "—");
+        setMetric("relay-week-points", "—");
+        setMetric("relay-balance", "—");
+        setMetric("relay-tokens", "—");
+        setMetric("relay-success", "—");
+        relayModelsEl?.replaceChildren();
       }
 
       updatedEl.textContent = `最后更新 ${formatTime(new Date())} · 每 60 秒自动刷新`;
