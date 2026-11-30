@@ -415,6 +415,9 @@ tested_model     推荐/验证过的模型名
 初始 40 条种子填的是**推荐模型**，尚未逐条消耗额度实跑；上线后应抽跑校准并更新
 这两列。前端文案展示为「推荐模型」，不要写成已实测。
 
+模型筛选在广场上按模型名平铺成 chip，点选后无内容时给出「用该模型去创作」链接，
+`/ai-image/?model=<id>` 会直接预选该模型。
+
 分类固定枚举（`src/lib/image-recipe.ts` 的 `RECIPE_CATEGORIES`）：
 `portrait | scene | layout | product | sheet | style | other`。
 
@@ -429,7 +432,7 @@ tested_model     推荐/验证过的模型名
 | 方法与路径 | 说明 |
 | --- | --- |
 | `GET /api/ai-image/recipes?source=all\|user\|curated&category=&model=&q=&sort=&page=` | 列表，每页 24；`source`/`category`/`model`/`q` 均可选 |
-| `GET /api/ai-image/recipes/meta` | 分类计数 + 实际有内容的模型（含供应商名） |
+| `GET /api/ai-image/recipes/meta` | 分类计数 + 全部在架绘图模型（含计数，0 也返回） |
 | `GET /api/ai-image/recipes/<id>` | 详情，含能力元数据与 `imageUrl: string \| null` |
 | `POST /api/ai-image/recipes` | 分享；新增 `category` 参数，写入 source=user |
 | `GET /api/ai-image/recipes/<id>/image` | 精选无图时返回 404 |

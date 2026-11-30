@@ -2700,6 +2700,26 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
   }
 
+  // 广场模型筛选可以带 ?model= 直接指定模型，显式参数优先于配方推荐
+  function applyModelFromQuery() {
+    const id = new URLSearchParams(window.location.search).get("model");
+    if (!id) return;
+    const target = models.find((model) => model.id === id);
+    if (!target) {
+      setStatus("链接里的模型不存在或已下线，已保持当前模型。");
+      return;
+    }
+    if (target.status === "unconfigured") {
+      setStatus("该模型尚未完成配置，已保持当前模型。");
+      return;
+    }
+    selectedModelId = target.id;
+    renderModels();
+    applyModelLanguageHint();
+    updateServiceBadge();
+    setStatus(`已选择模型：${target.name}`);
+  }
+
   recipeBannerClose.addEventListener("click", () => {
     recipeBanner.hidden = true;
     activeRecipeId = null;
@@ -2738,6 +2758,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
       await refreshService();
       await applyRecipeFromQuery();
+      applyModelFromQuery();
       return;
     }
     app.hidden = false;
@@ -2752,6 +2773,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     await refreshService();
     await applyRecipeFromQuery();
+    applyModelFromQuery();
     updateSendLang();
     window.setInterval(() => void refreshService(), 30_000);
   }

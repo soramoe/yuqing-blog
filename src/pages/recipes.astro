@@ -70,11 +70,16 @@ import "../styles/recipes.css";
           data-category=""
           aria-pressed="true">全部</button>
       </div>
-      <div class="recipes-filter-row">
+      <div class="recipes-filter-row" data-model-row role="group" aria-label="模型">
         <span class="recipes-filter-label">模型</span>
-        <select class="recipe-model-select" data-model-filter aria-label="按运行模型筛选">
-          <option value="">全部模型</option>
-        </select>
+        <button
+          type="button"
+          class="recipes-chip is-active"
+          data-model=""
+          aria-pressed="true">全部模型</button>
+      </div>
+      <div class="recipes-filter-row">
+        <span class="recipes-filter-label">搜索</span>
         <input
           class="recipes-search"
           data-search
@@ -90,7 +95,8 @@ import "../styles/recipes.css";
     </p>
     <div class="recipes-grid" data-recipes-grid hidden></div>
     <div class="recipes-empty" data-recipes-empty hidden>
-      这个筛选下还没有内容。清空筛选，或去 AI 绘图页生成一张后点「分享配方」。
+      <span data-empty-text>这个筛选下还没有内容。清空筛选，或去 AI 绘图页生成一张后点「分享配方」。</span>
+      <a class="recipes-create" data-empty-create href="/ai-image/">用当前模型去创作 →</a>
     </div>
     <div class="recipes-more">
       <button type="button" data-recipes-more hidden>加载更多</button>
@@ -199,10 +205,15 @@ import "../styles/recipes.css";
   const statusEl = document.querySelector<HTMLElement>("[data-recipes-status]")!;
   const gridEl = document.querySelector<HTMLElement>("[data-recipes-grid]")!;
   const emptyEl = document.querySelector<HTMLElement>("[data-recipes-empty]")!;
+  const emptyText = document.querySelector<HTMLElement>("[data-empty-text]")!;
+  const emptyCreate = document.querySelector<HTMLAnchorElement>(
+    "[data-empty-create]",
+  )!;
   const countEl = document.querySelector<HTMLElement>("[data-recipes-count]")!;
   const moreBtn = document.querySelector<HTMLButtonElement>("[data-recipes-more]")!;
   const categoryRow = document.querySelector<HTMLElement>("[data-category-row]")!;
-  const modelSelect = document.querySelector<HTMLSelectElement>("[data-model-filter]")!;
+  const modelRow = document.querySelector<HTMLElement>("[data-model-row]")!;
+  const modelNames = new Map<string, string>();
   const searchInput = document.querySelector<HTMLInputElement>("[data-search]")!;
   const sortButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-sort]"),
@@ -377,6 +388,18 @@ import "../styles/recipes.css";
     const hasItems = state.items.length > 0;
     gridEl.hidden = !hasItems;
     emptyEl.hidden = hasItems || state.loading;
+    if (!hasItems) {
+      const modelName = state.model ? modelNames.get(state.model) : "";
+      emptyText.textContent = modelName
+        ? `${modelName} 下还没有分享内容。用这个模型生成一张，点结果下方的「分享配方」就会出现在这里。`
+        : "这个筛选下还没有内容。清空筛选，或去 AI 绘图页生成一张后点「分享配方」。";
+      const params = new URLSearchParams();
+      if (state.model) params.set("model", state.model);
+      emptyCreate.href = `/ai-image/${params.size ? `?${params}` : ""}`;
+      emptyCreate.textContent = modelName
+        ? `用 ${modelName} 去创作 →`
+        : "去 AI 绘图页创作 →";
+    }
     countEl.textContent = hasItems ? `共 ${state.total} 条` : "";
     moreBtn.hidden = state.items.length >= state.total || !hasItems;
     moreBtn.disabled = false;
@@ -502,8 +525,19 @@ import "../styles/recipes.css";
     if (target) selectCategory(target.dataset.category ?? "");
   });
 
-  modelSelect.addEventListener("change", () => {
-    state.model = modelSelect.value;
+  modelRow.addEventListener("click", (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      "[data-model]",
+    );
+    if (!target) return;
+    state.model = target.dataset.model ?? "";
+    for (const button of modelRow.querySelectorAll<HTMLButtonElement>(
+      "[data-model]",
+    )) {
+      const active = (button.dataset.model ?? "") === state.model;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
     void loadList(true);
   });
 
@@ -708,10 +742,16 @@ import "../styles/recipes.css";
         categoryRow.appendChild(button);
       }
       for (const item of meta.models ?? []) {
-        const option = document.createElement("option");
-        option.value = item.id;
-        option.textContent = `${item.name} (${item.count})`;
-        modelSelect.appendChild(option);
+        modelNames.set(item.id, item.name);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recipes-chip";
+        button.dataset.model = item.id;
+        button.textContent = item.count
+          ? `${item.name} ${item.count}`
+          : item.name;
+        button.setAttribute("aria-pressed", "false");
+        modelRow.appendChild(button);
       }
     } catch {
       // 筛选项失败不阻塞列表

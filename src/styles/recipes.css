@@ -218,6 +218,14 @@
   line-height: 1.8;
 }
 
+.recipes-empty[hidden] {
+  display: none;
+}
+
+.recipes-empty .recipes-create {
+  font-size: var(--fs-s);
+}
+
 .recipes-more {
   display: flex;
   justify-content: center;
