@@ -1440,6 +1440,10 @@
   background: var(--color-bg);
 }
 
+.account-relay-editor[hidden] {
+  display: none;
+}
+
 .account-relay-editor-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
