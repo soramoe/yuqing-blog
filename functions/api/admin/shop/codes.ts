@@ -53,8 +53,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > 100_000) {
     return json({ error: "积分数量必须是 1 到 100000 的整数。" }, 400);
   }
-  if (!Number.isSafeInteger(count) || count < 1 || count > 20) {
-    return json({ error: "每次可以生成 1 到 20 个兑换码。" }, 400);
+  if (!Number.isSafeInteger(count) || count < 1 || count > 9999) {
+    return json({ error: "每次可以生成 1 到 9999 个兑换码。" }, 400);
   }
   if (customCode && count !== 1) {
     return json({ error: "自定义兑换码每次只能生成 1 个。" }, 400);

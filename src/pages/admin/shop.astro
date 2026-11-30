@@ -66,7 +66,7 @@ import "../../styles/admin-shop.css";
             <input
               type="number"
               min="1"
-              max="20"
+              max="9999"
               step="1"
               value="1"
               data-code-count
@@ -504,8 +504,8 @@ import "../../styles/admin-shop.css";
       setStatus("请输入正确的积分数量。", "error");
       return;
     }
-    if (!Number.isInteger(count) || count < 1 || count > 20) {
-      setStatus("生成数量需要在 1 到 20 之间。", "error");
+    if (!Number.isInteger(count) || count < 1 || count > 9999) {
+      setStatus("生成数量需要在 1 到 9999 之间。", "error");
       return;
     }
     if (customCode && count !== 1) {
