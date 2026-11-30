@@ -7,6 +7,7 @@ const navItems = [
   { href: "/gallery/", label: "图库" },
   { href: "/ai-image/", label: "AI 绘图" },
   { href: "/relay/", label: "大模型AI" },
+  { href: "/relay/docs/", label: "接口文档" },
   { href: "/stories/", label: "互动小说" },
   { href: "/games/", label: "游戏" },
   { href: "/tools/", label: "工具" },
@@ -16,8 +17,12 @@ const navItems = [
 ];
 
 const currentPath = Astro.url.pathname;
-const isActive = (href: string) =>
-  href === "/" ? currentPath === "/" : currentPath.startsWith(href);
+/** 这些入口只在自身路径高亮，避免 /relay/ 把 /relay/docs/ 一起点亮 */
+const exactOnly = new Set(["/relay/"]);
+const isActive = (href: string) => {
+  if (href === "/" || exactOnly.has(href)) return currentPath === href;
+  return currentPath.startsWith(href);
+};
 ---
 
 <header class="site-header">

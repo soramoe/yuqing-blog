@@ -2,14 +2,6 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/relay.css";
 import { SITE } from "../site.config";
-
-const site = Astro.site ?? new URL("https://xhz6.com");
-const apiBase = new URL("/v1", site).toString().replace(/\/$/, "");
-
-const curlExample = `curl ${apiBase}/chat/completions \\
-  -H "Authorization: Bearer sk-你的密钥" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"你好"}]}'`;
 ---
 
 <BaseLayout
@@ -79,42 +71,10 @@ const curlExample = `curl ${apiBase}/chat/completions \\
         <div data-rl-keys></div>
       </section>
 
-      <section class="rl-section" aria-labelledby="rl-usage-title">
-        <div class="rl-section-head">
-          <div>
-            <p class="eyebrow">02 / ENDPOINT</p>
-            <h2 id="rl-usage-title">接入方式</h2>
-          </div>
-          <span class="rl-note">任意 OpenAI SDK 改 base_url 即可</span>
-        </div>
-
-        <div class="rl-panel">
-          <div class="rl-example">
-            <p class="rl-example-label">Base URL</p>
-            <pre class="rl-code">{apiBase}</pre>
-          </div>
-          <div class="rl-example">
-            <p class="rl-example-label">最小请求（curl）</p>
-            <pre class="rl-code">{curlExample}</pre>
-          </div>
-          <div class="rl-example">
-            <p class="rl-example-label">支持的端点</p>
-            <pre class="rl-code">GET  {apiBase}/models
-POST {apiBase}/chat/completions
-POST {apiBase}/completions
-POST {apiBase}/embeddings</pre>
-          </div>
-          <p class="rl-doc-hint">
-            Python / Node / 流式 / 视觉 / 参数说明 / 错误码 / 计费细则，都写在
-            <a href="/relay/docs/">接入文档</a> 里。
-          </p>
-        </div>
-      </section>
-
       <section class="rl-section" aria-labelledby="rl-price-title">
         <div class="rl-section-head">
           <div>
-            <p class="eyebrow">03 / PRICING</p>
+            <p class="eyebrow">02 / PRICING</p>
             <h2 id="rl-price-title">价目表</h2>
           </div>
           <span class="rl-note">单位：元 / 百万 tokens · 成功率为近 7 天</span>
@@ -125,7 +85,7 @@ POST {apiBase}/embeddings</pre>
       <section class="rl-section" aria-labelledby="rl-log-title">
         <div class="rl-section-head">
           <div>
-            <p class="eyebrow">04 / USAGE</p>
+            <p class="eyebrow">03 / USAGE</p>
             <h2 id="rl-log-title">调用记录</h2>
           </div>
           <span class="rl-note">最近 50 条</span>
