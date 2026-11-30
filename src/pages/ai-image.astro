@@ -89,7 +89,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
             <section class="aw-block">
               <div class="aw-block-head">
-                <span>图片模型</span>
+                <span>图片模型<span class="aw-hot" aria-hidden="true">热</span></span>
                 <span class="aw-model-tools">
                   <span id="service-badge-mini" class="aw-mini-status"></span>
                   <a href="/admin/ai-config/">服务设置</a>
@@ -101,7 +101,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                   class="ai-select"
                   hidden
                   aria-label="选择生图模型"></select>
-                <span class="aw-hot" aria-hidden="true">热</span>
               </div>
               <p id="model-hint" class="aw-model-hint" hidden></p>
             </section>
@@ -764,31 +763,80 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .aw-select-wrap {
     position: relative;
+    overflow: hidden;
+    border: 1px solid var(--aw-line-2);
+    border-radius: var(--aw-radius);
+    background: var(--aw-panel-3);
+    transition: border-color var(--dur-1) var(--ease),
+      box-shadow var(--dur-1) var(--ease);
+  }
+  /* 没有可选模型时（select 被 JS 隐藏）整块不占位，避免只剩一个空框和「热」 */
+  .aw-select-wrap:has(> select[hidden]) {
+    display: none;
   }
   .aw-select-wrap select {
-    padding-right: 54px;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 46px 0 12px;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
     appearance: none;
   }
+  /* 右侧箭头槽：给下拉一个明确的「这里能点」的形状，不再是一枚浮在边上的小三角 */
   .aw-select-wrap::after {
     position: absolute;
-    top: 50%;
-    right: 32px;
-    transform: translateY(-50%);
-    color: var(--aw-dim);
-    content: "▾";
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 38px;
+    border-left: 1px solid var(--aw-line-2);
+    background: color-mix(in srgb, var(--aw-panel) 62%, transparent);
+    content: "";
     pointer-events: none;
   }
-  .aw-hot {
+  .aw-select-wrap::before {
     position: absolute;
     top: 50%;
-    right: 8px;
+    right: 14px;
+    z-index: 1;
+    width: 0;
+    height: 0;
+    margin-top: -2px;
+    border: 5px solid transparent;
+    border-top: 6px solid var(--aw-muted);
+    content: "";
+    pointer-events: none;
+  }
+  .aw-select-wrap:hover {
+    border-color: var(--aw-ink-3);
+  }
+  .aw-select-wrap:hover::before,
+  .aw-select-wrap:focus-within::before {
+    border-top-color: var(--aw-accent-2);
+  }
+  .aw-select-wrap:focus-within {
+    border-color: var(--aw-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--aw-accent) 18%, transparent);
+  }
+  .aw-select-wrap select:focus {
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .aw-hot {
+    display: inline-block;
+    margin-left: 6px;
     padding: 1px 5px;
-    transform: translateY(-50%);
     border-radius: var(--r-1);
     background: color-mix(in srgb, var(--aw-red) 10%, transparent);
     color: var(--aw-red);
     font-size: var(--text-2xs);
-    pointer-events: none;
+    font-weight: var(--w-regular);
+    vertical-align: 2px;
+  }
+  /* 没有可选模型时「热」也一起收掉 */
+  .aw-block-head:has(~ .aw-select-wrap > select[hidden]) .aw-hot {
+    display: none;
   }
   .ai-row {
     display: grid;
