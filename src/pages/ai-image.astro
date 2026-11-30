@@ -4,7 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <BaseLayout
   title="AI 生图"
-  description="选择模型，输入中文提示词，可选参考图与批量生成。消耗积分，失败自动退回。"
+  description="强推云端 gpt-image：六个版本在架，中文提示词直接出 1K/2K 图，七种比例、批量生成，失败自动退回积分。"
   bodyClass="page-ai-image"
   noindex
 >
@@ -13,7 +13,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <p class="eyebrow">AI 生图工作台 / IMAGE STUDIO</p>
       <h1>AI 生图</h1>
       <p class="ai-deck">
-        火山方舟与智谱 GLM 双模型。左侧配置，右侧出图；失败自动退回积分。
+        强推云端 gpt-image：六个版本随时切换，不开显卡、不装环境、不用守着掉线的本地服务。左侧配置，右侧出图，失败自动退回积分。
       </p>
     </header>
 
@@ -163,7 +163,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 </span>
               </label>
               <p class="ai-field-hint">
-                按「参考图 + 提示词」生成，目前火山方舟模型支持；PNG / JPG / WebP，不超过 8MB。
+                当前在架的 gpt-image 模型都是纯文生图，上传参考图会被忽略；后续接入图生图模型时会在这里启用（PNG / JPG / WebP，不超过 8MB）。
               </p>
               <label class="ai-gallery-check">
                 <input id="gallery-check" type="checkbox" />
