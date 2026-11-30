@@ -23,6 +23,12 @@ export interface CreateImageJobInput {
   /** 用户自选的模型（provider id） */
   providerId?: string;
   prompt: string;
+  /** 实际发给模型的提示词（标注重绘的模板文本）；缺省用 prompt */
+  providerPrompt?: string;
+  /** 编辑来源任务 */
+  sourceJobId?: string;
+  editMode?: string;
+  annotationText?: string;
   /** 参考图（data URL），仅支持 img2img 的适配器使用 */
   initImage?: string;
   englishPrompt?: string;
@@ -533,8 +539,10 @@ export async function createAndRunImageJob(
       `INSERT INTO image_job
         (id, request_id, user_id, feature, source_id, prompt,
          english_prompt, negative_prompt, quality, aspect_ratio, points_cost,
-         status, permission, attempts, is_free_trial, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?, ?)`,
+         status, permission, attempts, is_free_trial, created_at, updated_at,
+         source_job_id, edit_mode, annotation_text, composed_prompt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?, ?,
+               ?, ?, ?, ?)`,
     )
       .bind(
         jobId,
@@ -552,6 +560,10 @@ export async function createAndRunImageJob(
         freeTrialGate ? 1 : 0,
         now,
         now,
+        input.sourceJobId ?? null,
+        input.editMode?.slice(0, 32) ?? null,
+        input.annotationText?.slice(0, 2000) ?? null,
+        input.providerPrompt?.slice(0, 4000) ?? null,
       )
       .run();
   } catch (error) {
@@ -615,7 +627,7 @@ export async function createAndRunImageJob(
     const generated = await routeImageGeneration(env, jobId, {
       feature: input.feature,
       providerId: input.providerId,
-      prompt,
+      prompt: input.providerPrompt?.trim() || prompt,
       englishPrompt: englishPrompt ?? undefined,
       initImage: input.initImage?.trim() || undefined,
       negativePrompt,

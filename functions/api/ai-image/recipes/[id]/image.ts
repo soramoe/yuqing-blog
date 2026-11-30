@@ -26,6 +26,9 @@ export const onRequestGet: PagesFunction<
     .bind(recipeId)
     .first<{ imageKey: string; contentType: string }>();
   if (!row) return json({ error: "配方不存在。" }, 404);
+  if (!row.imageKey) {
+    return json({ error: "这条精选提示词没有效果图。" }, 404);
+  }
 
   const object = await env.MEDIA_BUCKET.get(row.imageKey);
   if (!object) return json({ error: "图片文件不存在。" }, 404);

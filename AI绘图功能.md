@@ -379,3 +379,115 @@ npx wrangler pages functions build --outdir .wrangler/fnbuild   # Functions 编�
 
 - 2026-11-30：新增 AI 配方分享（迁移 0047、`src/lib/image-recipe.ts`、
   4 个配方 API、`/recipes/` 页面、`/ai-image/` 分享弹窗与配方预填、顶栏入口）。
+
+---
+
+## 10. 2026-11-30 第二批：绘图广场 / 无限画布 / 标注重绘
+
+### 10.1 导航与页面关系
+
+`/ai-image/` 顶栏不再挂假的「局部重绘 / 无限画布」锚点：
+
+- 「绘图广场」→ `/recipes/`
+- 「无限画布」→ `/canvas/`
+- 生图结果操作条新增「加入画布」→ `/canvas/?job=<jobId>`（新标签页）
+
+`/recipes/` 是唯一的广场页面，同时承载两种内容，不另开 `/prompts/`。
+
+### 10.2 广场数据（迁移 0048）
+
+`image_recipe` 新增列：
+
+```text
+source           user | curated      内容来源
+category         用途分类
+author_name      精选内容的展示作者名（用户内容留空，用 user.name）
+prompt_style     natural_language | keywords | mixed
+needs_reference  是否需要参考图
+needs_mask       是否依赖蒙版/局部编辑
+supports_negative 是否含负面词
+max_reference_count 参考图上限
+model_hint       原始适用模型（展示用）
+tested_provider  实际跑通的 image_provider.id（路由依据）
+tested_model     实际跑通模型名
+```
+
+分类固定枚举（`src/lib/image-recipe.ts` 的 `RECIPE_CATEGORIES`）：
+`portrait | scene | layout | product | sheet | style | other`。
+
+精选内容的 `user_id` 统一为系统用户 `guest-image`，`job_id=NULL`，`image_key=''`，
+卡片与详情显示分类占位，不请求图片接口。初始 40 条在迁移 0048 内。
+
+`image_job` 新增：`source_job_id`、`edit_mode`、`annotation_text`、`composed_prompt`。
+
+### 10.3 广场接口
+
+| 方法与路径 | 说明 |
+| --- | --- |
+| `GET /api/ai-image/recipes?source=all\|user\|curated&category=&model=&q=&sort=&page=` | 列表，每页 24；`source`/`category`/`model`/`q` 均可选 |
+| `GET /api/ai-image/recipes/meta` | 分类计数 + 实际有内容的模型（含供应商名） |
+| `GET /api/ai-image/recipes/<id>` | 详情，含能力元数据与 `imageUrl: string \| null` |
+| `POST /api/ai-image/recipes` | 分享；新增 `category` 参数，写入 source=user |
+| `GET /api/ai-image/recipes/<id>/image` | 精选无图时返回 404 |
+| `POST /api/ai-image/recipes/<id>/use` | 使用计数，不变 |
+
+`RecipeItem` 新增 `source/category/categoryLabel/promptStyle/needsReference/needsMask/
+supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
+`imageUrl` 允许为 null。
+
+### 10.4 从广场创作（`?prompt=` 或 `?recipe=`）
+
+`/ai-image/?prompt=<id>` 与 `?recipe=<id>` 等价，载入详情后：
+
+1. 填入提示词、英文提示词、清晰度、比例；
+2. `testedProvider` 在线则预选该模型；
+3. 不在线/冷却/未配置时自动切到第一个可用模型，并在横幅写明「原用于 X，已切到 Y」；
+4. `needsReference` 时提示先准备参考图；
+5. 真正提交生成时 `POST /use` 计数一次。
+
+### 10.5 按目标模型改写
+
+- 新增 `POST /api/ai-image/adapt`，body `{ prompt, model }`。
+- 服务端按 `image_provider.adapter` 选择改写策略：
+  `openai-images` → 英文自然语言；`bigmodel-image` → 中文 ≤900 字；
+  `ark-images` → 中文 80–220 字；其他 → 通用清晰化。
+- 复用 Workers AI（scout → 70b 降级）与 `image_translate_usage` 日限额（100 次/人/天）。
+- 生图页提示词区「按当前模型改写」按钮，成功后就地替换提示词，原文可再改。
+
+### 10.6 无限画布 `/canvas/`
+
+- 依赖 `fabric@7.4.0`（`pnpm add fabric`，已写入 package.json / lockfile）。
+- Fabric Canvas + `viewportTransform`：滚轮 `zoomToPoint`（8%–400%）、
+  手型/中键/Alt 拖平移、ResizeObserver 自适应。
+- 工具：选择、平移、矩形标注、文字标注；图片支持缩放/旋转/层级/多选/删除。
+- 本机持久化：IndexedDB `yq-canvas/scenes/main`，350ms 防抖；
+  除 Fabric JSON 外单独存 `jobId/role` 元数据（自定义属性不保证进 toJSON）。
+- 撤销：30 步快照栈，Ctrl/Cmd+Z；Esc 回选择；Delete/Backspace 删除选中。
+- 导出：按内容包围盒导出 PNG，2 倍封顶且最大边 8192px；导出时临时白底、
+  隐藏标注对象（`role=annotation`），完成后恢复视口与选中。
+- 从生图结果「加入画布」带 `?job=<jobId>`，画布用 `/api/image/asset/<jobId>` 读取，
+  图片对象上记 `jobId`。
+
+### 10.7 标注重绘（Phase 1，无真蒙版）
+
+- 画布选中一张带 `jobId` 的图片，画矩形/写文字，填修改要求，选支持图生图的模型；
+- 前端把「原图 + 红色标注」按内容包围盒合成 PNG（最大边 1600、白底），
+  连同 `annotationTexts` 提交 `POST /api/ai-image/edit`；
+- 服务端校验来源任务归属、状态、feature、模型必须是 `image_provider` 中
+  启用且 `providerSupportsInitImage(adapter)` 为真（当前仅 `ark-images`）；
+- 用 `buildAnnotationEditPrompt`（`src/lib/image-edit.ts`）拼最终提示词，
+  通过 `createAndRunImageJob` 的 `providerPrompt` 下发，`initImage` 为合成图；
+- 计费/退款/历史/配方全部复用现有链路；结果自动放在原图右侧；
+- 真蒙版要等有 `images/edits` 能力的供应商，届时增加 `mask` 导出与
+  `edit_mode=mask` 分支，画布侧改动很小。
+
+### 10.8 部署顺序（本批）
+
+1. 远程 D1 执行 `migrations/0048_prompt_plaza.sql`（新增列 + 40 条精选）；
+2. 推送 `main` 部署 Pages（新增 Fabric 依赖，需重新构建）；
+3. 验证：
+   - `/api/ai-image/recipes/meta` 返回 40 条、7 个分类；
+   - `/recipes/` 筛选、详情、`?prompt=` 预填、模型降级提示；
+   - `/canvas/` 刷新可恢复，导出 PNG；
+   - 选一张 ark 生成的图做标注重绘，结果在右侧；
+   - `POST /api/ai-image/adapt` 对 ark/glm/openai 分别返回改写文本。

@@ -4,25 +4,25 @@ import "../styles/recipes.css";
 ---
 
 <BaseLayout
-  title="AI 配方广场"
-  description="AI 绘图配方广场：别人调好的提示词、模型与参数，点开就能拿来创作。"
+  title="AI 绘图广场"
+  description="AI 绘图广场：站内用户分享的配方与精选提示词，按用途和模型筛选，点开就能拿去创作。"
   bodyClass="page-recipes"
 >
   <div class="container recipes-shell">
     <header class="recipes-head">
-      <p class="eyebrow">AI RECIPE LIBRARY</p>
+      <p class="eyebrow">AI CREATIVE PLAZA</p>
       <div class="recipes-title-row">
-        <h1>AI 配方广场</h1>
+        <h1>AI 绘图广场</h1>
         <a class="recipes-create" href="/ai-image/">去创作 →</a>
       </div>
       <p class="recipes-lede">
-        这里收录用户主动分享的 AI 绘图中配方：效果图、原始提示词、模型与参数都在。
-        点开任意一张，用「用这个配方创作」就能带着提示词回到生图页继续出图。
+        站内用户分享的配方，加上编辑部整理的精选提示词。按用途、模型筛选，
+        点开任意一条就能带着提示词回到生图页继续出图。
       </p>
     </header>
 
     <div class="recipes-toolbar">
-      <div class="recipes-sorts" role="group" aria-label="配方排序">
+      <div class="recipes-sorts" role="group" aria-label="排序">
         <button
           type="button"
           class="recipes-sort is-active"
@@ -43,12 +43,54 @@ import "../styles/recipes.css";
       <span class="recipes-count" data-recipes-count></span>
     </div>
 
+    <div class="recipes-filters">
+      <div class="recipes-filter-row" role="group" aria-label="来源">
+        <span class="recipes-filter-label">来源</span>
+        <button
+          type="button"
+          class="recipes-chip is-active"
+          data-source="all"
+          aria-pressed="true">全部</button>
+        <button
+          type="button"
+          class="recipes-chip"
+          data-source="user"
+          aria-pressed="false">站内配方</button>
+        <button
+          type="button"
+          class="recipes-chip"
+          data-source="curated"
+          aria-pressed="false">精选提示词</button>
+      </div>
+      <div class="recipes-filter-row" data-category-row role="group" aria-label="用途分类">
+        <span class="recipes-filter-label">用途</span>
+        <button
+          type="button"
+          class="recipes-chip is-active"
+          data-category=""
+          aria-pressed="true">全部</button>
+      </div>
+      <div class="recipes-filter-row">
+        <span class="recipes-filter-label">模型</span>
+        <select class="recipe-model-select" data-model-filter aria-label="按运行模型筛选">
+          <option value="">全部模型</option>
+        </select>
+        <input
+          class="recipes-search"
+          data-search
+          type="search"
+          maxlength="60"
+          placeholder="搜标题或提示词"
+          aria-label="搜索广场内容" />
+      </div>
+    </div>
+
     <p class="recipes-status" data-recipes-status aria-live="polite">
-      正在加载配方…
+      正在加载广场内容…
     </p>
     <div class="recipes-grid" data-recipes-grid hidden></div>
     <div class="recipes-empty" data-recipes-empty hidden>
-      还没有人分享配方。去 AI 绘图页生成一张，点结果下方的「分享配方」成为第一个。
+      这个筛选下还没有内容。清空筛选，或去 AI 绘图页生成一张后点「分享配方」。
     </div>
     <div class="recipes-more">
       <button type="button" data-recipes-more hidden>加载更多</button>
@@ -67,14 +109,16 @@ import "../styles/recipes.css";
         class="recipe-modal-x"
         data-recipe-close
         aria-label="关闭">×</button>
-      <div class="recipe-modal-media">
-        <img data-detail-image alt="配方效果图" />
+      <div class="recipe-modal-media" data-detail-media>
+        <img data-detail-image alt="配方效果图" hidden />
+        <span data-detail-placeholder hidden>精选提示词 · 暂无效果图</span>
       </div>
       <div class="recipe-modal-body">
         <p class="eyebrow" data-detail-eyebrow>AI RECIPE</p>
         <h2 id="recipe-modal-title" data-detail-title></h2>
         <p class="recipe-modal-desc" data-detail-desc hidden></p>
         <div class="recipe-chips" data-detail-chips></div>
+        <p class="recipe-detail-note" data-detail-note hidden></p>
 
         <div class="recipe-prompt-head">
           <span>提示词</span>
@@ -94,10 +138,10 @@ import "../styles/recipes.css";
 
         <div class="recipe-modal-actions">
           <a class="recipes-primary" data-detail-use href="/ai-image/">
-            用这个配方创作
+            用这个提示词创作
           </a>
           <button type="button" class="recipes-danger" data-detail-delete hidden>
-            删除配方
+            删除
           </button>
         </div>
         <p class="recipe-modal-status" data-detail-status aria-live="polite"></p>
@@ -122,7 +166,18 @@ import "../styles/recipes.css";
     height: number;
     useCount: number;
     createdAt: number;
-    imageUrl: string;
+    imageUrl: string | null;
+    source: "user" | "curated";
+    category: string;
+    categoryLabel: string;
+    promptStyle: string;
+    needsReference: boolean;
+    needsMask: boolean;
+    supportsNegative: boolean;
+    maxReferenceCount: number;
+    modelHint: string;
+    testedProvider: string | null;
+    testedModel: string;
     author: { id: string; name: string; image: string | null };
     isOwner: boolean;
   }
@@ -135,21 +190,39 @@ import "../styles/recipes.css";
     error?: string;
   }
 
+  interface MetaPayload {
+    total?: number;
+    categories?: Array<{ id: string; label: string; count: number }>;
+    models?: Array<{ id: string; name: string; count: number }>;
+  }
+
   const statusEl = document.querySelector<HTMLElement>("[data-recipes-status]")!;
   const gridEl = document.querySelector<HTMLElement>("[data-recipes-grid]")!;
   const emptyEl = document.querySelector<HTMLElement>("[data-recipes-empty]")!;
   const countEl = document.querySelector<HTMLElement>("[data-recipes-count]")!;
   const moreBtn = document.querySelector<HTMLButtonElement>("[data-recipes-more]")!;
+  const categoryRow = document.querySelector<HTMLElement>("[data-category-row]")!;
+  const modelSelect = document.querySelector<HTMLSelectElement>("[data-model-filter]")!;
+  const searchInput = document.querySelector<HTMLInputElement>("[data-search]")!;
   const sortButtons = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-sort]"),
   );
   const mineBtn = document.querySelector<HTMLButtonElement>('[data-sort="mine"]')!;
+  const sourceButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-source]"),
+  );
 
   const modal = document.querySelector<HTMLElement>("[data-recipe-modal]")!;
+  const detailMedia = document.querySelector<HTMLElement>("[data-detail-media]")!;
   const detailImage = document.querySelector<HTMLImageElement>("[data-detail-image]")!;
+  const detailPlaceholder = document.querySelector<HTMLElement>(
+    "[data-detail-placeholder]",
+  )!;
+  const detailEyebrow = document.querySelector<HTMLElement>("[data-detail-eyebrow]")!;
   const detailTitle = document.querySelector<HTMLElement>("[data-detail-title]")!;
   const detailDesc = document.querySelector<HTMLElement>("[data-detail-desc]")!;
   const detailChips = document.querySelector<HTMLElement>("[data-detail-chips]")!;
+  const detailNote = document.querySelector<HTMLElement>("[data-detail-note]")!;
   const detailPrompt = document.querySelector<HTMLElement>("[data-detail-prompt]")!;
   const detailEnglishWrap = document.querySelector<HTMLElement>(
     "[data-detail-english-wrap]",
@@ -164,6 +237,10 @@ import "../styles/recipes.css";
 
   const state = {
     sort: "new" as "new" | "hot",
+    source: "all" as "all" | "user" | "curated",
+    category: "",
+    model: "",
+    q: "",
     mine: false,
     page: 1,
     total: 0,
@@ -195,37 +272,63 @@ import "../styles/recipes.css";
   }
 
   function paramsOf(item: RecipeItem) {
-    const chips = [
-      item.quality === "hd" ? "2K 高清" : "1K 标准",
-      item.aspectRatio,
-    ];
-    if (item.providerName || item.model) {
-      chips.push(item.providerName || item.model);
-    }
-    if (item.width && item.height) chips.push(`${item.width}×${item.height}`);
-    return chips;
+    const chips = [item.categoryLabel, item.quality === "hd" ? "2K 高清" : "1K 标准", item.aspectRatio];
+    if (item.modelHint) chips.push(item.modelHint);
+    if (item.testedModel) chips.push(item.testedModel);
+    return chips.filter(Boolean);
   }
 
   function buildCard(item: RecipeItem): HTMLAnchorElement {
     const card = document.createElement("a");
     card.className = "recipe-card";
-    card.href = `/recipes/?id=${encodeURIComponent(item.id)}`;
+    card.href = `?id=${encodeURIComponent(item.id)}`;
     card.dataset.id = item.id;
 
     const media = document.createElement("span");
     media.className = "recipe-card-media";
-    if (item.width && item.height) {
-      media.style.aspectRatio = `${item.width} / ${item.height}`;
+    if (item.imageUrl) {
+      if (item.width && item.height) {
+        media.style.aspectRatio = `${item.width} / ${item.height}`;
+      }
+      const img = document.createElement("img");
+      img.src = item.imageUrl;
+      img.alt = item.title;
+      img.loading = "lazy";
+      media.appendChild(img);
+    } else {
+      media.classList.add("is-empty");
+      const symbol = document.createElement("span");
+      symbol.className = "recipe-placeholder-symbol";
+      symbol.textContent = "✦";
+      const label = document.createElement("span");
+      label.className = "recipe-placeholder-label";
+      label.textContent = `${item.categoryLabel} · 精选提示词`;
+      media.append(symbol, label);
     }
-    const img = document.createElement("img");
-    img.src = item.imageUrl;
-    img.alt = item.title;
-    img.loading = "lazy";
-    media.appendChild(img);
     card.appendChild(media);
 
     const body = document.createElement("span");
     body.className = "recipe-card-body";
+
+    const badges = document.createElement("span");
+    badges.className = "recipe-card-badges";
+    if (item.source === "curated") {
+      const curated = document.createElement("span");
+      curated.className = "recipe-badge is-curated";
+      curated.textContent = "精选";
+      badges.appendChild(curated);
+    }
+    const category = document.createElement("span");
+    category.className = "recipe-badge";
+    category.textContent = item.categoryLabel;
+    badges.appendChild(category);
+    if (item.modelHint) {
+      const model = document.createElement("span");
+      model.className = "recipe-badge";
+      model.textContent = item.modelHint;
+      badges.appendChild(model);
+    }
+    body.appendChild(badges);
 
     const title = document.createElement("span");
     title.className = "recipe-card-title";
@@ -243,6 +346,7 @@ import "../styles/recipes.css";
     author.className = "recipe-card-author";
     author.textContent = item.author.name;
     const uses = document.createElement("span");
+    uses.className = "recipe-card-uses";
     uses.textContent = `${item.useCount} 次创作`;
     foot.append(author, uses);
     body.appendChild(foot);
@@ -272,8 +376,8 @@ import "../styles/recipes.css";
     }
     const hasItems = state.items.length > 0;
     gridEl.hidden = !hasItems;
-    emptyEl.hidden = hasItems;
-    countEl.textContent = hasItems ? `共 ${state.total} 个配方` : "";
+    emptyEl.hidden = hasItems || state.loading;
+    countEl.textContent = hasItems ? `共 ${state.total} 条` : "";
     moreBtn.hidden = state.items.length >= state.total || !hasItems;
     moreBtn.disabled = false;
     moreBtn.textContent = "加载更多";
@@ -286,7 +390,7 @@ import "../styles/recipes.css";
       state.page = 1;
       emptyEl.hidden = true;
       moreBtn.hidden = true;
-      say("正在加载配方…");
+      say("正在加载广场内容…");
     } else {
       moreBtn.disabled = true;
       moreBtn.textContent = "加载中…";
@@ -294,7 +398,11 @@ import "../styles/recipes.css";
     const query = new URLSearchParams({
       sort: state.sort,
       page: String(state.page),
+      source: state.source,
     });
+    if (state.category) query.set("category", state.category);
+    if (state.model) query.set("model", state.model);
+    if (state.q) query.set("q", state.q);
     if (state.mine) query.set("mine", "1");
     try {
       const response = await fetch(`/api/ai-image/recipes?${query}`, {
@@ -313,7 +421,7 @@ import "../styles/recipes.css";
         | ListPayload
         | null;
       if (!response.ok) {
-        say(payload?.error ?? "配方列表加载失败，请稍后重试。", true);
+        say(payload?.error ?? "广场内容加载失败，请稍后重试。", true);
         emptyEl.hidden = state.items.length > 0;
         return;
       }
@@ -323,7 +431,7 @@ import "../styles/recipes.css";
       state.items = reset ? items : [...state.items, ...items];
       renderList(reset);
     } catch {
-      say("网络异常，配方列表加载失败。", true);
+      say("网络异常，广场内容加载失败。", true);
     } finally {
       state.loading = false;
       moreBtn.disabled = false;
@@ -363,6 +471,51 @@ import "../styles/recipes.css";
     });
   }
 
+  for (const button of sourceButtons) {
+    button.addEventListener("click", () => {
+      state.source = (button.dataset.source ?? "all") as typeof state.source;
+      for (const item of sourceButtons) {
+        const active = item === button;
+        item.classList.toggle("is-active", active);
+        item.setAttribute("aria-pressed", String(active));
+      }
+      void loadList(true);
+    });
+  }
+
+  function selectCategory(id: string) {
+    state.category = id;
+    for (const button of categoryRow.querySelectorAll<HTMLButtonElement>(
+      "[data-category]",
+    )) {
+      const active = (button.dataset.category ?? "") === id;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    void loadList(true);
+  }
+
+  categoryRow.addEventListener("click", (event) => {
+    const target = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      "[data-category]",
+    );
+    if (target) selectCategory(target.dataset.category ?? "");
+  });
+
+  modelSelect.addEventListener("change", () => {
+    state.model = modelSelect.value;
+    void loadList(true);
+  });
+
+  let searchTimer: number | undefined;
+  searchInput.addEventListener("input", () => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      state.q = searchInput.value.trim();
+      void loadList(true);
+    }, 320);
+  });
+
   moreBtn.addEventListener("click", () => {
     state.page += 1;
     void loadList(false);
@@ -371,18 +524,40 @@ import "../styles/recipes.css";
   // ---------- 详情 ----------
   function setDetail(item: RecipeItem) {
     state.detail = item;
-    detailImage.src = item.imageUrl;
-    detailImage.alt = item.title;
+    const hasImage = Boolean(item.imageUrl);
+    detailMedia.classList.toggle("is-empty", !hasImage);
+    detailImage.hidden = !hasImage;
+    detailPlaceholder.hidden = hasImage;
+    if (item.imageUrl) {
+      detailImage.src = item.imageUrl;
+      detailImage.alt = item.title;
+    } else {
+      detailImage.removeAttribute("src");
+    }
+    detailEyebrow.textContent =
+      item.source === "curated" ? "CURATED PROMPT" : "COMMUNITY RECIPE";
     detailTitle.textContent = item.title;
     detailDesc.hidden = !item.description;
     detailDesc.textContent = item.description;
     detailChips.replaceChildren();
-    for (const chip of paramsOf(item)) {
+    const chips = paramsOf(item);
+    if (item.source === "curated") chips.unshift("精选提示词");
+    for (const chip of chips) {
       const span = document.createElement("span");
       span.className = "recipe-chip";
       span.textContent = chip;
       detailChips.appendChild(span);
     }
+    const notes: string[] = [];
+    if (item.needsReference) notes.push("这条提示词依赖参考图，建议先准备一张主体图。");
+    if (item.needsMask) notes.push("原提示词用于局部编辑/蒙版，直接文生图效果可能不同。");
+    if (item.testedProvider) {
+      notes.push(`实际跑通模型：${item.testedModel || item.providerName || item.modelHint}，使用时会优先预选。`);
+    } else if (item.source === "curated") {
+      notes.push("这是通用提示词，未绑定具体模型，效果随所选模型变化。");
+    }
+    detailNote.hidden = !notes.length;
+    detailNote.textContent = notes.join(" ");
     detailPrompt.textContent = item.prompt;
     const english = item.englishPrompt?.trim() ?? "";
     detailEnglishWrap.hidden = !english;
@@ -394,10 +569,13 @@ import "../styles/recipes.css";
     ]
       .filter(Boolean)
       .join(" · ");
-    detailUse.href = `/ai-image/?recipe=${encodeURIComponent(item.id)}`;
+    const param = new URLSearchParams({ prompt: item.id });
+    detailUse.href = `/ai-image/?${param}`;
+    detailUse.textContent =
+      item.source === "curated" ? "用这个提示词创作" : "用这个配方创作";
     detailDelete.hidden = !item.isOwner;
     detailDelete.disabled = false;
-    detailDelete.textContent = "删除配方";
+    detailDelete.textContent = "删除";
     detailStatus.textContent = "";
     detailStatus.dataset.state = "";
   }
@@ -427,7 +605,7 @@ import "../styles/recipes.css";
         | { item?: RecipeItem; error?: string }
         | null;
       if (!response.ok || !payload?.item) {
-        say(payload?.error ?? "配方不存在或已被删除。", true);
+        say(payload?.error ?? "内容不存在或已被删除。", true);
         return;
       }
       setDetail(payload.item);
@@ -436,11 +614,11 @@ import "../styles/recipes.css";
         window.history.pushState(
           { recipe: id },
           "",
-          `/recipes/?id=${encodeURIComponent(id)}`,
+          `?id=${encodeURIComponent(id)}`,
         );
       }
     } catch {
-      say("网络异常，无法打开配方。", true);
+      say("网络异常，无法打开内容。", true);
     }
   }
 
@@ -483,7 +661,7 @@ import "../styles/recipes.css";
   detailDelete.addEventListener("click", async () => {
     const item = state.detail;
     if (!item || !item.isOwner) return;
-    if (!window.confirm("删除后配方会从广场消失，无法恢复。确认删除？")) return;
+    if (!window.confirm("删除后内容会从广场消失，无法恢复。确认删除？")) return;
     detailDelete.disabled = true;
     detailDelete.textContent = "删除中…";
     detailStatus.textContent = "";
@@ -503,15 +681,42 @@ import "../styles/recipes.css";
       state.items = state.items.filter((row) => row.id !== item.id);
       state.total = Math.max(0, state.total - 1);
       renderList(true);
-      if (!state.items.length) emptyEl.hidden = false;
     } catch (error) {
       detailDelete.disabled = false;
-      detailDelete.textContent = "删除配方";
+      detailDelete.textContent = "删除";
       detailStatus.dataset.state = "error";
       detailStatus.textContent =
         error instanceof Error ? error.message : "删除失败，请稍后重试。";
     }
   });
+
+  // ---------- 筛选项 ----------
+  async function loadMeta() {
+    try {
+      const response = await fetch("/api/ai-image/recipes/meta", {
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) return;
+      const meta = (await response.json()) as MetaPayload;
+      for (const item of meta.categories ?? []) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "recipes-chip";
+        button.dataset.category = item.id;
+        button.textContent = `${item.label} ${item.count}`;
+        button.setAttribute("aria-pressed", "false");
+        categoryRow.appendChild(button);
+      }
+      for (const item of meta.models ?? []) {
+        const option = document.createElement("option");
+        option.value = item.id;
+        option.textContent = `${item.name} (${item.count})`;
+        modelSelect.appendChild(option);
+      }
+    } catch {
+      // 筛选项失败不阻塞列表
+    }
+  }
 
   // ---------- 初始化 ----------
   async function init() {
@@ -523,6 +728,7 @@ import "../styles/recipes.css";
       .catch(() => null);
     if (session?.user) mineBtn.hidden = false;
 
+    await loadMeta();
     await loadList(true);
 
     const id = new URLSearchParams(window.location.search).get("id");

@@ -118,7 +118,6 @@ export interface PromptTranslation {
   reason?: "empty-input" | "not-cjk" | "no-ai-binding" | "failed";
   elapsedMs: number;
 }
-
 export interface TranslateOptions {
   style?: PromptStyle;
   /** 整个翻译过程的总预算（含降级重试），默认 12 秒 */
@@ -193,6 +192,113 @@ export async function translateImagePrompt(
 
   return {
     english: "",
+    engine: "none",
+    reason: "failed",
+    elapsedMs: Date.now() - started,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 按目标模型改写（广场「用这个提示词创作」的可选步骤）                        */
+/* -------------------------------------------------------------------------- */
+
+export interface PromptAdaptResult {
+  /** 改写后的提示词；失败时为空字符串，调用方回退原文 */
+  prompt: string;
+  engine: "workers-ai-scout" | "workers-ai-70b" | "none";
+  reason?: "empty-input" | "no-ai-binding" | "failed";
+  elapsedMs: number;
+}
+
+type AdapterFamily = "openai" | "bigmodel" | "ark" | "generic";
+
+const adapterFamily = (adapter: string): AdapterFamily => {
+  if (adapter === "openai-images") return "openai";
+  if (adapter === "bigmodel-image") return "bigmodel";
+  if (adapter === "ark-images") return "ark";
+  return "generic";
+};
+
+const ADAPT_SYSTEM_PROMPTS: Record<AdapterFamily, string> = {
+  openai: [
+    "你是图像生成提示词编辑。把用户给出的提示词改写成适合 GPT 图像模型的高质量英文提示词。要求：",
+    "1. 保留原意，只调整表达：补全主体、动作、场景、构图、光线、材质与画风，不要新增原文没有的关键元素。",
+    "2. 输出一段连贯英文，60–140 词，不要列表、不要引号、不要解释。",
+    "3. 明确写出镜头/视角/光线时优先使用摄影术语；画面内文字保留原文语言并给英文意译。",
+    "4. 只输出改写后的英文本身。",
+  ].join("\n"),
+  bigmodel: [
+    "你是图像生成提示词编辑。把用户给出的提示词改写成适合智谱 GLM-Image 的中文提示词。要求：",
+    "1. 保留原意，用具体名词和可执行的视觉描述，少用抽象形容词。",
+    "2. 控制在 900 个汉字以内，一段话，不要列表、不要引号、不要解释。",
+    "3. 不要添加原文没有的主体或场景；需要否定时写在句末，用「不要……」表达。",
+    "4. 只输出改写后的中文本身。",
+  ].join("\n"),
+  ark: [
+    "你是图像生成提示词编辑。把用户给出的提示词改写成适合火山方舟 Seedream 的中文提示词。要求：",
+    "1. 保留原意，写成一段具体、有画面感的中文，补全构图、镜头、光线、材质与氛围，但不要新增原文没有的关键主体。",
+    "2. 控制在 80–220 个汉字，不要列表、不要引号、不要解释。",
+    "3. 不要堆砌空泛形容词；需要否定时写在句末。",
+    "4. 只输出改写后的中文本身。",
+  ].join("\n"),
+  generic: [
+    "你是图像生成提示词编辑。把用户给出的提示词改写成更清晰、可执行的生图提示词，保留原意与语言。",
+    "输出一段话，不要列表、不要引号、不要解释，控制在 220 字以内。",
+  ].join("\n"),
+};
+
+/**
+ * 按目标模型的适配器改写提示词。
+ * 失败不抛错，返回空字符串由调用方回退原文。
+ */
+export async function adaptImagePrompt(
+  env: PromptTranslateEnv,
+  text: string,
+  adapter: string,
+  options: { timeoutMs?: number } = {},
+): Promise<PromptAdaptResult> {
+  const started = Date.now();
+  const input = text.trim().slice(0, 1200);
+  if (!input) {
+    return { prompt: "", engine: "none", reason: "empty-input", elapsedMs: 0 };
+  }
+  if (!env.AI) {
+    return { prompt: "", engine: "none", reason: "no-ai-binding", elapsedMs: 0 };
+  }
+  const budget = options.timeoutMs ?? 10_000;
+  const deadline = started + budget;
+  const system = ADAPT_SYSTEM_PROMPTS[adapterFamily(adapter)];
+  const attempts = [
+    { model: PRIMARY_MODEL, engine: "workers-ai-scout" as const, minMs: 1_200 },
+    { model: FALLBACK_MODEL, engine: "workers-ai-70b" as const, minMs: 1_500 },
+  ];
+
+  for (const attempt of attempts) {
+    const remaining = deadline - Date.now();
+    if (remaining < attempt.minMs) break;
+    try {
+      const output = await runWorkersAi(
+        env,
+        attempt.model,
+        system,
+        input,
+        remaining,
+      );
+      // 至少要有 3 个有效字符，避免模型返回空串或乱码
+      if (output && output.replace(/\s/g, "").length >= 8) {
+        return {
+          prompt: output.slice(0, 1200),
+          engine: attempt.engine,
+          elapsedMs: Date.now() - started,
+        };
+      }
+    } catch {
+      // 换下一个模型
+    }
+  }
+
+  return {
+    prompt: "",
     engine: "none",
     reason: "failed",
     elapsedMs: Date.now() - started,

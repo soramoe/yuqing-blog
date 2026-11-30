@@ -497,3 +497,152 @@
     overflow: visible;
   }
 }
+
+/* ---------- 来源 / 分类 / 模型筛选 ---------- */
+.recipes-filters {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.recipes-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.recipes-filter-label {
+  margin-right: 0.3rem;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+}
+
+.recipes-chip {
+  padding: 0.28rem 0.7rem;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-xs);
+  cursor: pointer;
+}
+
+.recipes-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.recipes-chip.is-active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.recipe-model-select {
+  min-height: 2rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+.recipes-search {
+  min-height: 2rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-1);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+
+/* ---------- 精选占位与卡片元信息 ---------- */
+.recipe-card-media.is-empty {
+  display: grid;
+  place-items: center;
+  gap: 0.35rem;
+  padding: 1rem;
+  background:
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%),
+    linear-gradient(145deg, var(--bg-2), var(--bg-3));
+  text-align: center;
+}
+
+.recipe-placeholder-symbol {
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.recipe-placeholder-label {
+  color: var(--muted);
+  font-size: var(--fs-2xs);
+  line-height: 1.6;
+}
+
+.recipe-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.recipe-badge {
+  padding: 0.1rem 0.45rem;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-1);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.recipe-badge.is-curated {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--accent);
+}
+
+.recipe-card-uses {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+}
+
+.recipe-modal-media.is-empty {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+  background:
+    radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%),
+    linear-gradient(145deg, var(--bg-2), var(--bg-3));
+  color: var(--muted);
+  font-size: var(--fs-s);
+  text-align: center;
+  padding: 1.5rem;
+}
+
+.recipe-detail-note {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--r-2);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+}
+
+
+/* display:block 会压过 UA 的 [hidden] */
+.recipe-modal-media img[hidden] {
+  display: none;
+}

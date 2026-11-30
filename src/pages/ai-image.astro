@@ -23,9 +23,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </div>
       <nav class="aw-modes" aria-label="工作台模式">
         <span class="aw-mode is-active" aria-current="page">✦ AI 创作</span>
-        <a class="aw-mode" href="/recipes/">✦ 配方广场</a>
-        <a class="aw-mode" href="#ref-field">局部重绘</a>
-        <a class="aw-mode" href="#result-canvas">无限画布</a>
+        <a class="aw-mode" href="/recipes/">✦ 绘图广场</a>
+        <a class="aw-mode" href="/canvas/">无限画布</a>
         <a class="aw-mode aw-mode-service" href="/my-images/">平台图片服务</a>
       </nav>
     </div>
@@ -68,7 +67,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             <div class="aw-recipe-copy">
               <span class="aw-recipe-tag">正在使用配方</span>
               <strong id="recipe-banner-title"></strong>
-              <p>提示词与参数已填入，可直接生成，也可以继续修改。</p>
+              <p id="recipe-banner-note">提示词与参数已填入，可直接生成，也可以继续修改。</p>
             </div>
             <button
               type="button"
@@ -125,6 +124,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                 <div class="ai-translate-head">
                   <button type="button" id="translate-btn" class="ai-ghost-btn">
                     翻译成英文
+                  </button>
+                  <button type="button" id="adapt-btn" class="ai-ghost-btn">
+                    按当前模型改写
                   </button>
                   <span id="translate-hint" class="ai-translate-hint">
                     可选。英文框有内容就优先发给模型（中文模型同样生效）；不填则发送原文。
@@ -238,7 +240,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               </div>
               <span data-batch-progress hidden></span>
               <div class="aw-stage-links">
-                <a class="aw-stage-link" href="/recipes/">配方广场 →</a>
+                <a class="aw-stage-link" href="/recipes/">绘图广场 →</a>
                 <a class="aw-stage-link" href="/my-images/">加载已有图片 →</a>
               </div>
             </header>
@@ -321,6 +323,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               rows="3"
               maxlength="300"
               placeholder="适合什么场景、有什么调参技巧"></textarea>
+          </label>
+          <label class="aw-share-field">
+            <span>归类</span>
+            <select id="share-category">
+              <option value="portrait">人像 / 角色</option>
+              <option value="scene">场景 / 氛围</option>
+              <option value="layout">海报 / 版式</option>
+              <option value="product">产品 / 电商</option>
+              <option value="sheet">设定图 / 三视图</option>
+              <option value="style">风格转绘</option>
+              <option value="other" selected>通用 / 其他</option>
+            </select>
           </label>
           <p id="share-status" class="aw-share-status" aria-live="polite"></p>
         </div>
@@ -1416,6 +1430,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     font-size: var(--text-2xs);
   }
   .aw-share-field input,
+  .aw-share-field select,
   .aw-share-field textarea {
     width: 100%;
     min-height: 38px;
@@ -1431,6 +1446,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     resize: vertical;
   }
   .aw-share-field input:focus,
+  .aw-share-field select:focus,
   .aw-share-field textarea:focus {
     border-color: var(--aw-accent);
   }
@@ -1634,13 +1650,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const recipeBanner = $("recipe-banner") as HTMLElement;
   const recipeBannerImg = $("recipe-banner-img") as HTMLImageElement;
   const recipeBannerTitle = $("recipe-banner-title") as HTMLElement;
+  const recipeBannerNote = $("recipe-banner-note") as HTMLElement;
   const recipeBannerClose = $("recipe-banner-close") as HTMLButtonElement;
   const shareModal = $("share-modal") as HTMLElement;
   const sharePreview = $("share-preview") as HTMLImageElement;
   const shareTitleInput = $("share-title-input") as HTMLInputElement;
   const shareDescInput = $("share-desc-input") as HTMLTextAreaElement;
+  const shareCategory = $("share-category") as HTMLSelectElement;
   const shareStatus = $("share-status") as HTMLElement;
   const shareSubmit = $("share-submit") as HTMLButtonElement;
+  const adaptBtn = $("adapt-btn") as HTMLButtonElement;
 
   const history: string[] = [];
   let balance: number | null = null;
@@ -2011,6 +2030,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           share.addEventListener("click", () => openShareModal(slot));
           actions.appendChild(share);
         }
+
+        const toCanvas = document.createElement("a");
+        toCanvas.href = `/canvas/?job=${encodeURIComponent(slot.jobId)}`;
+        toCanvas.target = "_blank";
+        toCanvas.rel = "noopener";
+        toCanvas.textContent = "加入画布";
+        actions.appendChild(toCanvas);
       }
     }
     resultMeta.append(text, actions);
@@ -2212,6 +2238,57 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
   translateBtn.addEventListener("click", () => {
     void requestTranslation();
+  });
+
+  // 按当前模型改写：广场提示词常常不是给本站模型写的，先适配再出图
+  let adapting = false;
+  async function requestAdaptation() {
+    if (guest) {
+      goLogin();
+      return;
+    }
+    const prompt = promptInput.value.trim();
+    if (prompt.length < 6) {
+      showTranslateHint("先写主体描述（至少 6 个字），再改写。");
+      return;
+    }
+    if (!selectedModelId) {
+      setStatus("先选择一个模型。");
+      return;
+    }
+    if (adapting || translating) return;
+    adapting = true;
+    adaptBtn.disabled = true;
+    adaptBtn.textContent = "改写中…";
+    try {
+      const response = await fetch("/api/ai-image/adapt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ prompt, model: selectedModelId }),
+      });
+      const payload = (await response.json()) as {
+        prompt?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.prompt) {
+        showTranslateHint(payload.error ?? "改写失败，可直接用原文生成。");
+        return;
+      }
+      promptInput.value = payload.prompt.slice(0, 800);
+      updateSendLang();
+      showTranslateHint("已按当前模型改写，可继续手动调整。");
+    } catch {
+      showTranslateHint("网络异常，改写失败；可直接用原文生成。");
+    } finally {
+      adapting = false;
+      adaptBtn.disabled = false;
+      adaptBtn.textContent = "按当前模型改写";
+    }
+  }
+
+  adaptBtn.addEventListener("click", () => {
+    void requestAdaptation();
   });
 
   englishInput.addEventListener("input", () => {
@@ -2447,6 +2524,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     sharePreview.src = slot.url;
     shareTitleInput.value = slot.prompt.slice(0, 60);
     shareDescInput.value = "";
+    shareCategory.value = "other";
     shareStatus.textContent = "";
     shareStatus.dataset.state = "";
     shareSubmit.disabled = false;
@@ -2486,6 +2564,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           jobId: slot.jobId,
           title: shareTitleInput.value.trim(),
           description: shareDescInput.value.trim(),
+          category: shareCategory.value,
         }),
       });
       const payload = (await response.json().catch(() => null)) as {
@@ -2531,11 +2610,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     quality: string;
     aspectRatio: string;
     providerId: string | null;
-    imageUrl: string;
+    testedProvider: string | null;
+    modelHint: string;
+    source: "user" | "curated";
+    needsReference: boolean;
+    imageUrl: string | null;
   }
 
   async function applyRecipeFromQuery() {
-    const id = new URLSearchParams(window.location.search).get("recipe");
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("prompt") ?? params.get("recipe");
     if (!id || !/^[a-zA-Z0-9-]{8,80}$/.test(id)) return;
     try {
       const response = await fetch(
@@ -2569,13 +2653,48 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         selectedModelId = item.providerId;
         renderModels();
       }
-      recipeBannerImg.src = item.imageUrl;
+      let note = "";
+      const testedId = item.testedProvider;
+      if (testedId) {
+        const tested = models.find((m) => m.id === testedId);
+        if (tested && tested.status !== "unconfigured") {
+          selectedModelId = testedId;
+          renderModels();
+        } else {
+          const fallback =
+            models.find((m) => m.status === "ready") ??
+            models.find((m) => m.status !== "unconfigured");
+          if (fallback) {
+            selectedModelId = fallback.id;
+            renderModels();
+          }
+          note = `原提示词用于 ${item.modelHint || testedId}，当前不可用，已切到 ${
+            fallback?.name ?? "可用模型"
+          }，效果可能不同。`;
+        }
+      } else if (item.modelHint) {
+        note = `原提示词用于 ${item.modelHint}，本站会用当前模型生成，效果可能不同。`;
+      }
+      if (item.needsReference) {
+        note = `${note ? `${note} ` : ""}这条提示词依赖参考图，建议先上传一张主体图。`;
+      }
+      if (item.imageUrl) {
+        recipeBannerImg.src = item.imageUrl;
+        recipeBannerImg.hidden = false;
+      } else {
+        recipeBannerImg.removeAttribute("src");
+        recipeBannerImg.hidden = true;
+      }
       recipeBannerTitle.textContent = item.title;
+      recipeBannerNote.textContent =
+        note || "提示词与参数已填入，可直接生成，也可以继续修改。";
       recipeBanner.hidden = false;
       renderPrice();
       updateSendLang();
       updateServiceBadge();
-      setStatus(`已载入配方《${item.title}》，提示词已填入，可直接点开始生成。`);
+      setStatus(
+        `已载入${item.source === "curated" ? "提示词" : "配方"}《${item.title}》，可直接点开始生成。`,
+      );
     } catch {
       // 配方加载失败不阻塞正常创作
     }

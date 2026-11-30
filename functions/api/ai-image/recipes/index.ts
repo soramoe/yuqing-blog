@@ -9,11 +9,13 @@ import {
   RECIPE_SELECT_COLUMNS,
   RECIPE_USER_LIMIT,
   extensionForContentType,
+  isRecipeCategory,
   recipeDescription,
   recipeTitle,
   toRecipeItem,
   type RecipeRow,
   type RecipeSort,
+  type RecipeSource,
   type RecipeStatus,
 } from "../../../../src/lib/image-recipe";
 
@@ -48,7 +50,7 @@ interface JobRow {
   height: number;
 }
 
-/** 公开配方列表；mine=1 时返回自己的全部（含隐藏），需登录 */
+/** 公开广场列表；mine=1 时返回自己的全部（含隐藏），需登录 */
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const auth = createAuth(env, new URL(request.url));
   const session = await auth.api.getSession({ headers: request.headers });
@@ -60,13 +62,43 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
 
   const sort: RecipeSort =
     url.searchParams.get("sort") === "hot" ? "hot" : "new";
+  const sourceParam = url.searchParams.get("source");
+  const source: RecipeSource | "all" =
+    sourceParam === "user" || sourceParam === "curated"
+      ? sourceParam
+      : "all";
+  const categoryParam = url.searchParams.get("category");
+  const category = isRecipeCategory(categoryParam) ? categoryParam : "";
+  const model = (url.searchParams.get("model") ?? "").trim().slice(0, 80);
+  const query = (url.searchParams.get("q") ?? "").trim().slice(0, 60);
+
   const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
   const offset = (page - 1) * RECIPE_PAGE_SIZE;
 
-  const filter = mine
-    ? "r.user_id = ? AND r.status != 'deleted'"
-    : "r.status = 'published'";
-  const filterArgs = mine ? [session!.user.id] : [];
+  const parts = [
+    mine
+      ? "r.user_id = ? AND r.status != 'deleted'"
+      : "r.status = 'published'",
+  ];
+  const filterArgs: unknown[] = mine ? [session!.user.id] : [];
+  if (source !== "all") {
+    parts.push("r.source = ?");
+    filterArgs.push(source);
+  }
+  if (category) {
+    parts.push("r.category = ?");
+    filterArgs.push(category);
+  }
+  if (model) {
+    parts.push("r.tested_provider = ?");
+    filterArgs.push(model);
+  }
+  if (query) {
+    parts.push("(r.title LIKE ? OR r.prompt LIKE ?)");
+    filterArgs.push(`%${query}%`, `%${query}%`);
+  }
+
+  const filter = parts.join(" AND ");
   const orderBy =
     sort === "hot"
       ? "r.use_count DESC, r.created_at DESC"
@@ -106,10 +138,14 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       pageSize: RECIPE_PAGE_SIZE,
       total: Number(totalRow?.total ?? 0),
       sort,
+      source,
+      category,
+      model,
+      q: query,
     });
   } catch (error) {
     console.error("list image recipes failed", error);
-    return json({ error: "读取配方列表失败，请稍后重试。" }, 500);
+    return json({ error: "读取广场内容失败，请稍后重试。" }, 500);
   }
 };
 
@@ -229,6 +265,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const description = recipeDescription(
     (payload as { description?: unknown }).description,
   );
+  const categoryRaw = (payload as { category?: unknown }).category;
+  const category = isRecipeCategory(categoryRaw) ? categoryRaw : "other";
 
   try {
     await env.DB.prepare(
@@ -236,9 +274,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         (id, user_id, job_id, title, description, prompt, english_prompt,
          negative_prompt, provider_id, provider_name, model, quality,
          aspect_ratio, image_key, image_content_type, width, height,
-         status, use_count, created_at, updated_at)
+         status, use_count, created_at, updated_at,
+         source, category, author_name, prompt_style, needs_reference,
+         needs_mask, supports_negative, max_reference_count, model_hint,
+         tested_provider, tested_model)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-               'published', 0, ?, ?)`,
+               'published', 0, ?, ?,
+               'user', ?, '', 'natural_language', 0, 0, 0, 0, ?, ?, ?)`,
     )
       .bind(
         recipeId,
@@ -260,6 +302,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         Number(job.height) || 0,
         Date.now(),
         Date.now(),
+        category,
+        job.providerName || job.model || "",
+        job.providerId,
+        job.model ?? "",
       )
       .run();
   } catch (error) {
