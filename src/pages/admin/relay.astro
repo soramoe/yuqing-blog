@@ -1,0 +1,601 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AdminNav from "../../components/AdminNav.astro";
+import "../../styles/admin-relay.css";
+---
+
+<BaseLayout
+  title="中转站管理"
+  description="配置 AI 中转站的上游渠道、模型与定价倍率。"
+  bodyClass="page-admin-relay"
+  noindex
+>
+  <div class="container rt-shell">
+    <header class="rt-head">
+      <div>
+        <p class="eyebrow">API RELAY</p>
+        <h1>AI 中转站</h1>
+        <p>
+          一个渠道对应一个上游中转站；拉取模型后逐个填单价并上架。用户拿本站密钥调用
+          <code>/v1</code>，按 token × 单价 × 倍率扣积分。
+        </p>
+      </div>
+      <AdminNav />
+    </header>
+
+    <p class="rt-status" data-rt-status aria-live="polite">正在验证权限…</p>
+
+    <div class="rt-denied" data-rt-denied hidden>
+      <p class="eyebrow">ACCESS REQUIRED</p>
+      <strong data-rt-gate-title>请先登录</strong>
+      <p data-rt-gate-copy>登录后才能进入中转站管理。</p>
+      <div class="rt-denied-actions">
+        <a class="rt-btn" href="/login/?next=%2Fadmin%2Frelay%2F" data-rt-gate-link>
+          去登录
+        </a>
+        <button class="rt-btn" type="button" data-rt-gate-retry hidden>
+          重新加载
+        </button>
+      </div>
+    </div>
+
+    <div data-rt-content hidden>
+      <div class="rt-rail">
+        <span class="rt-stat">渠道<strong data-rt-stat-channels>0</strong></span>
+        <span class="rt-stat">已上架模型<strong data-rt-stat-models>0</strong></span>
+        <span class="rt-stat">今日消耗<strong data-rt-stat-today>0</strong></span>
+        <span class="rt-stat">累计请求<strong data-rt-stat-requests>0</strong></span>
+      </div>
+
+      <section class="rt-section" aria-labelledby="rt-channels-title">
+        <div class="rt-section-head">
+          <div>
+            <p class="eyebrow">01 / CHANNELS</p>
+            <h2 id="rt-channels-title">上游渠道</h2>
+          </div>
+          <span class="rt-note">密钥在库里加密存储，页面只显示是否已配置</span>
+        </div>
+
+        <div class="rt-panel">
+          <form data-rt-channel-form>
+            <div class="rt-form">
+              <label class="rt-field">
+                <span>渠道名称</span>
+                <input name="name" maxlength="60" required placeholder="例如 主力中转" />
+              </label>
+              <label class="rt-field">
+                <span>接入地址</span>
+                <input
+                  name="baseUrl"
+                  maxlength="300"
+                  required
+                  placeholder="https://api.example.com"
+                  inputmode="url"
+                />
+              </label>
+              <label class="rt-field">
+                <span>上游密钥</span>
+                <input
+                  name="apiKey"
+                  maxlength="400"
+                  required
+                  placeholder="sk-..."
+                  autocomplete="off"
+                />
+              </label>
+              <label class="rt-field">
+                <span>优先级（小在前）</span>
+                <input name="priority" type="number" min="0" step="10" value="100" />
+              </label>
+              <label class="rt-field">
+                <span>超时（毫秒）</span>
+                <input
+                  name="timeoutMs"
+                  type="number"
+                  min="5000"
+                  step="1000"
+                  value="120000"
+                />
+              </label>
+              <label class="rt-field">
+                <span>备注</span>
+                <input name="note" maxlength="300" placeholder="可选" />
+              </label>
+            </div>
+            <div class="rt-form-foot">
+              <span class="rt-hint">保存后会立刻用该密钥探测一次 /v1/models。</span>
+              <button class="rt-btn rt-btn-primary" type="submit" data-rt-channel-submit>
+                添加渠道
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div data-rt-channels></div>
+      </section>
+
+      <section class="rt-section" aria-labelledby="rt-models-title">
+        <div class="rt-section-head">
+          <div>
+            <p class="eyebrow">02 / MODELS</p>
+            <h2 id="rt-models-title">模型与定价</h2>
+          </div>
+          <span class="rt-note">
+            单价按「元 / 百万 tokens」，售价 = 单价 × 模型倍率 × 用户分组倍率
+          </span>
+        </div>
+        <div data-rt-models></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    interface ChannelItem {
+      id: string;
+      name: string;
+      baseUrl: string;
+      apiKeyMasked: string;
+      hasKey: boolean;
+      priority: number;
+      enabled: boolean;
+      timeoutMs: number;
+      note: string;
+      lastOkAt: number | null;
+      lastError: string;
+      createdAt: number;
+      modelCount: number;
+      enabledModelCount: number;
+    }
+
+    interface ModelItem {
+      id: string;
+      channelId: string;
+      channelName: string;
+      channelEnabled: boolean;
+      modelId: string;
+      publicName: string;
+      inputPrice: number;
+      outputPrice: number;
+      modelRatio: number;
+      enabled: boolean;
+      contextLength: number;
+      capabilities: string;
+      sortOrder: number;
+      todayRequests: number;
+      todayPoints: number;
+    }
+
+    class ApiError extends Error {
+      status: number;
+      constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+      }
+    }
+
+    const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      const response = await fetch(path, {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        ...init,
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (Record<string, unknown> & { error?: string })
+        | null;
+      if (!response.ok) {
+        throw new ApiError(payload?.error ?? "请求失败，请稍后重试。", response.status);
+      }
+      return payload as T;
+    };
+
+    const statusEl = document.querySelector<HTMLElement>("[data-rt-status]");
+    const denied = document.querySelector<HTMLElement>("[data-rt-denied]");
+    const content = document.querySelector<HTMLElement>("[data-rt-content]");
+    const gateTitle = document.querySelector<HTMLElement>("[data-rt-gate-title]");
+    const gateCopy = document.querySelector<HTMLElement>("[data-rt-gate-copy]");
+    const gateLink = document.querySelector<HTMLAnchorElement>("[data-rt-gate-link]");
+    const gateRetry = document.querySelector<HTMLButtonElement>("[data-rt-gate-retry]");
+    const channelsBox = document.querySelector<HTMLElement>("[data-rt-channels]");
+    const modelsBox = document.querySelector<HTMLElement>("[data-rt-models]");
+    const channelForm = document.querySelector<HTMLFormElement>("[data-rt-channel-form]");
+    const channelSubmit = document.querySelector<HTMLButtonElement>(
+      "[data-rt-channel-submit]",
+    );
+
+    const setStatus = (
+      message = "",
+      state: "idle" | "error" | "success" = "idle",
+    ) => {
+      if (!statusEl) return;
+      statusEl.textContent = message;
+      statusEl.hidden = !message;
+      statusEl.dataset.state = state;
+    };
+
+    const showGate = (
+      title: string,
+      copy: string,
+      action: "login" | "retry" = "login",
+    ) => {
+      if (content) content.hidden = true;
+      if (denied) denied.hidden = false;
+      if (gateTitle) gateTitle.textContent = title;
+      if (gateCopy) gateCopy.textContent = copy;
+      if (gateLink) gateLink.hidden = action !== "login";
+      if (gateRetry) gateRetry.hidden = action !== "retry";
+      setStatus("");
+    };
+
+    const el = <K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string,
+    ) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    const formatPoints = (value: number) =>
+      new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 }).format(value);
+
+    const formatTime = (timestamp: number | null) => {
+      if (!timestamp) return "从未";
+      return new Intl.DateTimeFormat("zh-CN", {
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date(timestamp));
+    };
+
+    const setStat = (selector: string, value: string) => {
+      const node = document.querySelector<HTMLElement>(selector);
+      if (node) node.textContent = value;
+    };
+
+    let channels: ChannelItem[] = [];
+    let models: ModelItem[] = [];
+
+    const renderChannels = () => {
+      if (!channelsBox) return;
+      channelsBox.textContent = "";
+      if (!channels.length) {
+        channelsBox.append(el("div", "rt-empty", "还没有渠道。先填上面的表单接入一个上游中转站。"));
+        return;
+      }
+
+      for (const channel of channels) {
+        const row = el("article", "rt-channel");
+        const main = el("div");
+
+        const head = el("div");
+        head.style.display = "flex";
+        head.style.flexWrap = "wrap";
+        head.style.alignItems = "baseline";
+        head.style.gap = "8px 12px";
+        head.append(el("h3", undefined, channel.name));
+
+        const state = el(
+          "span",
+          "rt-state",
+          channel.enabled ? "启用" : "停用",
+        );
+        state.dataset.state = channel.enabled ? "on" : "off";
+        head.append(state);
+        main.append(head);
+
+        const meta = el("p", "rt-channel-meta");
+        meta.append(el("span", undefined, channel.baseUrl));
+        meta.append(el("span", undefined, `密钥 ${channel.apiKeyMasked || "未配置"}`));
+        meta.append(el("span", undefined, `优先级 ${channel.priority}`));
+        meta.append(el("span", undefined, `模型 ${channel.enabledModelCount}/${channel.modelCount}`));
+        meta.append(el("span", undefined, `最近成功 ${formatTime(channel.lastOkAt)}`));
+        main.append(meta);
+
+        if (channel.lastError) {
+          main.append(el("p", "rt-channel-err", channel.lastError));
+        }
+
+        const actions = el("div", "rt-channel-actions");
+
+        const pullBtn = el("button", "rt-btn rt-btn-text", "拉取模型");
+        pullBtn.type = "button";
+        pullBtn.addEventListener("click", async () => {
+          pullBtn.disabled = true;
+          pullBtn.textContent = "拉取中…";
+          try {
+            const result = await api<{ added: number; total: number }>(
+              "/api/admin/relay/pull-models",
+              { method: "POST", body: JSON.stringify({ channelId: channel.id }) },
+            );
+            setStatus(
+              `已从「${channel.name}」读到 ${result.total} 个模型，新增 ${result.added} 个（默认未上架）。`,
+              "success",
+            );
+            await boot();
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "拉取失败。", "error");
+          } finally {
+            pullBtn.disabled = false;
+            pullBtn.textContent = "拉取模型";
+          }
+        });
+        actions.append(pullBtn);
+
+        const toggleBtn = el(
+          "button",
+          "rt-btn rt-btn-text",
+          channel.enabled ? "停用" : "启用",
+        );
+        toggleBtn.type = "button";
+        toggleBtn.addEventListener("click", async () => {
+          toggleBtn.disabled = true;
+          try {
+            await api("/api/admin/relay/channels", {
+              method: "PATCH",
+              body: JSON.stringify({ id: channel.id, enabled: !channel.enabled }),
+            });
+            await boot();
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "操作失败。", "error");
+          } finally {
+            toggleBtn.disabled = false;
+          }
+        });
+        actions.append(toggleBtn);
+
+        const deleteBtn = el("button", "rt-btn rt-btn-text rt-btn-danger", "删除");
+        deleteBtn.type = "button";
+        deleteBtn.addEventListener("click", async () => {
+          if (
+            !window.confirm(
+              `删除「${channel.name}」会同时删除它下面的 ${channel.modelCount} 个模型配置，确定吗？`,
+            )
+          ) {
+            return;
+          }
+          deleteBtn.disabled = true;
+          try {
+            await api(`/api/admin/relay/channels?id=${encodeURIComponent(channel.id)}`, {
+              method: "DELETE",
+            });
+            setStatus("渠道已删除。", "success");
+            await boot();
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "删除失败。", "error");
+          } finally {
+            deleteBtn.disabled = false;
+          }
+        });
+        actions.append(deleteBtn);
+
+        row.append(main, actions);
+        channelsBox.append(row);
+      }
+    };
+
+    const renderModels = () => {
+      if (!modelsBox) return;
+      modelsBox.textContent = "";
+      if (!models.length) {
+        modelsBox.append(
+          el("div", "rt-empty", "还没有模型。先在渠道上点「拉取模型」。"),
+        );
+        return;
+      }
+
+      const wrap = el("div", "rt-table-wrap");
+      const table = el("table", "rt-table");
+      const thead = el("thead");
+      const headRow = el("tr");
+      for (const label of [
+        "对外名称",
+        "上游模型",
+        "输入价",
+        "输出价",
+        "倍率",
+        "今日",
+        "上架",
+        "",
+      ]) {
+        headRow.append(el("th", undefined, label));
+      }
+      thead.append(headRow);
+      const tbody = el("tbody");
+
+      for (const model of models) {
+        const tr = el("tr");
+        tr.dataset.id = model.id;
+
+        const nameCell = el("td");
+        const nameInput = el("input");
+        nameInput.type = "text";
+        nameInput.value = model.publicName;
+        nameInput.placeholder = model.modelId;
+        nameInput.maxLength = 120;
+        nameInput.dataset.field = "publicName";
+        nameCell.append(nameInput);
+
+        const upstreamCell = el("td", "rt-mono", model.modelId);
+
+        const inputCell = el("td");
+        const inputInput = el("input");
+        inputInput.type = "number";
+        inputInput.min = "0";
+        inputInput.step = "0.01";
+        inputInput.value = String(model.inputPrice);
+        inputInput.dataset.field = "inputPrice";
+        inputCell.append(inputInput);
+
+        const outputCell = el("td");
+        const outputInput = el("input");
+        outputInput.type = "number";
+        outputInput.min = "0";
+        outputInput.step = "0.01";
+        outputInput.value = String(model.outputPrice);
+        outputInput.dataset.field = "outputPrice";
+        outputCell.append(outputInput);
+
+        const ratioCell = el("td");
+        const ratioInput = el("input");
+        ratioInput.type = "number";
+        ratioInput.min = "0.01";
+        ratioInput.step = "0.1";
+        ratioInput.value = String(model.modelRatio);
+        ratioInput.dataset.field = "modelRatio";
+        ratioCell.append(ratioInput);
+
+        const todayCell = el(
+          "td",
+          "rt-mono",
+          `${model.todayRequests} 次 / ${formatPoints(model.todayPoints)}`,
+        );
+
+        const enabledCell = el("td");
+        const enabledInput = el("input");
+        enabledInput.type = "checkbox";
+        enabledInput.checked = model.enabled;
+        enabledInput.dataset.field = "enabled";
+        enabledCell.append(enabledInput);
+
+        const actionCell = el("td");
+        const saveBtn = el("button", "rt-btn rt-btn-text", "保存");
+        saveBtn.type = "button";
+        saveBtn.disabled = true;
+        actionCell.append(saveBtn);
+
+        const markDirty = () => {
+          saveBtn.disabled = false;
+          saveBtn.classList.add("rt-row-dirty");
+        };
+        for (const input of [nameInput, inputInput, outputInput, ratioInput, enabledInput]) {
+          input.addEventListener("input", markDirty);
+          input.addEventListener("change", markDirty);
+        }
+
+        saveBtn.addEventListener("click", async () => {
+          saveBtn.disabled = true;
+          try {
+            await api("/api/admin/relay/models", {
+              method: "PATCH",
+              body: JSON.stringify({
+                id: model.id,
+                publicName: nameInput.value.trim(),
+                inputPrice: Number(inputInput.value),
+                outputPrice: Number(outputInput.value),
+                modelRatio: Number(ratioInput.value),
+                enabled: enabledInput.checked,
+              }),
+            });
+            saveBtn.classList.remove("rt-row-dirty");
+            setStatus(`已保存 ${nameInput.value.trim() || model.modelId}。`, "success");
+            await loadModels();
+          } catch (error) {
+            setStatus(error instanceof Error ? error.message : "保存失败。", "error");
+            saveBtn.disabled = false;
+          }
+        });
+
+        tr.append(
+          nameCell,
+          upstreamCell,
+          inputCell,
+          outputCell,
+          ratioCell,
+          todayCell,
+          enabledCell,
+          actionCell,
+        );
+        tbody.append(tr);
+      }
+
+      table.append(thead, tbody);
+      wrap.append(table);
+      modelsBox.append(wrap);
+    };
+
+    const loadModels = async () => {
+      const payload = await api<{ models: ModelItem[] }>("/api/admin/relay/models");
+      models = payload.models ?? [];
+      renderModels();
+      setStat("[data-rt-stat-models]", String(models.filter((m) => m.enabled).length));
+    };
+
+    const boot = async () => {
+      setStatus("正在读取渠道…");
+      try {
+        const payload = await api<{
+          channels: ChannelItem[];
+          stats: { requests: number; spentPoints: number; todaySpentPoints: number };
+        }>("/api/admin/relay/channels");
+
+        channels = payload.channels ?? [];
+        if (denied) denied.hidden = true;
+        if (content) content.hidden = false;
+
+        setStat("[data-rt-stat-channels]", String(channels.length));
+        setStat(
+          "[data-rt-stat-today]",
+          formatPoints(payload.stats?.todaySpentPoints ?? 0),
+        );
+        setStat("[data-rt-stat-requests]", String(payload.stats?.requests ?? 0));
+
+        renderChannels();
+        await loadModels();
+        setStatus("");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          showGate("请先登录", "登录后才能进入中转站管理。", "login");
+          return;
+        }
+        if (error instanceof ApiError && error.status === 403) {
+          showGate("没有管理权限", "当前账号不在管理员白名单里。", "retry");
+          return;
+        }
+        setStatus(
+          error instanceof Error ? error.message : "加载失败，请稍后重试。",
+          "error",
+        );
+      }
+    };
+
+    channelForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(channelForm);
+      if (channelSubmit) {
+        channelSubmit.disabled = true;
+        channelSubmit.textContent = "保存中…";
+      }
+      try {
+        const result = await api<{ probe: string }>("/api/admin/relay/channels", {
+          method: "POST",
+          body: JSON.stringify({
+            name: String(form.get("name") ?? ""),
+            baseUrl: String(form.get("baseUrl") ?? ""),
+            apiKey: String(form.get("apiKey") ?? ""),
+            priority: Number(form.get("priority") ?? 100),
+            timeoutMs: Number(form.get("timeoutMs") ?? 120000),
+            note: String(form.get("note") ?? ""),
+          }),
+        });
+        channelForm.reset();
+        setStatus(
+          result.probe ? `渠道已保存，但探测提示：${result.probe}` : "渠道已保存。",
+          result.probe ? "error" : "success",
+        );
+        await boot();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "保存失败。", "error");
+      } finally {
+        if (channelSubmit) {
+          channelSubmit.disabled = false;
+          channelSubmit.textContent = "添加渠道";
+        }
+      }
+    });
+
+    gateRetry?.addEventListener("click", () => window.location.reload());
+
+    void boot();
+  </script>
+</BaseLayout>

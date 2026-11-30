@@ -1,0 +1,539 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import "../styles/relay.css";
+import { SITE } from "../site.config";
+
+const site = Astro.site ?? new URL("https://xhz6.com");
+const apiBase = new URL("/v1", site).toString().replace(/\/$/, "");
+
+const curlExample = `curl ${apiBase}/chat/completions \\
+  -H "Authorization: Bearer sk-你的密钥" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"gpt-4o-mini","messages":[{"role":"user","content":"你好"}]}'`;
+
+const pythonExample = `from openai import OpenAI
+
+client = OpenAI(
+    base_url="${apiBase}",
+    api_key="sk-你的密钥",
+)
+
+stream = client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[{"role": "user", "content": "你好"}],
+    stream=True,
+)
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="")`;
+
+const nodeExample = `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "${apiBase}",
+  apiKey: "sk-你的密钥",
+});
+
+const stream = await client.chat.completions.create({
+  model: "gpt-4o-mini",
+  messages: [{ role: "user", content: "你好" }],
+  stream: true,
+});`;
+---
+
+<BaseLayout
+  title="AI 接口"
+  description={`${SITE.name} 的 OpenAI 兼容接口：用自己的密钥调用，按 token 计费。`}
+  bodyClass="page-relay"
+  noindex
+>
+  <div class="container rl-shell">
+    <header class="rl-head">
+      <div>
+        <p class="eyebrow">API ACCESS</p>
+        <h1>AI 接口</h1>
+        <p>
+          兼容 OpenAI 协议，把 <code>base_url</code> 指向本站即可。费用从积分扣除，
+          按实际 token 结算，失败的调用不扣费。
+        </p>
+      </div>
+    </header>
+
+    <p class="rl-status" data-rl-status aria-live="polite">正在读取账户…</p>
+
+    <div class="rl-denied" data-rl-denied hidden>
+      <p class="eyebrow">SIGN IN REQUIRED</p>
+      <strong>登录后才能管理密钥</strong>
+      <p>密钥绑定在账号上，用量和余额也需要登录查看。</p>
+      <div class="rl-denied-actions">
+        <a class="rl-btn rl-btn-primary" href="/login/?next=%2Frelay%2F">去登录</a>
+      </div>
+    </div>
+
+    <div data-rl-content hidden>
+      <div class="rl-rail">
+        <span class="rl-stat">积分余额<strong data-rl-points>0</strong></span>
+        <span class="rl-stat">接口余额<strong data-rl-balance>0</strong></span>
+        <span class="rl-stat">今日消耗<strong data-rl-today>0</strong></span>
+        <span class="rl-stat">累计调用<strong data-rl-total>0</strong></span>
+      </div>
+
+      <section class="rl-section" aria-labelledby="rl-keys-title">
+        <div class="rl-section-head">
+          <div>
+            <p class="eyebrow">01 / KEYS</p>
+            <h2 id="rl-keys-title">我的密钥</h2>
+          </div>
+          <span class="rl-note">明文只在创建时显示一次，请立即保存</span>
+        </div>
+
+        <div class="rl-panel">
+          <form class="rl-form" data-rl-key-form>
+            <label class="rl-field">
+              <span>密钥名称</span>
+              <input name="name" maxlength="40" placeholder="例如 本地脚本" />
+            </label>
+            <label class="rl-field">
+              <span>每日上限（积分，0 为不限）</span>
+              <input name="dailyLimitPoints" type="number" min="0" step="1" value="0" />
+            </label>
+            <button class="rl-btn rl-btn-primary" type="submit" data-rl-key-submit>
+              创建密钥
+            </button>
+          </form>
+          <div data-rl-reveal></div>
+        </div>
+
+        <div data-rl-keys></div>
+      </section>
+
+      <section class="rl-section" aria-labelledby="rl-usage-title">
+        <div class="rl-section-head">
+          <div>
+            <p class="eyebrow">02 / ENDPOINT</p>
+            <h2 id="rl-usage-title">接入方式</h2>
+          </div>
+          <span class="rl-note">任意 OpenAI SDK 改 base_url 即可</span>
+        </div>
+
+        <div class="rl-panel">
+          <div class="rl-example">
+            <p class="rl-example-label">Base URL</p>
+            <pre class="rl-code">{apiBase}</pre>
+          </div>
+          <div class="rl-example">
+            <p class="rl-example-label">curl</p>
+            <pre class="rl-code">{curlExample}</pre>
+          </div>
+          <div class="rl-example">
+            <p class="rl-example-label">Python（openai ≥ 1.x）</p>
+            <pre class="rl-code">{pythonExample}</pre>
+          </div>
+          <div class="rl-example">
+            <p class="rl-example-label">Node.js（openai ≥ 4.x）</p>
+            <pre class="rl-code">{nodeExample}</pre>
+          </div>
+          <div class="rl-example">
+            <p class="rl-example-label">支持的端点</p>
+            <pre class="rl-code">GET  {apiBase}/models
+POST {apiBase}/chat/completions
+POST {apiBase}/completions
+POST {apiBase}/embeddings</pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="rl-section" aria-labelledby="rl-price-title">
+        <div class="rl-section-head">
+          <div>
+            <p class="eyebrow">03 / PRICING</p>
+            <h2 id="rl-price-title">价目表</h2>
+          </div>
+          <span class="rl-note">单位：元 / 百万 tokens · 1 积分 = 0.01 元</span>
+        </div>
+        <div data-rl-models></div>
+      </section>
+
+      <section class="rl-section" aria-labelledby="rl-log-title">
+        <div class="rl-section-head">
+          <div>
+            <p class="eyebrow">04 / USAGE</p>
+            <h2 id="rl-log-title">调用记录</h2>
+          </div>
+          <span class="rl-note">最近 50 条</span>
+        </div>
+        <div data-rl-logs></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    interface KeyItem {
+      id: string;
+      name: string;
+      keyPrefix: string;
+      groupRatio: number;
+      dailyLimitPoints: number;
+      status: string;
+      lastUsedAt: number | null;
+      createdAt: number;
+    }
+
+    interface UsageItem {
+      id: string;
+      model: string;
+      promptTokens: number;
+      completionTokens: number;
+      points: number;
+      status: string;
+      httpStatus: number;
+      latencyMs: number;
+      isStream: boolean;
+      createdAt: number;
+    }
+
+    interface PriceItem {
+      id: string;
+      inputPrice: number;
+      outputPrice: number;
+      contextLength: number;
+      capabilities: string;
+    }
+
+    class ApiError extends Error {
+      status: number;
+      constructor(message: string, status: number) {
+        super(message);
+        this.status = status;
+      }
+    }
+
+    const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
+      const response = await fetch(path, {
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        ...init,
+      });
+      const payload = (await response.json().catch(() => null)) as
+        | (Record<string, unknown> & { error?: string })
+        | null;
+      if (!response.ok) {
+        throw new ApiError(payload?.error ?? "请求失败，请稍后重试。", response.status);
+      }
+      return payload as T;
+    };
+
+    const statusEl = document.querySelector<HTMLElement>("[data-rl-status]");
+    const denied = document.querySelector<HTMLElement>("[data-rl-denied]");
+    const content = document.querySelector<HTMLElement>("[data-rl-content]");
+    const keysBox = document.querySelector<HTMLElement>("[data-rl-keys]");
+    const logsBox = document.querySelector<HTMLElement>("[data-rl-logs]");
+    const modelsBox = document.querySelector<HTMLElement>("[data-rl-models]");
+    const revealBox = document.querySelector<HTMLElement>("[data-rl-reveal]");
+    const keyForm = document.querySelector<HTMLFormElement>("[data-rl-key-form]");
+    const keySubmit = document.querySelector<HTMLButtonElement>("[data-rl-key-submit]");
+
+    const el = <K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string,
+    ) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
+    const setStatus = (
+      message = "",
+      state: "idle" | "error" | "success" = "idle",
+    ) => {
+      if (!statusEl) return;
+      statusEl.textContent = message;
+      statusEl.hidden = !message;
+      statusEl.dataset.state = state;
+    };
+
+    const setStat = (selector: string, value: string) => {
+      const node = document.querySelector<HTMLElement>(selector);
+      if (node) node.textContent = value;
+    };
+
+    const num = (value: number, digits = 2) =>
+      new Intl.NumberFormat("zh-CN", { maximumFractionDigits: digits }).format(value);
+
+    const time = (timestamp: number) =>
+      new Intl.DateTimeFormat("zh-CN", {
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date(timestamp));
+
+    const renderReveal = (plaintext: string) => {
+      if (!revealBox) return;
+      revealBox.textContent = "";
+      const box = el("div", "rl-reveal");
+      box.append(el("p", undefined, "这是新密钥，关闭后无法再次查看："));
+
+      const row = el("div", "rl-secret");
+      row.append(el("code", undefined, plaintext));
+
+      const copyBtn = el("button", "rl-btn rl-btn-text", "复制");
+      copyBtn.type = "button";
+      copyBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(plaintext);
+          copyBtn.textContent = "已复制";
+        } catch {
+          copyBtn.textContent = "请手动选中复制";
+        }
+      });
+      row.append(copyBtn);
+
+      const closeBtn = el("button", "rl-btn rl-btn-text", "我已保存");
+      closeBtn.type = "button";
+      closeBtn.addEventListener("click", () => {
+        revealBox.textContent = "";
+      });
+      row.append(closeBtn);
+
+      box.append(row);
+      revealBox.append(box);
+    };
+
+    const renderKeys = (keys: KeyItem[]) => {
+      if (!keysBox) return;
+      keysBox.textContent = "";
+      if (!keys.length) {
+        keysBox.append(el("div", "rl-empty", "还没有密钥。创建一个就能开始调用。"));
+        return;
+      }
+
+      for (const key of keys) {
+        const row = el("article", "rl-key");
+        const main = el("div");
+
+        const head = el("h3");
+        head.append(document.createTextNode(key.name || "未命名密钥"));
+        const tag = el(
+          "span",
+          "rl-tag",
+          key.status === "active" ? "可用" : key.status === "revoked" ? "已删除" : "已停用",
+        );
+        tag.dataset.state = key.status === "active" ? "on" : "off";
+        head.append(tag);
+        main.append(head);
+
+        const meta = el("p", "rl-key-meta");
+        meta.append(el("span", undefined, key.keyPrefix));
+        meta.append(
+          el(
+            "span",
+            undefined,
+            key.dailyLimitPoints > 0
+              ? `每日上限 ${num(key.dailyLimitPoints, 0)} 积分`
+              : "每日不限",
+          ),
+        );
+        if (key.groupRatio !== 1) {
+          meta.append(el("span", undefined, `倍率 ${key.groupRatio}`));
+        }
+        meta.append(
+          el("span", undefined, `最近使用 ${key.lastUsedAt ? time(key.lastUsedAt) : "从未"}`),
+        );
+        meta.append(el("span", undefined, `创建 ${time(key.createdAt)}`));
+        main.append(meta);
+
+        const actions = el("div", "rl-key-actions");
+
+        if (key.status !== "revoked") {
+          const toggle = el(
+            "button",
+            "rl-btn rl-btn-text",
+            key.status === "active" ? "停用" : "启用",
+          );
+          toggle.type = "button";
+          toggle.addEventListener("click", async () => {
+            toggle.disabled = true;
+            try {
+              await api("/api/relay/keys", {
+                method: "PATCH",
+                body: JSON.stringify({
+                  id: key.id,
+                  status: key.status === "active" ? "disabled" : "active",
+                }),
+              });
+              await load();
+            } catch (error) {
+              setStatus(error instanceof Error ? error.message : "操作失败。", "error");
+              toggle.disabled = false;
+            }
+          });
+          actions.append(toggle);
+
+          const remove = el("button", "rl-btn rl-btn-text", "删除");
+          remove.type = "button";
+          remove.addEventListener("click", async () => {
+            if (!window.confirm(`删除「${key.name || key.keyPrefix}」后无法恢复，确定吗？`)) {
+              return;
+            }
+            remove.disabled = true;
+            try {
+              await api(`/api/relay/keys?id=${encodeURIComponent(key.id)}`, {
+                method: "DELETE",
+              });
+              setStatus("密钥已删除。", "success");
+              await load();
+            } catch (error) {
+              setStatus(error instanceof Error ? error.message : "删除失败。", "error");
+              remove.disabled = false;
+            }
+          });
+          actions.append(remove);
+        }
+
+        row.append(main, actions);
+        keysBox.append(row);
+      }
+    };
+
+    const renderLogs = (logs: UsageItem[]) => {
+      if (!logsBox) return;
+      logsBox.textContent = "";
+      if (!logs.length) {
+        logsBox.append(el("div", "rl-empty", "还没有调用记录。接入后这里会按次显示。"));
+        return;
+      }
+
+      for (const log of logs) {
+        const row = el("article", "rl-log");
+        row.dataset.state = log.status === "ok" ? "ok" : "error";
+
+        const main = el("div");
+        main.append(el("h3", undefined, log.model));
+        const meta = el("p", undefined);
+        meta.textContent = [
+          `${log.promptTokens} + ${log.completionTokens} tokens`,
+          log.isStream ? "流式" : "非流式",
+          `${log.latencyMs} ms`,
+          log.status === "ok" ? `HTTP ${log.httpStatus}` : log.status === "interrupted" ? "已中断" : "失败",
+          time(log.createdAt),
+        ].join(" · ");
+        main.append(meta);
+
+        const cost = el(
+          "span",
+          "rl-log-cost",
+          log.status === "ok" ? `${num(log.points, 4)} 积分` : "未计费",
+        );
+
+        row.append(main, cost);
+        logsBox.append(row);
+      }
+    };
+
+    const renderPrices = (prices: PriceItem[]) => {
+      if (!modelsBox) return;
+      modelsBox.textContent = "";
+      if (!prices.length) {
+        modelsBox.append(el("div", "rl-empty", "暂时没有上架的模型。"));
+        return;
+      }
+
+      const wrap = el("div", "rl-table-wrap");
+      const table = el("table", "rl-table");
+      const thead = el("thead");
+      const headRow = el("tr");
+      for (const label of ["模型", "输入价", "输出价", "上下文", "类型"]) {
+        headRow.append(el("th", undefined, label));
+      }
+      thead.append(headRow);
+
+      const tbody = el("tbody");
+      for (const price of prices) {
+        const tr = el("tr");
+        tr.append(
+          el("td", "rl-mono", price.id),
+          el("td", "rl-mono", num(price.inputPrice, 4)),
+          el("td", "rl-mono", num(price.outputPrice, 4)),
+          el("td", "rl-mono", price.contextLength ? num(price.contextLength, 0) : "—"),
+          el("td", "rl-mono", price.capabilities || "chat"),
+        );
+        tbody.append(tr);
+      }
+
+      table.append(thead, tbody);
+      wrap.append(table);
+      modelsBox.append(wrap);
+    };
+
+    const load = async () => {
+      try {
+        const payload = await api<{
+          points: number;
+          balancePoints: number;
+          todaySpentPoints: number;
+          totalRequests: number;
+          keys: KeyItem[];
+          usage: UsageItem[];
+        }>("/api/relay/keys");
+
+        if (denied) denied.hidden = true;
+        if (content) content.hidden = false;
+
+        setStat("[data-rl-points]", num(payload.points, 0));
+        setStat("[data-rl-balance]", num(payload.balancePoints, 4));
+        setStat("[data-rl-today]", num(payload.todaySpentPoints, 2));
+        setStat("[data-rl-total]", String(payload.totalRequests ?? 0));
+
+        renderKeys(payload.keys ?? []);
+        renderLogs(payload.usage ?? []);
+        setStatus("");
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 401) {
+          if (content) content.hidden = true;
+          if (denied) denied.hidden = false;
+          setStatus("");
+          return;
+        }
+        setStatus(error instanceof Error ? error.message : "加载失败，请稍后重试。", "error");
+        return;
+      }
+
+      try {
+        const payload = await api<{ models: PriceItem[] }>("/api/relay/models");
+        renderPrices(payload.models ?? []);
+      } catch {
+        renderPrices([]);
+      }
+    };
+
+    keyForm?.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = new FormData(keyForm);
+      if (keySubmit) {
+        keySubmit.disabled = true;
+        keySubmit.textContent = "创建中…";
+      }
+      try {
+        const result = await api<{ key: string; name: string }>("/api/relay/keys", {
+          method: "POST",
+          body: JSON.stringify({
+            name: String(form.get("name") ?? ""),
+            dailyLimitPoints: Number(form.get("dailyLimitPoints") ?? 0),
+          }),
+        });
+        keyForm.reset();
+        renderReveal(result.key);
+        await load();
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "创建失败。", "error");
+      } finally {
+        if (keySubmit) {
+          keySubmit.disabled = false;
+          keySubmit.textContent = "创建密钥";
+        }
+      }
+    });
+
+    void load();
+  </script>
+</BaseLayout>
