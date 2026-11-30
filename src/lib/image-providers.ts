@@ -608,17 +608,7 @@ async function generateWithOpenAiImages(
     clearTimeout(timeout);
   }
   if (!response.ok) {
-    throw new ImageProviderError(
-      response.status === 429
-        ? "硅基流动图片请求过于频繁或额度不足。"
-        : `硅基流动图片服务返回 HTTP ${response.status}。`,
-      response.status === 429
-        ? "rate-limited"
-        : response.status === 402
-          ? "quota-exhausted"
-          : "provider-unavailable",
-      response.status === 429 || response.status >= 500,
-    );
+    await openAiFailure(response, "图片服务返回错误");
   }
   const payload = (await response.json()) as {
     images?: Array<{ url?: string }>;
@@ -703,18 +693,7 @@ async function generateWithOpenAiEdits(
     clearTimeout(timeout);
   }
   if (!response.ok) {
-    const detail = (await response.text().catch(() => "")).slice(0, 160);
-    throw new ImageProviderError(
-      response.status === 429
-        ? "图片编辑请求过于频繁或额度不足。"
-        : `图片编辑返回 HTTP ${response.status}${detail ? `（${detail}）` : ""}。`,
-      response.status === 429
-        ? "rate-limited"
-        : response.status === 402
-          ? "quota-exhausted"
-          : "provider-unavailable",
-      response.status === 429 || response.status >= 500,
-    );
+    await openAiFailure(response, "图片编辑失败");
   }
   const payload = (await response.json().catch(() => null)) as {
     data?: Array<{ url?: string; b64_json?: string }>;
@@ -730,6 +709,46 @@ async function generateWithOpenAiEdits(
   throw new ImageProviderError("图片编辑没有返回图片。", "invalid-response", true);
 }
 
+
+/** 解析 OpenAI 兼容错误体，余额不足单独给明确文案 */
+async function openAiFailure(
+  response: Response,
+  fallback: string,
+): Promise<never> {
+  const raw = await response.text().catch(() => "");
+  let message = "";
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { code?: string; message?: string };
+    };
+    const code = parsed.error?.code ?? "";
+    const text = parsed.error?.message ?? "";
+    if (code === "insufficient_user_quota" || /insufficient.*quota|剩余额度|quota/i.test(text)) {
+      message = "中转账户余额不足，请站长充值后再试。";
+    } else if (text) {
+      message = `${fallback}：${text.slice(0, 160)}`;
+    }
+  } catch {
+    // 非 JSON 响应走通用文案
+  }
+  if (!message) {
+    message =
+      response.status === 429
+        ? "图片服务请求过于频繁或额度不足。"
+        : `${fallback}（HTTP ${response.status}）。`;
+  }
+  throw new ImageProviderError(
+    message,
+    response.status === 429
+      ? "rate-limited"
+      : response.status === 402 ||
+          response.status === 403 ||
+          /quota/i.test(message)
+        ? "quota-exhausted"
+        : "provider-unavailable",
+    response.status === 429 || response.status >= 500,
+  );
+}
 
 // 火山方舟（豆包 Seedream）：原生中文无需翻译；支持参考图（image）；无负面词/seed/guidance 参数
 async function generateWithArk(

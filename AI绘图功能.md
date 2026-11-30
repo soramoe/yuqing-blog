@@ -483,6 +483,8 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
 ### 10.7 标注重绘（Phase 1，无真蒙版）
 
 - 画布选中一张带 `jobId` 的图片，画矩形/写文字，填修改要求，选支持图生图的模型；
+- 面板显示本次单价（1K/2K 或今日免费）与清晰度选择；只列 status=ready 的模型；
+  游客显示登录提示并禁用提交；生图总开关关闭时提示提交会失败；
 - 前端把「原图 + 红色标注」按内容包围盒合成 PNG（最大边 1600、白底），
   连同 `annotationTexts` 提交 `POST /api/ai-image/edit`；
 - 服务端校验来源任务归属、状态、feature、模型必须是 `image_provider` 中
@@ -492,6 +494,8 @@ GPT 图像系走 `images/edits` multipart，提示词自动改用英文模板并
 - 用 `buildAnnotationEditPrompt`（`src/lib/image-edit.ts`）拼最终提示词，
   通过 `createAndRunImageJob` 的 `providerPrompt` 下发，`initImage` 为合成图；
 - 计费/退款/历史/配方全部复用现有链路；结果自动放在原图右侧；
+- 中转返回 `insufficient_user_quota` 时统一提示「中转账户余额不足」；
+  该失败仍走退款，不净扣积分。
 - 真蒙版要等有 `images/edits` 能力的供应商，届时增加 `mask` 导出与
   `edit_mode=mask` 分支，画布侧改动很小。
 
