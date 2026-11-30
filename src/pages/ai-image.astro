@@ -937,7 +937,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     vertical-align: 2px;
   }
   /* 没有可选模型时「热」也一起收掉 */
-  .aw-block-head:has(~ .aw-select-wrap > select[hidden]) .aw-hot {
+  .aw-block-head:has(~ .aw-select-wrap > .aw-model-trigger[hidden]) .aw-hot {
     display: none;
   }
   .ai-row {
@@ -1724,6 +1724,51 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .ai-history img:hover {
     opacity: 1;
+  }
+
+  /* 模型下拉的行与「云端」标签由 JS 动态创建，必须全局 */
+  .ai-shell .aw-model-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .ai-shell .aw-model-option:hover,
+  .ai-shell .aw-model-option[aria-selected="true"] {
+    background: var(--bg-3);
+  }
+  .ai-shell .aw-model-option[aria-selected="true"] {
+    color: var(--amber-2);
+  }
+  .ai-shell .aw-model-option-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ai-shell .aw-cloud {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border: 1px solid color-mix(in srgb, var(--amber) 48%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--amber) 10%, transparent);
+    color: var(--amber-2);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1.5;
+    letter-spacing: 0.04em;
+  }
+  .ai-shell .aw-model-menu[hidden] {
+    display: none;
   }
 </style>
 
