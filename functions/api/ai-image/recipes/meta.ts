@@ -28,7 +28,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         `SELECT r.tested_provider AS id, MAX(p.name) AS name,
                 COUNT(*) AS n
          FROM image_recipe r
-         LEFT JOIN image_provider p ON p.id = r.tested_provider
+         INNER JOIN image_provider p
+           ON p.id = r.tested_provider AND p.deleted_at IS NULL
          WHERE r.status = 'published' AND r.tested_provider IS NOT NULL
            AND r.tested_provider != ''
          GROUP BY r.tested_provider

@@ -5,8 +5,11 @@ import {
   ImageServiceError,
 } from "../../../src/lib/image-service";
 import { isSupportedImageAdapter } from "../../../src/lib/image-settings";
-import { providerSupportsInitImage } from "../../../src/lib/image-providers";
-import { buildAnnotationEditPrompt } from "../../../src/lib/image-edit";
+import { providerSupportsInitImage, providerPrefersEnglish } from "../../../src/lib/image-providers";
+import {
+  buildAnnotationEditPrompt,
+  buildAnnotationEditPromptEn,
+} from "../../../src/lib/image-edit";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -131,7 +134,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (!providerSupportsInitImage(provider.adapter)) {
     return json(
       {
-        error: "当前模型不支持图生图，请换用支持参考图的模型（如火山方舟 Seedream）。",
+        error: "当前模型不支持图生图，请换用支持参考图的模型（如 GPT Image / Seedream）。",
         code: "bad_model",
       },
       400,
@@ -142,10 +145,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     body.quality === "hd" || (body.quality === undefined && source.quality === "hd")
       ? "hd"
       : "standard";
-  const composedPrompt = buildAnnotationEditPrompt({
-    request: prompt.slice(0, 600),
-    annotationTexts,
-  });
+  const english = providerPrefersEnglish(provider.adapter);
+  const composedPrompt = english
+    ? buildAnnotationEditPromptEn({
+        request: prompt.slice(0, 600),
+        annotationTexts,
+      })
+    : buildAnnotationEditPrompt({
+        request: prompt.slice(0, 600),
+        annotationTexts,
+      });
 
   try {
     const result = await createAndRunImageJob(env, {
@@ -155,6 +164,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       providerId: model,
       prompt: prompt || "按标注修改画面",
       providerPrompt: composedPrompt,
+      englishPrompt: english ? composedPrompt : undefined,
       sourceJobId,
       editMode: "annotation",
       annotationText: annotationTexts.join("\n"),

@@ -419,7 +419,8 @@ tested_model     推荐/验证过的模型名
 `portrait | scene | layout | product | sheet | style | other`。
 
 精选内容的 `user_id` 统一为系统用户 `guest-image`，`job_id=NULL`，`image_key=''`，
-卡片与详情显示分类占位，不请求图片接口。初始 40 条在迁移 0048 内。
+卡片与详情显示分类占位，不请求图片接口。迁移 0048 曾写入 40 条种子，
+迁移 0049 已全部清空；当前广场只显示用户分享内容，结构保留，可直接再写 curated 行。
 
 `image_job` 新增：`source_job_id`、`edit_mode`、`annotation_text`、`composed_prompt`。
 
@@ -477,7 +478,9 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
 - 前端把「原图 + 红色标注」按内容包围盒合成 PNG（最大边 1600、白底），
   连同 `annotationTexts` 提交 `POST /api/ai-image/edit`；
 - 服务端校验来源任务归属、状态、feature、模型必须是 `image_provider` 中
-  启用且 `providerSupportsInitImage(adapter)` 为真（当前仅 `ark-images`）；
+  启用且 `providerSupportsInitImage(adapter)` 为真（当前为 `ark-images` 与 `openai-images`）；
+GPT 图像系走 `images/edits` multipart，提示词自动改用英文模板并吸附到
+1024/1536 三档尺寸；
 - 用 `buildAnnotationEditPrompt`（`src/lib/image-edit.ts`）拼最终提示词，
   通过 `createAndRunImageJob` 的 `providerPrompt` 下发，`initImage` 为合成图；
 - 计费/退款/历史/配方全部复用现有链路；结果自动放在原图右侧；
@@ -486,10 +489,11 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
 
 ### 10.8 部署顺序（本批）
 
-1. 远程 D1 执行 `migrations/0048_prompt_plaza.sql`（新增列 + 40 条精选）；
+1. 远程 D1 执行 `migrations/0048_prompt_plaza.sql`、`0049_remove_curated_seed.sql`
+   （0048 新增列并写 40 条，0049 清空精选）；
 2. 推送 `main` 部署 Pages（新增 Fabric 依赖，需重新构建）；
 3. 验证：
-   - `/api/ai-image/recipes/meta` 返回 40 条、7 个分类；
+   - `/api/ai-image/recipes/meta` 正常返回，模型筛选不出现「（已删除）」供应商；
    - `/recipes/` 筛选、详情、`?prompt=` 预填、模型降级提示；
    - `/canvas/` 刷新可恢复，导出 PNG；
    - 选一张 ark 生成的图做标注重绘，结果在右侧；

@@ -34,3 +34,33 @@ export function buildAnnotationEditPrompt(input: {
     .filter(Boolean)
     .join("\n");
 }
+
+/** 英文模板：GPT 图像系英文优先，避免「英文框」覆盖掉模板 */
+export function buildAnnotationEditPromptEn(input: {
+  request: string;
+  annotationTexts: string[];
+}): string {
+  const request = input.request.trim();
+  const texts = input.annotationTexts
+    .map((text) => text.trim())
+    .filter(Boolean)
+    .slice(0, 16);
+
+  return [
+    "Perform a local image edit. Do not redraw a different style of image.",
+    "Input image 1 is the main target. The red rectangles, brush strokes and text on it are annotations for locating the edit; do not draw them into the result.",
+    "Strictly preserve the main image's style, character identity, face, pose, composition, background, lighting, palette and aspect ratio.",
+    request
+      ? `User request: ${request}`
+      : "The user gave no extra text; use the annotated regions as the request.",
+    texts.length
+      ? `Apply these annotation texts in order: ${texts
+          .map((text, index) => `${index + 1}. ${text}`)
+          .join(" ")}`
+      : "",
+    "Only change the annotated or explicitly requested regions; keep everything else unchanged and do not add new subjects.",
+    "Output one clean image in the same style and composition. No comparison image, captions, arrows, borders or editor UI.",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}

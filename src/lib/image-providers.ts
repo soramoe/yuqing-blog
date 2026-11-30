@@ -113,6 +113,23 @@ const base64Bytes = (value: string) => {
   return bytes;
 };
 
+/** data URL → Blob，供 multipart 的 images/edits 使用 */
+const dataUrlBlob = (value: string) => {
+  const match = /^data:([^;,]+)[^,]*,(.*)$/s.exec(value);
+  if (!match) return new Blob([base64Bytes(value)], { type: "image/png" });
+  return new Blob([base64Bytes(match[2])], { type: match[1] || "image/png" });
+};
+
+/** generations 地址换成 edits；基础地址则补 /images/edits */
+const openAiEditsEndpoint = (baseUrl: string) => {
+  const clean = baseUrl.replace(/\/+$/, "");
+  if (/\/images\/generations$/.test(clean)) {
+    return clean.replace(/\/images\/generations$/, "/images/edits");
+  }
+  if (/\/images\/edits$/.test(clean)) return clean;
+  return `${clean}/images/edits`;
+};
+
 // 火山 Seedream 尺寸约束：总像素需在 [921600(1280x720), 8294400(2880x2880)] 区间内
 const seedreamSize = (width?: number, height?: number) => {
   const MIN = 921_600;
@@ -153,7 +170,7 @@ const imagesEndpoint = (baseUrl: string | undefined, fallbackBase: string) => {
 };
 
 // 支持参考图（img2img）的适配器；其余适配器会忽略参考图按纯文字生成
-const IMG2IMG_ADAPTERS = new Set(["ark-images"]);
+const IMG2IMG_ADAPTERS = new Set(["ark-images", "openai-images"]);
 export const providerSupportsInitImage = (adapter: string) =>
   IMG2IMG_ADAPTERS.has(adapter);
 
@@ -547,6 +564,10 @@ async function generateWithOpenAiImages(
     provider.baseUrl?.trim() ||
     env.IMAGE_SILICONFLOW_BASE_URL?.trim() ||
     "https://api.siliconflow.cn/v1";
+  // GPT 图像系走官方 edits 语义：multipart 上原图 + prompt，能真正保留主体
+  if (request.initImage) {
+    return generateWithOpenAiEdits(apiKey, baseUrl, provider, request);
+  }
   const endpoint = baseUrl.endsWith("/images/generations")
     ? baseUrl
     : `${baseUrl.replace(/\/+$/, "")}/images/generations`;
@@ -626,6 +647,89 @@ async function generateWithOpenAiImages(
     true,
   );
 }
+
+/**
+ * OpenAI 兼容的图片编辑（images/edits）。
+ * GPT 图像模型用它做图生图/标注重绘：multipart 上传原图，prompt 负责描述修改。
+ * 只有带 initImage 时才会走到这里。
+ */
+async function generateWithOpenAiEdits(
+  apiKey: string,
+  baseUrl: string,
+  provider: ImageProviderConfig,
+  request: ImageGenerationRequest,
+) {
+  const endpoint = openAiEditsEndpoint(baseUrl);
+  const fallbackSize = request.quality === "hd" ? 1536 : 1024;
+  const width = Math.max(256, Math.round(request.width ?? fallbackSize));
+  const height = Math.max(256, Math.round(request.height ?? fallbackSize));
+  // GPT 图像编辑只稳定接受三档尺寸，按朝向吸附，避免 4:5 之类被 400
+  const ratio = width / height;
+  const [editWidth, editHeight] =
+    ratio > 1.15 ? [1536, 1024] : ratio < 0.87 ? [1024, 1536] : [1024, 1024];
+  const form = new FormData();
+  form.append("model", provider.model);
+  form.append(
+    "prompt",
+    request.englishPrompt?.trim() || request.prompt,
+  );
+  form.append("image", dataUrlBlob(request.initImage ?? ""), "source.png");
+  form.append("n", "1");
+  form.append("size", `${editWidth}x${editHeight}`);
+  form.append("response_format", "b64_json");
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        Accept: "application/json",
+      },
+      body: form,
+    });
+  } catch {
+    throw new ImageProviderError(
+      controller.signal.aborted
+        ? "图片编辑服务响应超时。"
+        : "图片编辑服务暂时无法连接。",
+      controller.signal.aborted ? "timeout" : "provider-unavailable",
+      true,
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).slice(0, 160);
+    throw new ImageProviderError(
+      response.status === 429
+        ? "图片编辑请求过于频繁或额度不足。"
+        : `图片编辑返回 HTTP ${response.status}${detail ? `（${detail}）` : ""}。`,
+      response.status === 429
+        ? "rate-limited"
+        : response.status === 402
+          ? "quota-exhausted"
+          : "provider-unavailable",
+      response.status === 429 || response.status >= 500,
+    );
+  }
+  const payload = (await response.json().catch(() => null)) as {
+    data?: Array<{ url?: string; b64_json?: string }>;
+  } | null;
+  const item = payload?.data?.[0];
+  if (item?.b64_json) {
+    return normalizeBinary({ b64_json: item.b64_json }, editWidth, editHeight);
+  }
+  if (item?.url) {
+    const bytes = await fetchProviderImage(item.url);
+    return normalizeBinary(bytes, editWidth, editHeight);
+  }
+  throw new ImageProviderError("图片编辑没有返回图片。", "invalid-response", true);
+}
+
 
 // 火山方舟（豆包 Seedream）：原生中文无需翻译；支持参考图（image）；无负面词/seed/guidance 参数
 async function generateWithArk(
