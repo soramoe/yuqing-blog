@@ -1690,6 +1690,19 @@
   line-height: 1.7;
 }
 
+.account-recharge-note a,
+a.account-recharge-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.account-recharge-note a:hover,
+a.account-recharge-link:hover {
+  color: var(--color-text);
+}
+
 .account-recharge-tiers {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
