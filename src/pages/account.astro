@@ -99,6 +99,30 @@ import AuthLayout from "../components/AuthLayout.astro";
         aria-labelledby="account-tab-overview"
         data-account-panel="overview"
       >
+        <section class="account-wallet" aria-labelledby="account-wallet-title">
+          <div class="account-wallet-head">
+            <div>
+              <p class="eyebrow">WALLET</p>
+              <h2 id="account-wallet-title">我的钱包</h2>
+            </div>
+            <button
+              class="auth-button auth-button-secondary"
+              type="button"
+              data-wallet-recharge
+            >
+              充值
+            </button>
+          </div>
+          <div class="account-wallet-balance">
+            <strong data-wallet-balance>—</strong>
+            <span>积分余额</span>
+          </div>
+          <div class="account-wallet-meta">
+            <span>累计获得 <b data-wallet-earned>—</b></span>
+            <span>连续签到 <b data-wallet-streak>—</b> 天</span>
+          </div>
+        </section>
+
         <dl class="account-meta">
           <div>
             <dt>用户 UID</dt>
@@ -125,6 +149,24 @@ import AuthLayout from "../components/AuthLayout.astro";
           登录方式决定评论身份；绑定 GitHub 或已验证邮箱后，可获得对应奖励。
         </p>
       </section>
+
+      <dialog class="account-recharge-dialog" data-recharge-dialog>
+        <div class="account-recharge-head">
+          <h2>选择充值档位</h2>
+          <button
+            class="account-recharge-close"
+            type="button"
+            aria-label="关闭"
+            data-recharge-close
+          >
+            ×
+          </button>
+        </div>
+        <p class="account-recharge-note">
+          档位文字与跳转链接可在配置文件中自定义。付款在第三方站点完成，本站不直接收款。
+        </p>
+        <div class="account-recharge-tiers" data-recharge-tiers></div>
+      </dialog>
 
       <section
         class="account-panel account-gallery-panel"
@@ -429,6 +471,7 @@ import AuthLayout from "../components/AuthLayout.astro";
 
 <script>
   import { authClient } from "../lib/auth-client";
+  import { RECHARGE_TIERS } from "../data/recharge-tiers";
   import type {
     GalleryUploadStatus,
     OwnedGalleryItem,
@@ -442,6 +485,13 @@ import AuthLayout from "../components/AuthLayout.astro";
   const email = document.querySelector<HTMLElement>("[data-account-email]");
   const created = document.querySelector<HTMLElement>("[data-account-created]");
   const uidEl = document.querySelector<HTMLElement>("[data-account-uid]");
+  const walletBalance = document.querySelector<HTMLElement>("[data-wallet-balance]");
+  const walletEarned = document.querySelector<HTMLElement>("[data-wallet-earned]");
+  const walletStreak = document.querySelector<HTMLElement>("[data-wallet-streak]");
+  const walletRecharge = document.querySelector<HTMLButtonElement>("[data-wallet-recharge]");
+  const rechargeDialog = document.querySelector<HTMLDialogElement>("[data-recharge-dialog]");
+  const rechargeClose = document.querySelector<HTMLButtonElement>("[data-recharge-close]");
+  const rechargeTiers = document.querySelector<HTMLElement>("[data-recharge-tiers]");
   const status = document.querySelector<HTMLElement>("[data-account-status]");
   const signOut = document.querySelector<HTMLButtonElement>("[data-sign-out]");
   const adminTab = document.querySelector<HTMLButtonElement>(
@@ -1583,6 +1633,74 @@ import AuthLayout from "../components/AuthLayout.astro";
     }
   });
 
+  /** 只放行 http(s)，避免配置写错时把危险协议塞进链接 */
+  const safeRechargeUrl = (raw: string): string | null => {
+    const value = raw.trim();
+    if (!value) return null;
+    try {
+      const parsed = new URL(value);
+      return parsed.protocol === "https:" || parsed.protocol === "http:"
+        ? parsed.href
+        : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const renderRechargeTiers = () => {
+    if (!rechargeTiers) return;
+    rechargeTiers.replaceChildren();
+    for (const tier of RECHARGE_TIERS) {
+      const url = safeRechargeUrl(tier.url);
+      const item = url
+        ? document.createElement("a")
+        : document.createElement("span");
+      item.className = "account-recharge-tier";
+      item.textContent = tier.label;
+      if (url && item instanceof HTMLAnchorElement) {
+        item.href = url;
+        item.target = "_blank";
+        item.rel = "noopener noreferrer";
+      } else {
+        item.classList.add("is-disabled");
+        item.title = "该档位尚未配置跳转链接";
+      }
+      rechargeTiers.append(item);
+    }
+  };
+
+  let walletLoaded = false;
+  const loadWallet = async () => {
+    try {
+      const response = await fetch("/api/points", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as {
+        balance?: number;
+        totalEarned?: number;
+        streak?: number;
+      };
+      if (walletBalance) walletBalance.textContent = String(data.balance ?? 0);
+      if (walletEarned) walletEarned.textContent = String(data.totalEarned ?? 0);
+      if (walletStreak) walletStreak.textContent = String(data.streak ?? 0);
+    } catch {
+      if (walletBalance) walletBalance.textContent = "—";
+      if (walletEarned) walletEarned.textContent = "—";
+      if (walletStreak) walletStreak.textContent = "—";
+    }
+  };
+
+  walletRecharge?.addEventListener("click", () => {
+    if (rechargeDialog && !rechargeDialog.open) rechargeDialog.showModal();
+  });
+  rechargeClose?.addEventListener("click", () => rechargeDialog?.close());
+  rechargeDialog?.addEventListener("click", (event) => {
+    if (event.target === rechargeDialog) rechargeDialog.close();
+  });
+  renderRechargeTiers();
+
   const accountTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>("[data-account-tab]"),
   );
@@ -1603,6 +1721,10 @@ import AuthLayout from "../components/AuthLayout.astro";
     if (name === "relay" && !relayLoaded) {
       relayLoaded = true;
       void loadRelayUsage();
+    }
+    if (name === "overview" && !walletLoaded) {
+      walletLoaded = true;
+      void loadWallet();
     }
   };
 
