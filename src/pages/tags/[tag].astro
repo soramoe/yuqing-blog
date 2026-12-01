@@ -2,6 +2,7 @@
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import PostCard from "../../components/PostCard.astro";
 import { getPublishedPosts, type BlogPost } from "../../lib/blog";
+import { SITE } from "../../site.config";
 
 export async function getStaticPaths() {
   const posts = await getPublishedPosts();
@@ -26,7 +27,8 @@ const { tag, posts } = Astro.props;
 
 <BaseLayout
   title={`#${tag}`}
-  description={`标签 #${tag} 下的全部文章。`}
+  seoTitle={`#${tag} 标签下的文章 · ${SITE.name}`}
+  description={`${SITE.name}里带「${tag}」标签的 ${posts.length} 篇文章${posts[0] ? `，最新一篇：${posts[0].data.title}` : ""}。`}
   schemaType="CollectionPage"
   bodyClass="page-blog"
 >

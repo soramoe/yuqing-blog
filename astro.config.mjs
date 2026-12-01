@@ -63,6 +63,7 @@ const SITEMAP_EXCLUDE = [
   /^\/shop(\/|$)/,
   /^\/upload(\/|$)/,
   /^\/ai-image(\/|$)/,
+  /^\/canvas(\/|$)/,
   /^\/relay(\/|$)/,
   /^\/stories\/(community|read)(\/|$)/,
   /^\/404(\/|$)/,
