@@ -16,7 +16,7 @@ packageCount: 1879
 sha256: "E28BACBF6C845526DE746AD49707D8119AF6795BABB40641C9799AD1BAC0089E"
 downloadUrl: "https://github.com/soramoe/yq-bot/releases/download/v1.0.8/yuqing-bot-1.0.8.zip"
 releaseUrl: "https://github.com/soramoe/yq-bot/releases/tag/v1.0.8"
-manualUrl: "https://xhz6.com/blog/yuqing-livebot-manual-1-0-5/"
+manualUrl: "https://xhz6.com/blog/yuqing-livebot-manual-1-0-8/"
 repoUrl: "https://github.com/soramoe/yq-bot"
 licenseUrl: "https://github.com/soramoe/yq-bot/blob/main/docs/licensing.md"
 feedbackGroup: "1092065806"

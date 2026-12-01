@@ -2,7 +2,7 @@ import { defineConfig } from "astro/config";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, normalize, extname } from "node:path";
 
 // 站点是全静态的，functions/ 由 Cloudflare Pages 单独编译。
@@ -68,6 +68,28 @@ const SITEMAP_EXCLUDE = [
   /^\/stories\/(community|read)(\/|$)/,
   /^\/404(\/|$)/,
 ];
+
+// 只挂着一篇文章的标签页，内容和那篇文章本身重复，属于典型薄页：
+// 页面留着（人点得到），但标 noindex、也不写进 sitemap。
+// 这层统计只能在构建配置里做（astro:content 在配置阶段拿不到），
+// 所以直接读 content 目录的 frontmatter；本站 tags 只有 `tags: ["a", "b"]` 一种写法。
+const tagPostCounts = new Map();
+for (const file of readdirSync("src/content/blog")) {
+  if (!/\.mdx?$/.test(file)) continue;
+  const match = readFileSync(join("src/content/blog", file), "utf8").match(
+    /^tags:\s*\[(.*?)\]/m,
+  );
+  if (!match) continue;
+  for (const raw of match[1].split(",")) {
+    const tag = raw.trim().replace(/^["']|["']$/g, "");
+    if (tag) tagPostCounts.set(tag, (tagPostCounts.get(tag) ?? 0) + 1);
+  }
+}
+const THIN_TAG_PATHS = new Set(
+  [...tagPostCounts]
+    .filter(([, count]) => count < 2)
+    .map(([tag]) => `/tags/${encodeURIComponent(tag)}/`),
+);
 
 // 代码块主题跟随站点色板（夜航）。此前走 Shiki 默认 github-dark，
 // 构建产物里写死内联 background-color:#24292e，样式表覆盖不掉。
@@ -208,6 +230,7 @@ export default defineConfig({
     sitemap({
       filter: (page) => {
         const { pathname } = new URL(page);
+        if (THIN_TAG_PATHS.has(pathname)) return false;
         return !SITEMAP_EXCLUDE.some((rule) => rule.test(pathname));
       },
     }),

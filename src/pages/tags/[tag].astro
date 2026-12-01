@@ -30,6 +30,7 @@ const { tag, posts } = Astro.props;
   seoTitle={`#${tag} 标签下的文章 · ${SITE.name}`}
   description={`${SITE.name}里带「${tag}」标签的 ${posts.length} 篇文章${posts[0] ? `，最新一篇：${posts[0].data.title}` : ""}。`}
   schemaType="CollectionPage"
+  noindex={posts.length < 2}
   bodyClass="page-blog"
 >
   <div class="blog-page">

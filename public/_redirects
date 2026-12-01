@@ -2,3 +2,5 @@
 /gallery/:file /gallery/ 302
 /covers/:file /gallery/ 302
 /media/optimized/:section/:file /gallery/ 302
+/blog/yuqing-livebot-manual-1-0-5/ /blog/yuqing-livebot-manual-1-0-8/ 301
+/blog/yuqing-livebot-manual-1-0-5 /blog/yuqing-livebot-manual-1-0-8/ 301

@@ -1,3 +1,9 @@
+# 注意：线上这份文件前面会被 Cloudflare 的「托管 robots.txt」再拼一段，
+# 里面有大批 User-agent + Disallow: /（AI 训练爬虫、部分中文爬虫）。
+# 那是 Cloudflare 面板里的设置（AI Crawl Control / Bot Management），
+# 改这里没用；要放开某个爬虫，只能去面板关掉托管段。
+# 下面这段是站点自己的规则，与上面那段合并生效。
+
 User-agent: *
 Allow: /
 Disallow: /admin/
