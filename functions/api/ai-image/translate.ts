@@ -6,6 +6,7 @@ import {
   type PromptStyle,
 } from "../../../src/lib/prompt-translate";
 import { chinaDateKey } from "../../../src/lib/points";
+import { MAX_PROMPT_CHARS } from "../../../src/lib/image-limits";
 
 /** 每用户每天的翻译次数上限（跨实例、落 D1） */
 const DAILY_TRANSLATE_LIMIT = 200;
@@ -72,7 +73,9 @@ export const onRequestPost: PagesFunction<Env> = async ({
       ? (payload as Record<string, unknown>)
       : {};
   const prompt =
-    typeof input.prompt === "string" ? input.prompt.trim().slice(0, 800) : "";
+    typeof input.prompt === "string"
+      ? input.prompt.trim().slice(0, MAX_PROMPT_CHARS)
+      : "";
   if (prompt.length < 6) {
     return json({ error: "提示词至少 6 个字。" }, 400);
   }

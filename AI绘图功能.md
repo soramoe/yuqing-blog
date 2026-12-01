@@ -131,7 +131,7 @@ POST /api/ai-image/generate
 {
   "requestId": "<crypto.randomUUID()>",
   "model": "<image_provider.id>",
-  "prompt": "中文或英文提示词，6~800 字",
+  "prompt": "中文或英文提示词，6~2000 字",
   "english_prompt": "可选，英文框内容优先",
   "quality": "standard | hd",
   "aspectRatio": "1:1|4:5|16:9|9:16|4:3|3:4|21:9|auto",
@@ -180,6 +180,18 @@ POST /api/ai-image/generate
 由 `applyReferencePrompt`（`src/lib/image-providers.ts`）替换成对应语言的指代并
 补一行「图1=第1张参考图」式说明；没有 `@` 记号且只有 1 张时保持原文不变。
 只有槽位字段 `init_images` 会触发替换，标注重绘的 `init_image` 模板原样发送。
+
+负面提示词是**内置**的：`src/lib/image-limits.ts` 的 `BUILTIN_NEGATIVE_PROMPT`
+在 `createAndRunImageJob` 里与调用方追加的词合并后写入 `image_job.negative_prompt`，
+调用方只能追加不能覆盖。分发规则：
+
+- 有 `negative_prompt` 参数的路径原文发送：`dashscope-images`、`workers-ai`，
+  以及 `openai-images` 文生图分支里的 SD 系模型；
+- 没有该参数的路径（GPT `images/edits`、GPT 文生图、方舟 Seedream、智谱 GLM）
+  由 `appendAvoidClause` 拼成 `Avoid: …` / `避免：…` 从句加到提示词末尾；
+  GLM 的 1000 字上限内负面从句最多占 300 字。
+
+提示词与负面词上限常量都在 `src/lib/image-limits.ts`，页面、接口、翻译/改写共用。
 ark 把参考图按槽位顺序作为 `image: Base64[]` 发送；openai 适配器走
 `images/edits` multipart，单张用 `image`、多张用重复的 `image[]`。
 
@@ -282,7 +294,7 @@ ark 把参考图按槽位顺序作为 `image: Base64[]` 发送；openai 适配�
 ### 4.6 边界与限制
 
 - 单账号最多 60 条非删除配方；单张图只能分享一次（删除后可重发）。
-- 标题 ≤60 字，说明 ≤300 字，提示词快照 ≤800 字，英文 ≤1200 字。
+- 标题 ≤60 字，说明 ≤300 字，提示词快照 ≤2000 字，英文 ≤2000 字。
 - 图片副本上限 20MB（生成图通常远小于此）。
 - 不校验内容安全：配方内容就是用户自己的提示词与生成图，展示走用户主动发布。
 - `status='hidden'` 已预留，但当前没有任何入口会写它；站长如需下架，可直接改库
@@ -376,6 +388,10 @@ npx wrangler pages functions build --outdir .wrangler/fnbuild   # Functions 编�
     （`src/lib/image-providers.ts`），否则会按「不支持」忽略参考图。
 12. **翻译/改写要保号**：`@图1`、`@图2` 是给服务端用的编号，翻译与按模型改写
     的 system prompt 已要求原样保留；改提示词模板时别删这两条。
+13. **提示词长度上限只有一份**：`src/lib/image-limits.ts` 的 `MAX_PROMPT_CHARS` /
+    `MAX_ENGLISH_PROMPT_CHARS` / `MAX_NEGATIVE_PROMPT_CHARS`。页面 `maxlength`、
+    接口 `safeText`、翻译/改写入参、配方快照都从这里取或对齐，改上限只改这一处；
+    别在任何端点里再写死 800/1200。
 
 ---
 

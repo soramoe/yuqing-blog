@@ -26,6 +26,11 @@ import {
   readFreeTrialStatus,
   type FreeTrialStatus,
 } from "../../../src/lib/free-trial";
+import {
+  MAX_ENGLISH_PROMPT_CHARS,
+  MAX_NEGATIVE_PROMPT_CHARS,
+  MAX_PROMPT_CHARS,
+} from "../../../src/lib/image-limits";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -207,10 +212,13 @@ export const onRequestPost: PagesFunction<Env> = async ({
       : {};
 
   const requestId = safeText(input.requestId, 80);
-  const prompt = safeText(input.prompt, 800);
-  const negativePrompt = safeText(input.negative_prompt, 500);
+  const prompt = safeText(input.prompt, MAX_PROMPT_CHARS);
+  const negativePrompt = safeText(
+    input.negative_prompt,
+    MAX_NEGATIVE_PROMPT_CHARS,
+  );
   // 前端翻译好的英文提示词；字段名与页面提交保持一致（历史坑：漏加白名单会静默失效）
-  const englishPrompt = safeText(input.english_prompt, 2000);
+  const englishPrompt = safeText(input.english_prompt, MAX_ENGLISH_PROMPT_CHARS);
   const quality = input.quality === "hd" ? "hd" : "standard";
   // 与 image-service 共用同一份比例白名单（含 auto：不传宽高，走模型默认）
   const ratio = isImageAspectRatio(input.aspectRatio)

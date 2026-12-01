@@ -120,13 +120,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             <section class="aw-block">
               <div class="aw-block-head">
                 <span>提示词</span>
-                <span class="aw-counter">中文直出 · 上限 800 字</span>
+                <span class="aw-counter">中文直出 · 上限 2000 字</span>
               </div>
               <label class="ai-field">
                 <textarea
                   id="prompt"
                   rows="4"
-                  maxlength="800"
+                  maxlength="2000"
                   required
                   placeholder="描述你想生成或修改的画面；上传参考图后可用 @图1、@图2 指定引用哪一张。"></textarea>
               </label>
@@ -147,7 +147,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                   <textarea
                     id="english-prompt"
                     rows="3"
-                    maxlength="1200"
+                    maxlength="2000"
                     placeholder="翻译结果会出现在这里，可直接修改"></textarea>
                   <div class="ai-translate-foot">
                     <span id="translate-meta" class="ai-translate-meta"></span>
@@ -1833,6 +1833,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 <script>
   import { uploadImageUrlToGallery } from "../lib/gallery-upload-client";
+  import {
+    MAX_ENGLISH_PROMPT_CHARS,
+    MAX_PROMPT_CHARS,
+  } from "../lib/image-limits";
 
   interface ModelInfo {
     id: string;
@@ -2616,7 +2620,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         showTranslateHint(payload.error ?? "改写失败，可直接用原文生成。");
         return;
       }
-      promptInput.value = payload.prompt.slice(0, 800);
+      promptInput.value = payload.prompt.slice(0, MAX_PROMPT_CHARS);
       updateSendLang();
       showTranslateHint("已按当前模型改写，可继续手动调整。");
     } catch {
@@ -2974,9 +2978,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const item = payload.item;
       if (!item) return;
       activeRecipeId = item.id;
-      promptInput.value = (item.prompt ?? "").slice(0, 800);
+      promptInput.value = (item.prompt ?? "").slice(0, MAX_PROMPT_CHARS);
       if (item.englishPrompt) {
-        englishInput.value = item.englishPrompt.slice(0, 1200);
+        englishInput.value = item.englishPrompt.slice(
+          0,
+          MAX_ENGLISH_PROMPT_CHARS,
+        );
         englishEdited = true;
         translatedSource = null;
         translatePanel.hidden = false;

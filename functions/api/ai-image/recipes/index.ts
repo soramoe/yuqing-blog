@@ -18,6 +18,7 @@ import {
   type RecipeSource,
   type RecipeStatus,
 } from "../../../../src/lib/image-recipe";
+import { MAX_ENGLISH_PROMPT_CHARS } from "../../../../src/lib/image-limits";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -289,7 +290,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         title,
         description,
         job.prompt.slice(0, RECIPE_PROMPT_MAX),
-        job.englishPrompt ? job.englishPrompt.slice(0, 1200) : null,
+        job.englishPrompt
+          ? job.englishPrompt.slice(0, MAX_ENGLISH_PROMPT_CHARS)
+          : null,
         job.negativePrompt ?? "",
         job.providerId,
         job.providerName ?? "",

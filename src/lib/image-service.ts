@@ -8,6 +8,7 @@ import {
   type ImageQuality,
 } from "./image-settings";
 import { providerPrefersEnglish } from "./image-providers";
+import { mergeNegativePrompt, MAX_ENGLISH_PROMPT_CHARS } from "./image-limits";
 import { hasCjk, translateImagePrompt } from "./prompt-translate";
 import {
   routeImageGeneration,
@@ -354,8 +355,10 @@ export async function createAndRunImageJob(
     throw new ImageServiceError("章节生图缺少章节标识。", 400);
   }
   const prompt = input.prompt.trim().slice(0, 3000);
-  let englishPrompt = input.englishPrompt?.trim().slice(0, 2000) || null;
-  const negativePrompt = (input.negativePrompt ?? "").trim().slice(0, 1000);
+  let englishPrompt =
+    input.englishPrompt?.trim().slice(0, MAX_ENGLISH_PROMPT_CHARS) || null;
+  // 内置负面词总是带上，调用方只能追加，不能覆盖
+  const negativePrompt = mergeNegativePrompt(input.negativePrompt);
   if (prompt.length < 6) {
     throw new ImageServiceError("图片描述过短。", 400);
   }
@@ -503,7 +506,7 @@ export async function createAndRunImageJob(
         );
     if (needsEnglish) {
       const translation = await translateImagePrompt(env, prompt, {
-        timeoutMs: 8_000,
+        timeoutMs: 15_000,
       });
       if (translation.english) englishPrompt = translation.english;
     }

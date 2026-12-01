@@ -1,4 +1,5 @@
 import type { ImageProviderEnv } from "./image-providers";
+import { MAX_ENGLISH_PROMPT_CHARS, MAX_PROMPT_CHARS } from "./image-limits";
 
 // 只处理含中文的提示词；纯英文/日文原样放行，避免多一次模型往返
 const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
@@ -71,7 +72,7 @@ async function runExternalModel(
           { role: "user", content: text },
         ],
         temperature: 0.2,
-        max_tokens: 800,
+        max_tokens: MAX_OUTPUT_TOKENS,
       }),
     });
     if (!response.ok) throw new Error(`external-${response.status}`);
@@ -88,7 +89,9 @@ async function runExternalModel(
 // 8B 反而更差（把"水墨"翻成 watercolor、给真人加 anthropomorphic），已从降级链移除。
 const PRIMARY_MODEL = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const FALLBACK_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-const MAX_INPUT_CHARS = 800;
+const MAX_INPUT_CHARS = MAX_PROMPT_CHARS;
+// 2000 字原文翻成英文会明显变长，输出预算跟着放宽
+const MAX_OUTPUT_TOKENS = 2048;
 
 // GPT / Seedream / GLM 这类指令型模型吃自然语言，SD 系才吃关键词；
 // 默认自然语言，需要时可以显式切到 keywords。
@@ -126,7 +129,7 @@ const cleanPrompt = (value: string) =>
     .replace(/^["'`\s]+|["'`\s]+$/g, "")
     .replace(/\s*\n+\s*/g, " ")
     .replace(/\s{2,}/g, " ")
-    .slice(0, 1200);
+    .slice(0, MAX_ENGLISH_PROMPT_CHARS);
 
 const withNegationRequest = /(不要|不能|不可|避免|禁止|没有|不带|不含|别出现|去掉|去除|排除|无[\u4e00-\u9fff])/;
 
@@ -175,7 +178,7 @@ async function runWorkersAi(
         { role: "system", content: system },
         { role: "user", content: text },
       ],
-      max_tokens: 700,
+      max_tokens: MAX_OUTPUT_TOKENS,
       temperature: 0.25,
     }),
     timeoutMs,
@@ -228,7 +231,7 @@ export async function translateImagePrompt(
     };
   }
   const style: PromptStyle = options.style === "keywords" ? "keywords" : "natural";
-  const budget = options.timeoutMs ?? 12_000;
+  const budget = options.timeoutMs ?? 18_000;
   const deadline = started + budget;
   const system = SYSTEM_PROMPTS[style];
 
@@ -241,7 +244,7 @@ export async function translateImagePrompt(
         external,
         system,
         input,
-        Math.min(6_000, Math.max(2_000, budget - 3_000)),
+        Math.min(12_000, Math.max(4_000, budget - 3_000)),
       );
       if (english && /[a-z]{3}/i.test(english)) {
         return {
@@ -365,11 +368,11 @@ export async function adaptImagePrompt(
   options: { timeoutMs?: number } = {},
 ): Promise<PromptAdaptResult> {
   const started = Date.now();
-  const input = text.trim().slice(0, 1200);
+  const input = text.trim().slice(0, MAX_INPUT_CHARS);
   if (!input) {
     return { prompt: "", engine: "none", reason: "empty-input", elapsedMs: 0 };
   }
-  const budget = options.timeoutMs ?? 10_000;
+  const budget = options.timeoutMs ?? 15_000;
   const deadline = started + budget;
   const system = ADAPT_SYSTEM_PROMPTS[adapterFamily(adapter)];
 
@@ -380,11 +383,11 @@ export async function adaptImagePrompt(
         external,
         system,
         input,
-        Math.min(6_000, Math.max(2_000, budget - 2_500)),
+        Math.min(12_000, Math.max(4_000, budget - 2_500)),
       );
       if (output && output.replace(/\s/g, "").length >= 8) {
         return {
-          prompt: output.slice(0, 1200),
+          prompt: output.slice(0, MAX_ENGLISH_PROMPT_CHARS),
           engine: "external-llm",
           elapsedMs: Date.now() - started,
         };
@@ -415,7 +418,7 @@ export async function adaptImagePrompt(
       // 至少要有 3 个有效字符，避免模型返回空串或乱码
       if (output && output.replace(/\s/g, "").length >= 8) {
         return {
-          prompt: output.slice(0, 1200),
+          prompt: output.slice(0, MAX_ENGLISH_PROMPT_CHARS),
           engine: attempt.engine,
           elapsedMs: Date.now() - started,
         };

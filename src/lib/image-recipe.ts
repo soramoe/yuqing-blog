@@ -9,10 +9,12 @@
  * 用户内容 author_name 为空，展示 user.name。
  */
 
+import { MAX_PROMPT_CHARS } from "./image-limits";
+
 export const RECIPE_IMAGE_PREFIX = "ai/recipes/";
 export const RECIPE_TITLE_MAX = 60;
 export const RECIPE_DESCRIPTION_MAX = 300;
-export const RECIPE_PROMPT_MAX = 800;
+export const RECIPE_PROMPT_MAX = MAX_PROMPT_CHARS;
 export const RECIPE_PAGE_SIZE = 24;
 /** 单个账号最多保留多少条公开配方，防止刷库 */
 export const RECIPE_USER_LIMIT = 60;

@@ -3,6 +3,7 @@ import { createAuth } from "../../../src/lib/auth";
 import { getImageSettings } from "../../../src/lib/image-settings";
 import { adaptImagePrompt } from "../../../src/lib/prompt-translate";
 import { chinaDateKey } from "../../../src/lib/points";
+import { MAX_PROMPT_CHARS } from "../../../src/lib/image-limits";
 
 /** 每用户每天的改写次数上限（与翻译分开计数，落同一张表） */
 const DAILY_ADAPT_LIMIT = 100;
@@ -64,7 +65,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ? (payload as Record<string, unknown>)
       : {};
   const prompt =
-    typeof input.prompt === "string" ? input.prompt.trim().slice(0, 1200) : "";
+    typeof input.prompt === "string"
+      ? input.prompt.trim().slice(0, MAX_PROMPT_CHARS)
+      : "";
   const providerId =
     typeof input.model === "string" ? input.model.trim().slice(0, 80) : "";
   if (prompt.length < 6) return json({ error: "提示词至少 6 个字。" }, 400);

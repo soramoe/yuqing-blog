@@ -224,6 +224,28 @@ export const attachedInitImages = (
 const REFERENCE_TOKEN = /@?\s*(?:图|image)\s*([12])(?![0-9])/gi;
 
 /**
+ * 没有 negative_prompt 参数的适配器（GPT images/edits、Seedream、GLM）
+ * 把负面词作为「避免」从句拼到提示词末尾。
+ * 给了 maxChars 时优先保留用户正文，从句过长也只截从句之前的内容。
+ */
+export function appendAvoidClause(
+  prompt: string,
+  negative: string,
+  lang: "zh" | "en",
+  maxChars?: number,
+): string {
+  const neg = negative.trim();
+  if (!neg) return prompt;
+  const clause = lang === "en" ? `\nAvoid: ${neg}` : `\n避免：${neg}`;
+  if (!maxChars || prompt.length + clause.length <= maxChars) {
+    return `${prompt}${clause}`;
+  }
+  const room = Math.max(0, maxChars - clause.length);
+  return `${prompt.slice(0, room)}${clause}`.slice(0, maxChars);
+}
+
+
+/**
  * 把提示词里的 `@图N`（也接受翻译后丢了 @ 的 `图N` / `image N`）换成模型能对应的
  * 指代（中文「图N」/ 英文「image N」），并补一行编号说明，避免多张参考图时模型分不清主次。
  * - 没有任何参考图：原样返回；
@@ -659,6 +681,11 @@ async function generateWithOpenAiImages(
     : `${baseUrl.replace(/\/+$/, "")}/images/generations`;
   // 比例选「自动」时没有宽高，按清晰度补默认值，否则 2K 会静默退回 1024
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
+  const english = request.englishPrompt?.trim();
+  const promptText = english || request.prompt;
+  // GPT 图像系没有 negative_prompt 参数，负面词改成提示词里的避免从句；
+  // SD 系中转（SiliconFlow 等）仍走原生 negative_prompt
+  const supportsNegativeParam = !/gpt|dall-e/i.test(provider.model);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
   let response: Response;
@@ -675,8 +702,16 @@ async function generateWithOpenAiImages(
       body: JSON.stringify({
         model: provider.model,
         // 英文优先的适配器（含将来的 GPT 图像模型）：有译文就用译文，没有就回退原文
-        prompt: request.englishPrompt?.trim() || request.prompt,
-        negative_prompt: request.negativePrompt || undefined,
+        prompt: supportsNegativeParam
+          ? promptText
+          : appendAvoidClause(
+              promptText,
+              request.negativePrompt,
+              english ? "en" : "zh",
+            ),
+        negative_prompt: supportsNegativeParam
+          ? request.negativePrompt || undefined
+          : undefined,
         image_size: `${request.width ?? fallbackSize}x${request.height ?? fallbackSize}`,
         batch_size: 1,
         num_inference_steps: request.quality === "hd" ? 35 : 20,
@@ -747,14 +782,19 @@ async function generateWithOpenAiEdits(
     ratio > 1.15 ? [1536, 1024] : ratio < 0.87 ? [1024, 1536] : [1024, 1024];
   const english = request.englishPrompt?.trim();
   const promptText = english || request.prompt;
+  const resolvedPrompt = request.initImages
+    ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
+    : promptText;
   const form = new FormData();
   form.append("model", provider.model);
   form.append(
     "prompt",
-    // 只有生图页的槽位式参考图才处理 @图N；标注重绘走 initImage，模板原样发送
-    request.initImages
-      ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
-      : promptText,
+    // GPT 图像编辑没有 negative_prompt 参数，负面词拼进提示词末尾
+    appendAvoidClause(
+      resolvedPrompt,
+      request.negativePrompt,
+      english ? "en" : "zh",
+    ),
   );
   // 官方 multipart 约定：单张用 image，多张用 image[] 重复字段
   const imageField = attached.length > 1 ? "image[]" : "image";
@@ -872,6 +912,15 @@ async function generateWithArk(
   const attached = attachedInitImages(request);
   const english = request.englishPrompt?.trim();
   const promptText = english || request.prompt;
+  const resolvedPrompt = request.initImages
+    ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
+    : promptText;
+  // Seedream 没有 negative_prompt 参数，负面词拼成中文避免从句
+  const prompt = appendAvoidClause(
+    resolvedPrompt,
+    request.negativePrompt,
+    english ? "en" : "zh",
+  );
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -887,9 +936,7 @@ async function generateWithArk(
         model: provider.model,
         // Seedream 原生理解中文，默认发原文（比翻译更贴描述）；
         // 但用户在英文框里填了英文就按英文发——显式意图优先于默认策略
-        prompt: request.initImages
-          ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
-          : promptText,
+        prompt,
         // Seedream 5.x 支持参考图（Base64[]），按槽位顺序发全部已上传的图
         ...(attached.length
           ? { image: attached.map(stripDataUrl) }
@@ -986,6 +1033,14 @@ async function generateWithBigModel(
   );
   // auto 比例不传宽高：1K 用 1024²，2K 用 1536²
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
+  const english = request.englishPrompt?.trim();
+  // GLM-Image 原生中文；官方文档 prompt 上限 1000 字符，负面从句最多占 300 字
+  const prompt = appendAvoidClause(
+    english || request.prompt,
+    request.negativePrompt.slice(0, 300),
+    english ? "en" : "zh",
+    1000,
+  );
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -999,9 +1054,8 @@ async function generateWithBigModel(
       },
       body: JSON.stringify({
         model: provider.model,
-        // GLM-Image 原生中文；官方文档 prompt 上限 1000 字符。
-        // 英文框有内容则按英文发，长度同样截到 1000
-        prompt: (request.englishPrompt?.trim() || request.prompt).slice(0, 1000),
+        // GLM-Image 原生中文；英文框有内容则按英文发，长度截到 1000
+        prompt,
         size: glmSize(
           request.width ?? fallbackSize,
           request.height ?? fallbackSize,
