@@ -1,14 +1,17 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
-import { createAuth } from "../../../src/lib/auth";
+import {
+  decodeCursor,
+  encodeCursor,
+  loadUnreadSummary,
+} from "../../../src/lib/message";
+import {
+  json,
+  methodNotAllowed,
+  readJson,
+  requireUser,
+} from "../messages/_shared";
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
-  });
+const PAGE_SIZE = 30;
 
 interface NotificationRow {
   id: string;
@@ -20,40 +23,55 @@ interface NotificationRow {
   createdAt: number;
 }
 
-export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
-  const origin = request.headers.get("Origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return json({ error: "请求来源不受信任。" }, 403);
+const list: PagesFunction<Env> = async ({ request, env }) => {
+  const gate = await requireUser(request, env);
+  if ("response" in gate) return gate.response;
+
+  const url = new URL(request.url);
+  const unreadOnly = url.searchParams.get("filter") === "unread";
+  const type = (url.searchParams.get("type") ?? "").trim().slice(0, 30);
+  const cursor = decodeCursor(url.searchParams.get("cursor"));
+
+  const where = ["user_id = ?"];
+  const bindings: (string | number)[] = [gate.userId];
+  if (unreadOnly) where.push("read_at IS NULL");
+  if (type === "alert") {
+    where.push("type IN ('warning', 'error')");
+  } else if (type) {
+    where.push("type = ?");
+    bindings.push(type);
   }
-  const auth = createAuth(env, new URL(request.url));
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return json({ error: "请先登录。", code: "auth" }, 401);
+  if (cursor) {
+    where.push("(created_at < ? OR (created_at = ? AND id < ?))");
+    bindings.push(cursor.createdAt, cursor.createdAt, cursor.id);
   }
 
-  const [items, unread] = await Promise.all([
-    env.DB.prepare(
-      `SELECT id, type, title, body, link,
-              read_at AS readAt, created_at AS createdAt
-       FROM notification
-       WHERE user_id = ?
-       ORDER BY created_at DESC
-       LIMIT 30`,
-    )
-      .bind(session.user.id)
-      .all<NotificationRow>(),
-    env.DB.prepare(
-      `SELECT COUNT(*) AS total
-       FROM notification
-       WHERE user_id = ? AND read_at IS NULL`,
-    )
-      .bind(session.user.id)
-      .first<{ total: number }>(),
-  ]);
+  const rows = await env.DB.prepare(
+    `SELECT id, type, title, body, link, read_at AS readAt, created_at AS createdAt
+     FROM notification
+     WHERE ${where.join(" AND ")}
+     ORDER BY created_at DESC, id DESC
+     LIMIT ${PAGE_SIZE + 1}`,
+  )
+    .bind(...bindings)
+    .all<NotificationRow>();
+
+  const items = rows.results ?? [];
+  const visible = items.slice(0, PAGE_SIZE);
+  const tail = visible[visible.length - 1];
+  const nextCursor =
+    items.length > PAGE_SIZE && tail
+      ? encodeCursor(Number(tail.createdAt), String(tail.id))
+      : null;
+
+  const summary = await loadUnreadSummary(env.DB, gate.userId);
 
   return json({
-    unread: Number(unread?.total ?? 0),
-    items: items.results.map((row) => ({
+    unread: summary.notices,
+    ticketUnread: summary.tickets,
+    total: summary.total,
+    nextCursor,
+    items: visible.map((row) => ({
       ...row,
       readAt: row.readAt ? Number(row.readAt) : null,
       createdAt: Number(row.createdAt),
@@ -61,40 +79,23 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   });
 };
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
-  const origin = request.headers.get("Origin");
-  if (origin && origin !== new URL(request.url).origin) {
-    return json({ error: "请求来源不受信任。" }, 403);
-  }
-  const auth = createAuth(env, new URL(request.url));
-  const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return json({ error: "请先登录。", code: "auth" }, 401);
-  }
+const markRead: PagesFunction<Env> = async ({ request, env }) => {
+  const gate = await requireUser(request, env);
+  if ("response" in gate) return gate.response;
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return json({ error: "参数格式无效。" }, 400);
-  }
-  const input =
-    payload && typeof payload === "object" && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>)
-      : {};
+  const input = await readJson(request);
   const now = Date.now();
 
-  if (input.all === true) {
+  if (input?.all === true) {
     await env.DB.prepare(
-      `UPDATE notification SET read_at = ?
-       WHERE user_id = ? AND read_at IS NULL`,
+      `UPDATE notification SET read_at = ? WHERE user_id = ? AND read_at IS NULL`,
     )
-      .bind(now, session.user.id)
+      .bind(now, gate.userId)
       .run();
     return json({ ok: true });
   }
 
-  const id = typeof input.id === "string" ? input.id : "";
+  const id = typeof input?.id === "string" ? input.id : "";
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(id)) {
     return json({ error: "通知标识无效。" }, 400);
   }
@@ -102,16 +103,42 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     `UPDATE notification SET read_at = ?
      WHERE id = ? AND user_id = ? AND read_at IS NULL`,
   )
-    .bind(now, id, session.user.id)
+    .bind(now, id, gate.userId)
     .run();
   return json({ ok: true });
 };
 
+/** 删除：`?id=` 删单条；`?scope=read` 清空已读。未读的一条都不会被误删。 */
+const remove: PagesFunction<Env> = async ({ request, env }) => {
+  const gate = await requireUser(request, env);
+  if ("response" in gate) return gate.response;
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("scope") === "read") {
+    const result = await env.DB.prepare(
+      `DELETE FROM notification WHERE user_id = ? AND read_at IS NOT NULL`,
+    )
+      .bind(gate.userId)
+      .run();
+    return json({ ok: true, deleted: Number(result.meta?.changes ?? 0) });
+  }
+
+  const id = (url.searchParams.get("id") ?? "").trim();
+  if (!/^[a-zA-Z0-9-]{8,80}$/.test(id)) {
+    return json({ error: "通知标识无效。" }, 400);
+  }
+  const result = await env.DB.prepare(
+    `DELETE FROM notification WHERE id = ? AND user_id = ?`,
+  )
+    .bind(id, gate.userId)
+    .run();
+  return json({ ok: true, deleted: Number(result.meta?.changes ?? 0) });
+};
+
 export const onRequest: PagesFunction<Env> = (context) => {
-  if (context.request.method === "GET") return onRequestGet(context);
-  if (context.request.method === "POST") return onRequestPost(context);
-  return new Response("Method Not Allowed", {
-    status: 405,
-    headers: { Allow: "GET, POST" },
-  });
+  const method = context.request.method;
+  if (method === "GET") return list(context);
+  if (method === "POST") return markRead(context);
+  if (method === "DELETE") return remove(context);
+  return methodNotAllowed("GET, POST, DELETE");
 };

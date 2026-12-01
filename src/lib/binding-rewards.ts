@@ -1,3 +1,5 @@
+import { notifyUser } from "./notify";
+
 export const BINDING_REWARD = 5;
 
 export type BindingKind = "email" | "github";
@@ -67,6 +69,18 @@ export async function awardBindingPoints(
           userId,
         ),
     ]);
+    await notifyUser(
+      db,
+      userId,
+      {
+        type: "success",
+        title: `绑定奖励 +${BINDING_REWARD} 积分`,
+        body: description,
+        link: "/points/",
+        dedupeKey: referenceId,
+      },
+      now,
+    );
     return { awarded: true, amount: BINDING_REWARD };
   } catch {
     if (await hasBindingReward(db, userId, kind)) {

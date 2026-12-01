@@ -33,6 +33,17 @@ export function isCommentAdmin(
   return allowed.has(userId);
 }
 
+export function adminUserIdList(configuredIds: string | undefined) {
+  return [
+    ...new Set(
+      (configuredIds ?? "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 export function escapeLike(value: string) {
   return value.replace(/!/g, "!!").replace(/%/g, "!%").replace(/_/g, "!_");
 }

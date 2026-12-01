@@ -239,7 +239,8 @@
 }
 
 .auth-email-form button,
-.auth-code-form button {
+.auth-code-form button,
+.auth-invite-get {
   min-height: 42px;
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
@@ -252,7 +253,8 @@
 }
 
 .auth-email-form button:hover,
-.auth-code-form button:hover:not(:disabled) {
+.auth-code-form button:hover:not(:disabled),
+.auth-invite-get:hover {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
@@ -440,6 +442,75 @@
   color: var(--color-text-secondary);
   font-size: var(--text-xs);
   line-height: 1.7;
+}
+
+/* 站内信邮件提醒：概览面板底部的一条设置 */
+.account-notify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-top: 22px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--r-2);
+  background: var(--color-bg-secondary);
+}
+
+.account-notify-copy h2 {
+  margin: 2px 0 6px;
+  font-size: 1rem;
+}
+
+.account-notify-copy p {
+  margin: 0;
+  max-width: 46ch;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+
+.account-notify-copy b {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.account-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  user-select: none;
+}
+
+.account-switch input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.account-switch input:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+.account-notify-status {
+  flex: 1 0 100%;
+  margin: 0;
+  min-height: 1.2em;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.account-notify-status[data-state="ok"] {
+  color: var(--color-primary);
+}
+
+.account-notify-status[data-state="error"] {
+  color: var(--color-danger);
 }
 
 .account-actions {
@@ -1545,6 +1616,22 @@
 
 .auth-invite-status[data-state="success"] {
   color: var(--color-success);
+}
+
+/* 验证框下方的「获取注册码」：外观与「验证注册码」按钮一致，
+   只是不在表单 grid 里，需要自己撑满宽度、居中文字。新标签打开免得丢掉已填内容 */
+.auth-invite-get {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin: 10px 0 0;
+  text-decoration: none;
+  text-align: center;
+}
+
+.auth-invite-get[hidden] {
+  display: none;
 }
 
 .auth-invite-passed {

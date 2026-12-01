@@ -351,7 +351,8 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/tools/`、`/tools/[slug]` | `tools.css` | 工具卡 + 三步编号 + 功能网格；**自带浅色皮肤已拆，不要复活** |
 | `/login/`、`/forgot-password/` | `auth.css` | 880px 双栏外壳：左导语 + 右表单；GitHub 走描边，只有主操作实心 |
 | `/account/` | `auth.css` | 五分区 tab（概览 / 登录方式 / 图片 / 接口调用 / 后台）+ 概览钱包与充值档位 `<dialog>` + 改密表单 + 右积分与未读 |
-| `/notifications/` | 内联 `<style>` | 未读点 + 筛选行 + 行列表 |
+| `/notifications/` | 内联 `<style>` | 未读点 + 筛选行 + 行列表；分页「加载更多」+ 单条删除 + 清空已读 |
+| `/messages/` | `messages.css` | 工单列表（筛选行 + 分页）+ 会话视图（气泡 + 回复框 + 关闭/重开）+ 写信弹层；`noindex`，AuthLayout `compact` |
 | `/my-images/` | 内联 `<style>` | 筛选行 + 历史卡（模型、尺寸、时间、删除） |
 | `/ai-image/` | 内联 `<style>` + `<style is:global>` | **工作台形态，见 §6**——结构仿 PosterFlow，配色走站点令牌、明暗主题自动跟随；`?recipe=` 带入配方、结果可「分享配方」 |
 | `/recipes/` | `recipes.css` | 配方广场：页头双动作 + 排序条（最新 / 最热 / 我的）+ `≥240px` 自适应卡墙 + 两栏详情弹层（左图右参数、复制、删除）；`?id=` 深链。可被收录（无 noindex，已进 sitemap） |
@@ -366,6 +367,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/admin/points/`、`/admin/shop/` | `admin-points.css` + `admin-shop.css` | 积分调整 / 商城与充值档位 |
 | `/admin/relay/` | `admin-relay.css` | 中转站模型与计费 |
 | `/admin/users/` | `admin-users.css` | 用户管理 |
+| `/admin/messages/` | `admin-messages.css` | 工单队列 + 会话（回复 / 关闭 / 拉黑）+ 群发与发送记录 + 设置弹层 |
 
 `noindex` 页面：所有 `/admin/*`、`/upload/`、`/ai-image/`、`/my-images/`、`/notifications/`、`/404`、`/relay/`、`/relay/docs/`、`/stories/read/`、`/stories/community/`，以及 `/login/` `/forgot-password/` `/account/` `/points/` `/shop/`（这几个由 `AuthLayout` 默认带）。它们不得进 sitemap：排除规则在 `astro.config.mjs` 的 `SITEMAP_EXCLUDE`，同时 `public/robots.txt` 屏蔽 `/admin/` 与 `/api/`。**新增公开页要检查是否被误排除，新增私有页要同时加进两处。**
 

@@ -148,6 +148,22 @@ import AuthLayout from "../components/AuthLayout.astro";
         <p class="account-panel-note">
           登录方式决定评论身份；绑定 GitHub 或已验证邮箱后，可获得对应奖励。
         </p>
+
+        <section class="account-notify" aria-labelledby="account-notify-title">
+          <div class="account-notify-copy">
+            <p class="eyebrow">NOTIFY</p>
+            <h2 id="account-notify-title">站内信邮件提醒</h2>
+            <p>
+              站长回复你的工单时发一封提醒邮件到
+              <b data-notify-email>你的邮箱</b>。邮件里不带会话正文。
+            </p>
+          </div>
+          <label class="account-switch">
+            <input type="checkbox" data-notify-toggle />
+            <span>接收邮件提醒</span>
+          </label>
+          <p class="account-notify-status" data-notify-status role="status"></p>
+        </section>
       </section>
 
       <dialog class="account-recharge-dialog" data-recharge-dialog>
@@ -1942,4 +1958,69 @@ import AuthLayout from "../components/AuthLayout.astro";
       }
     }
   });
+</script>
+
+<script>
+  // 站内信邮件提醒开关。默认开，关掉之后站长回复只落站内。
+  const notifyToggle = document.querySelector<HTMLInputElement>(
+    "[data-notify-toggle]",
+  );
+  const notifyEmail = document.querySelector<HTMLElement>("[data-notify-email]");
+  const notifyStatus = document.querySelector<HTMLElement>(
+    "[data-notify-status]",
+  );
+
+  if (notifyToggle) {
+    const setStatus = (text: string, state: "ok" | "error" | "idle") => {
+      if (!notifyStatus) return;
+      notifyStatus.textContent = text;
+      notifyStatus.dataset.state = state;
+    };
+
+    fetch("/api/account/message-email", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { email?: string; enabled?: boolean } | null) => {
+        if (!data) return;
+        if (notifyEmail && data.email) notifyEmail.textContent = data.email;
+        notifyToggle.checked = Boolean(data.enabled);
+        notifyToggle.disabled = false;
+      })
+      .catch(() => undefined);
+
+    notifyToggle.disabled = true;
+    notifyToggle.addEventListener("change", async () => {
+      const enabled = notifyToggle.checked;
+      notifyToggle.disabled = true;
+      setStatus("保存中…", "idle");
+      try {
+        const response = await fetch("/api/account/message-email", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ enabled }),
+        });
+        if (!response.ok) {
+          const payload = (await response.json().catch(() => null)) as {
+            error?: string;
+          } | null;
+          throw new Error(payload?.error || "保存失败，请稍后重试。");
+        }
+        setStatus(enabled ? "已开启邮件提醒。" : "已关闭邮件提醒。", "ok");
+      } catch (error) {
+        notifyToggle.checked = !enabled;
+        setStatus(
+          error instanceof Error ? error.message : "保存失败，请稍后重试。",
+          "error",
+        );
+      } finally {
+        notifyToggle.disabled = false;
+      }
+    });
+  }
 </script>

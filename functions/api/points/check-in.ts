@@ -1,7 +1,7 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../src/lib/auth";
 import { getPointsSummary } from "../../../src/lib/points-data";
-import { CHECKIN_REWARD, chinaDateKey } from "../../../src/lib/points";
+import { chinaDateKey, readPointsSetting } from "../../../src/lib/points";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -41,6 +41,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
+  // 奖励金额以后台配置为准；配置表不可用时 readPointsSetting 退回默认值
+  const { checkinReward } = await readPointsSetting(env.DB);
+
   const now = Date.now();
   const checkinId = crypto.randomUUID();
   const transactionId = crypto.randomUUID();
@@ -56,12 +59,12 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         `INSERT INTO daily_checkin
           (id, user_id, checkin_date, points, transaction_id, created_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
-      ).bind(checkinId, userId, today, CHECKIN_REWARD, transactionId, now),
+      ).bind(checkinId, userId, today, checkinReward, transactionId, now),
       env.DB.prepare(
         `UPDATE point_account
          SET balance = balance + ?, updated_at = ?
          WHERE user_id = ?`,
-      ).bind(CHECKIN_REWARD, now, userId),
+      ).bind(checkinReward, now, userId),
       env.DB.prepare(
         `INSERT INTO point_transaction
           (id, user_id, amount, type, description, reference_id, balance_after, created_at)
@@ -70,7 +73,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ).bind(
         transactionId,
         userId,
-        CHECKIN_REWARD,
+        checkinReward,
         referenceId,
         userId,
         now,
@@ -96,7 +99,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return json(
     {
-      earned: CHECKIN_REWARD,
+      earned: checkinReward,
       summary: await getPointsSummary(env.DB, userId),
     },
     201,

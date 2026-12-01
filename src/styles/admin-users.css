@@ -164,6 +164,7 @@
 }
 
 .admin-invite-form input[type="text"],
+.admin-invite-form input[type="url"],
 .admin-invite-form input[type="number"],
 .admin-invite-form textarea {
   width: 100%;
@@ -182,6 +183,13 @@
   min-height: 96px;
   resize: vertical;
   line-height: 1.7;
+}
+
+.admin-invite-form .admin-invite-hint {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+  opacity: 0.85;
 }
 
 .admin-invite-form input:focus,

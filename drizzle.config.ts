@@ -14,6 +14,7 @@ export default defineConfig({
     "./src/lib/story-cloud-schema.ts",
     "./src/lib/image-schema.ts",
     "./src/lib/notification-schema.ts",
+    "./src/lib/message-schema.ts",
     "./src/lib/progress-schema.ts",
   ],
   out: "./migrations",

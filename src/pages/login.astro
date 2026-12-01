@@ -33,6 +33,14 @@ import AuthLayout from "../components/AuthLayout.astro";
       <button type="submit" data-invite-submit>验证注册码</button>
     </form>
     <p class="auth-invite-status" data-invite-status aria-live="polite"></p>
+    <a
+      class="auth-invite-get"
+      data-invite-get
+      href="#"
+      target="_blank"
+      rel="noopener noreferrer"
+      hidden
+    >获取注册码</a>
   </section>
 
   <p class="auth-invite-passed" data-invite-passed hidden>
@@ -198,6 +206,7 @@ import AuthLayout from "../components/AuthLayout.astro";
   const inviteSubmit = document.querySelector<HTMLButtonElement>("[data-invite-submit]");
   const inviteStatus = document.querySelector<HTMLElement>("[data-invite-status]");
   const invitePassed = document.querySelector<HTMLElement>("[data-invite-passed]");
+  const inviteGet = document.querySelector<HTMLAnchorElement>("[data-invite-get]");
   const githubDirect = document.querySelector<HTMLAnchorElement>("[data-github-direct]");
 
   interface InviteConfig {
@@ -206,6 +215,7 @@ import AuthLayout from "../components/AuthLayout.astro";
     openUntil: number;
     noticeTitle: string;
     noticeBody: string;
+    getCodeUrl: string;
     verified: boolean;
   }
 
@@ -215,6 +225,7 @@ import AuthLayout from "../components/AuthLayout.astro";
     openUntil: 0,
     noticeTitle: "",
     noticeBody: "",
+    getCodeUrl: "",
     verified: false,
   };
 
@@ -245,6 +256,7 @@ import AuthLayout from "../components/AuthLayout.astro";
     inviteSection.classList.toggle("is-open", config.openRegistration);
     if (!config.enabled) {
       if (invitePassed) invitePassed.hidden = true;
+      if (inviteGet) inviteGet.hidden = true;
       if (githubDirect) githubDirect.hidden = true;
       return;
     }
@@ -260,6 +272,7 @@ import AuthLayout from "../components/AuthLayout.astro";
       }
       if (inviteForm) inviteForm.hidden = true;
       if (invitePassed) invitePassed.hidden = true;
+      if (inviteGet) inviteGet.hidden = true;
       if (githubDirect) githubDirect.hidden = true;
       setInviteStatus("");
       return;
@@ -272,6 +285,12 @@ import AuthLayout from "../components/AuthLayout.astro";
     if (inviteBody) inviteBody.textContent = config.noticeBody;
     if (inviteForm) inviteForm.hidden = config.verified;
     if (invitePassed) invitePassed.hidden = !config.verified;
+    if (inviteGet) {
+      // 地址由服务端 normalizeGetCodeUrl() 过滤过，这里只决定显示与否
+      const url = config.getCodeUrl;
+      inviteGet.hidden = !url || config.verified;
+      if (url) inviteGet.href = url;
+    }
     if (githubDirect) githubDirect.hidden = false;
     if (config.verified) setInviteStatus("注册码已验证。", "success");
   };

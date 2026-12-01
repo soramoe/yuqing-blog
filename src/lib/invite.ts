@@ -44,6 +44,11 @@ export interface InviteSetting {
   noticeTitle: string;
   noticeBody: string;
   /**
+   * 登录页「获取注册码」按钮的跳转地址。空串 = 不显示按钮。
+   * 只接受 http(s) 绝对地址或站内 / 开头路径，见 normalizeGetCodeUrl()。
+   */
+  getCodeUrl: string;
+  /**
    * 限时开放注册的截止时间戳（毫秒）。
    * 0 表示没有开启；大于 0 时只有还在未来才算「开放中」。
    */
@@ -91,6 +96,7 @@ const DEFAULT_SETTING: InviteSetting = {
   defaultPoints: 0,
   noticeTitle: "",
   noticeBody: "",
+  getCodeUrl: "",
   openUntil: 0,
   updatedAt: 0,
 };
@@ -234,12 +240,43 @@ export async function readInviteTicket(
 }
 
 /**
+ * 规范化「获取注册码」的跳转地址。
+ *
+ * 这个值会直接写进登录页的 href，所以只放行两种形态：
+ * 站内路径（`/` 开头，且不是 `//` 协议相对地址）和 http(s) 绝对地址。
+ * 其他协议（javascript:、data:、ftp: 等）一律丢弃，返回空串表示不显示按钮。
+ * 没写协议的裸域名按 https 补全，方便站长直接粘 `example.com/code`。
+ */
+export function normalizeGetCodeUrl(raw: string) {
+  const value = String(raw ?? "").trim();
+  if (!value) return "";
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:") {
+      return url.toString();
+    }
+    return "";
+  } catch {
+    if (/\s/.test(value)) return "";
+    try {
+      const url = new URL(`https://${value}`);
+      return url.hostname.includes(".") ? url.toString() : "";
+    } catch {
+      return "";
+    }
+  }
+}
+
+/**
  * 读取邀请配置。表还没建（新代码先于迁移上线）时回落到关闭状态，
  * 保证登录流程不会因为缺表整体报错。
  *
- * 0045 加了 open_registration_until 一列，所以这里分两次尝试：
- * 万一生产上代码先于迁移部署，带新列的查询会报错，此时退回到旧字段，
- * 结果等同「开放注册未开启」——门禁依然有效，不会因为少一列就把门打开。
+ * 这里按加的列逐级回退：0045 加了 open_registration_until，0052 加了 get_code_url。
+ * 生产上万一代码先于迁移部署，带新列的查询会报错，此时丢掉那一列继续，
+ * 结果等同「开放注册未开启」「没有获取注册码按钮」——门禁依然有效，
+ * 不会因为少一列就把门打开。任何一步失败都只丢字段，绝不整体退化成 DEFAULT_SETTING。
  */
 export async function readInviteSetting(db: D1Database): Promise<InviteSetting> {
   const base = `SELECT enabled, default_points AS defaultPoints,
@@ -252,22 +289,32 @@ export async function readInviteSetting(db: D1Database): Promise<InviteSetting> 
     noticeBody: string;
     updatedAt: number;
     openUntil?: number;
+    getCodeUrl?: string;
   };
 
   let row: Row | null = null;
   try {
     row = await db
       .prepare(
-        `${base}, open_registration_until AS openUntil FROM invite_setting WHERE id = 1`,
+        `${base}, open_registration_until AS openUntil, get_code_url AS getCodeUrl
+         FROM invite_setting WHERE id = 1`,
       )
       .first<Row>();
   } catch {
     try {
       row = await db
-        .prepare(`${base} FROM invite_setting WHERE id = 1`)
+        .prepare(
+          `${base}, open_registration_until AS openUntil FROM invite_setting WHERE id = 1`,
+        )
         .first<Row>();
     } catch {
-      return DEFAULT_SETTING;
+      try {
+        row = await db
+          .prepare(`${base} FROM invite_setting WHERE id = 1`)
+          .first<Row>();
+      } catch {
+        return DEFAULT_SETTING;
+      }
     }
   }
 
@@ -277,6 +324,7 @@ export async function readInviteSetting(db: D1Database): Promise<InviteSetting> 
     defaultPoints: Number(row.defaultPoints ?? 0),
     noticeTitle: row.noticeTitle ?? "",
     noticeBody: row.noticeBody ?? "",
+    getCodeUrl: normalizeGetCodeUrl(row.getCodeUrl ?? ""),
     openUntil: Number(row.openUntil ?? 0),
     updatedAt: Number(row.updatedAt ?? 0),
   };

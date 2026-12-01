@@ -2,6 +2,7 @@ import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../../src/lib/auth";
 import { isCommentAdmin } from "../../../../src/lib/comment-admin";
 import { galleryR2Keys } from "../../../../src/lib/gallery-upload-server";
+import { notifyUser } from "../../../../src/lib/notify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -31,10 +32,11 @@ const authorize = async (
   }
 
   const image = await env.DB.prepare(
-    "SELECT base_name AS baseName, status FROM gallery_upload WHERE id = ?",
+    `SELECT base_name AS baseName, status, uploader_user_id AS uploaderId
+     FROM gallery_upload WHERE id = ?`,
   )
     .bind(id)
-    .first<{ baseName: string; status: string }>();
+    .first<{ baseName: string; status: string; uploaderId: string | null }>();
   if (!image) {
     return { response: json({ error: "图片记录不存在。" }, 404) };
   }
@@ -75,6 +77,31 @@ export const onRequestPatch: PagesFunction<
   )
     .bind(status, authorized.session.user.id, now, now, id)
     .run();
+
+  const uploaderId = authorized.image.uploaderId;
+  if (uploaderId && authorized.image.status !== status) {
+    await notifyUser(
+      env.DB,
+      uploaderId,
+      status === "approved"
+        ? {
+            type: "success",
+            title: "投稿已通过审核",
+            body: `你的图库投稿《${authorized.image.baseName}》已经上线。`,
+            link: "/gallery/",
+            dedupeKey: `gallery:${id}:approved`,
+          }
+        : {
+            type: "warning",
+            title: "投稿未通过审核",
+            body: `你的图库投稿《${authorized.image.baseName}》没有通过审核。`,
+            link: "/my-images/",
+            dedupeKey: `gallery:${id}:rejected`,
+          },
+      now,
+    );
+  }
+
   return json({ ok: true, status });
 };
 

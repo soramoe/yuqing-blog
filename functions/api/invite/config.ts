@@ -34,6 +34,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
     openUntil: openRegistration ? setting.openUntil : 0,
     noticeTitle: setting.noticeTitle,
     noticeBody: setting.noticeBody,
+    // 登录页「获取注册码」按钮地址；空串时前端不渲染按钮
+    getCodeUrl: setting.getCodeUrl,
     // defaultPoints 不下发，避免泄露运营策略
     verified: Boolean(codeId),
   });

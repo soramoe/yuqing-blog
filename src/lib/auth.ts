@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP } from "better-auth/plugins";
 import { drizzle } from "drizzle-orm/d1";
 import { sendOtpEmail } from "./email";
+import { notifyUser } from "./notify";
 import {
   consumeInviteCode,
   ensureUserProfile,
@@ -204,6 +205,20 @@ export function createAuth(env: AuthEnv, requestUrl: URL) {
                 channel,
                 now,
               });
+
+              // 新用户收件箱不空着：第一次打开站内信就有东西可看
+              await notifyUser(
+                env.DB,
+                userId,
+                {
+                  type: "success",
+                  title: "欢迎来到渔情",
+                  body: "账号已经建好。有问题、想提建议或者账号上有疑问，都可以在「站内信 → 新建工单」里写信给站长。",
+                  link: "/messages/",
+                  dedupeKey: `welcome:${userId}`,
+                },
+                now,
+              );
 
               if (!codeId) return;
               const code = await readInviteCodeById(env.DB, codeId);

@@ -1,5 +1,6 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../src/lib/auth";
+import { notifyUser } from "../../../src/lib/notify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -207,6 +208,21 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   )
     .bind(userId)
     .first<{ balance: number }>();
+
+  await notifyUser(
+    env.DB,
+    userId,
+    {
+      type: "success",
+      title: `兑换成功：${item.name}`,
+      body: `已扣 ${price} 积分，兑换记录见兑换页。${
+        item.deliveryNote ? ` ${item.deliveryNote}` : ""
+      }`,
+      link: "/shop/",
+      dedupeKey: `shop:${orderId}`,
+    },
+    now,
+  );
 
   return json(
     {

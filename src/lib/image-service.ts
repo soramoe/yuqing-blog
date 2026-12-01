@@ -1,4 +1,5 @@
 import { chinaDateKey } from "./points";
+import { notifyUser } from "./notify";
 import { refundFreeTrialQuota, takeFreeTrialQuota, type FreeTrialGate } from "./free-trial";
 import {
   getImageSettings,
@@ -772,6 +773,15 @@ export async function createAndRunImageJob(
     )
       .bind(refundedBalance || balance + pointsCost, Date.now(), jobId)
       .run();
+    if (pointsCost > 0) {
+      await notifyUser(env.DB, input.userId, {
+        type: "warning",
+        title: "生图失败，积分已退回",
+        body: `${message.slice(0, 150)}（退回 ${pointsCost} 积分）`,
+        link: "/my-images/",
+        dedupeKey: `image:${jobId}:refund`,
+      });
+    }
     throw new ImageServiceError(
       `${message}${
         pointsCost > 0

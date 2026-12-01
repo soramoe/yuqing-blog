@@ -53,3 +53,9 @@ export interface AdminPointsResponse {
   users: AdminPointUser[];
   recentActions: AdminPointAction[];
 }
+
+/** 积分管理页的全局配置，目前只有签到奖励 */
+export interface AdminPointsSetting {
+  checkinReward: number;
+  updatedAt: number;
+}

@@ -1,6 +1,7 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../../src/lib/auth";
 import { isCommentAdmin } from "../../../../src/lib/comment-admin";
+import { notifyUser } from "../../../../src/lib/notify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -154,6 +155,20 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   )
     .bind(userId)
     .first<{ balance: number }>();
+
+  await notifyUser(
+    env.DB,
+    userId,
+    {
+      type: amount > 0 ? "success" : "warning",
+      title: amount > 0 ? `积分到账 +${amount}` : `积分扣减 ${amount}`,
+      body: reason,
+      link: "/points/",
+      dedupeKey: `points:${referenceId}`,
+    },
+    now,
+  );
+
   return json({
     ok: true,
     balance: Number(balance?.balance ?? 0),

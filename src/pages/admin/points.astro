@@ -106,6 +106,37 @@ import "../../styles/admin-shop.css";
         </form>
       </section>
 
+      <section class="admin-operations-panel" aria-labelledby="checkin-title">
+        <div class="admin-points-section-heading">
+          <div>
+            <p class="eyebrow">DAILY CHECK-IN</p>
+            <h2 id="checkin-title">每日签到</h2>
+            <p class="admin-operations-copy">
+              用户每天在「签到与积分」页签到一次获得的积分。保存立即生效，无需部署；
+              只影响之后的签到，已经发出去的积分和流水不会被重算。
+            </p>
+          </div>
+          <span data-checkin-state></span>
+        </div>
+
+        <form class="admin-operation-form" data-checkin-form>
+          <label>
+            <span>每次签到发放积分</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              placeholder="例如 5"
+              data-checkin-reward
+              required
+            />
+          </label>
+          <button type="submit" data-checkin-submit>保存签到设置</button>
+        </form>
+      </section>
+
       <section class="admin-operations-panel" aria-labelledby="recharge-tiers-title">
         <div class="admin-points-section-heading">
           <div>
@@ -581,6 +612,7 @@ import "../../styles/admin-shop.css";
     AdminPointAction,
     AdminPointUser,
     AdminPointsResponse,
+    AdminPointsSetting,
     AdminRedemptionCode,
     AdminRedemptionCodesResponse,
   } from "../../lib/admin-points";
@@ -822,6 +854,18 @@ import "../../styles/admin-shop.css";
   );
   const progressImageUrl = document.querySelector<HTMLInputElement>(
     "[data-progress-image-url]",
+  );
+  const checkinForm = document.querySelector<HTMLFormElement>(
+    "[data-checkin-form]",
+  );
+  const checkinReward = document.querySelector<HTMLInputElement>(
+    "[data-checkin-reward]",
+  );
+  const checkinSubmit = document.querySelector<HTMLButtonElement>(
+    "[data-checkin-submit]",
+  );
+  const checkinState = document.querySelector<HTMLElement>(
+    "[data-checkin-state]",
   );
 
   let selectedUser: AdminPointUser | null = null;
@@ -1812,6 +1856,54 @@ import "../../styles/admin-shop.css";
     renderProgressPreview();
   };
 
+  const loadCheckin = async () => {
+    const data = await operationRequest<{ setting: AdminPointsSetting }>(
+      "/api/admin/points/setting",
+    );
+    if (checkinReward) {
+      checkinReward.value = String(data.setting.checkinReward);
+    }
+    if (checkinState) {
+      const reward = data.setting.checkinReward;
+      checkinState.textContent =
+        reward > 0 ? `当前每次签到 +${reward} 积分` : "当前签到不发积分";
+    }
+  };
+
+  checkinForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const value = Math.trunc(Number(checkinReward?.value ?? ""));
+    if (!Number.isSafeInteger(value) || value < 0 || value > 100000) {
+      setStatus("签到奖励必须是 0 到 100000 之间的整数。", "error");
+      return;
+    }
+    if (checkinSubmit) checkinSubmit.disabled = true;
+    setStatus("正在保存签到设置…");
+    try {
+      await operationRequest<{ setting: AdminPointsSetting }>(
+        "/api/admin/points/setting",
+        {
+          method: "PATCH",
+          body: JSON.stringify({ checkinReward: value }),
+        },
+      );
+      await loadCheckin();
+      setStatus(
+        value > 0
+          ? `签到设置已保存，之后每次签到发放 ${value} 积分。`
+          : "签到设置已保存，之后的签到不再发放积分。",
+        "success",
+      );
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "签到设置保存失败。",
+        "error",
+      );
+    } finally {
+      if (checkinSubmit) checkinSubmit.disabled = false;
+    }
+  });
+
   const loadProgress = async () => {
     const data = await operationRequest<ProgressAdminData>(
       "/api/admin/points/progress",
@@ -2377,6 +2469,7 @@ import "../../styles/admin-shop.css";
           loadRechargeTiers(),
           loadCodes(),
           loadProgress(),
+          loadCheckin(),
         ]);
         if (denied) denied.hidden = true;
         if (content) content.hidden = false;

@@ -1,5 +1,6 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../src/lib/auth";
+import { notifyUser } from "../../../src/lib/notify";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -98,6 +99,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       400,
     );
   }
+
+  await notifyUser(
+    env.DB,
+    session.user.id,
+    {
+      type: "warning",
+      title: "登录密码已更新",
+      body: "如果不是你本人操作，请立刻去账户页修改密码，并检查登录方式。",
+      link: "/account/",
+      dedupeKey: `security:password:${Date.now()}`,
+    },
+  );
 
   return json({ ok: true, hasPassword: true });
 };

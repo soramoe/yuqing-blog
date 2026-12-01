@@ -1,0 +1,1099 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import AdminNav from "../../components/AdminNav.astro";
+import "../../styles/admin-messages.css";
+---
+
+<BaseLayout
+  title="站内信管理"
+  description="处理用户工单、全站群发与发送设置。"
+  bodyClass="page-admin-messages"
+  noindex
+>
+  <div class="container am-shell">
+    <header class="am-header">
+      <div>
+        <p class="eyebrow">MESSAGES</p>
+        <h1>站内信管理</h1>
+        <p>用户来的工单先落这里；群发一次性发到全站收件箱。</p>
+      </div>
+      <div class="am-actions">
+        <button class="am-button" type="button" data-open-broadcast>
+          群发
+        </button>
+        <button class="am-button" type="button" data-open-settings>
+          设置
+        </button>
+        <button class="am-button" type="button" data-open-bans>
+          拉黑名单
+        </button>
+      </div>
+    </header>
+
+    <AdminNav />
+
+    <p class="am-status" data-am-status aria-live="polite">正在验证权限…</p>
+
+    <div class="am-gate" data-am-gate hidden>
+      <p class="eyebrow">ACCESS REQUIRED</p>
+      <strong data-am-gate-title>请先登录</strong>
+      <p data-am-gate-copy>登录站长账号后才能管理站内信。</p>
+      <a
+        class="am-button is-primary"
+        href="/login/?next=%2Fadmin%2Fmessages%2F"
+        data-am-gate-link
+      >
+        登录站长账号
+      </a>
+    </div>
+
+    <div data-am-content hidden>
+      <div data-am-list-view>
+        <div class="am-toolbar">
+          <div class="am-tabs" role="tablist" aria-label="工单状态">
+            <button class="am-tab is-active" type="button" data-status="open">
+              待回复
+            </button>
+            <button class="am-tab" type="button" data-status="replied">
+              已回复
+            </button>
+            <button class="am-tab" type="button" data-status="all">
+              全部
+            </button>
+          </div>
+          <input
+            class="am-search"
+            type="search"
+            placeholder="搜标题、昵称或邮箱"
+            data-am-search
+          />
+          <button class="am-button" type="button" data-open-compose>
+            主动开单
+          </button>
+          <span class="am-counts" data-am-counts></span>
+        </div>
+
+        <p class="am-status" data-am-list-status role="status"></p>
+        <ul class="am-list" data-am-list hidden></ul>
+        <p class="am-empty" data-am-empty hidden>这个筛选下没有工单。</p>
+        <button class="am-button" type="button" data-am-more hidden>
+          加载更多
+        </button>
+      </div>
+
+      <div data-am-panel hidden>
+        <div class="am-panel-head">
+          <div>
+            <p class="eyebrow" data-am-category>工单</p>
+            <h2 class="am-panel-title" data-am-subject></h2>
+            <p class="am-user">
+              <span>UID <b data-am-uid>—</b></span>
+              <span><b data-am-name>—</b></span>
+              <span data-am-email></span>
+              <span data-am-state></span>
+            </p>
+          </div>
+          <div class="am-selects">
+            <select data-am-category-select aria-label="修改分类">
+              <option value="bug">故障</option>
+              <option value="account">账号</option>
+              <option value="feature">建议</option>
+              <option value="report">举报</option>
+              <option value="other">其他</option>
+            </select>
+            <button class="am-button" type="button" data-am-close>关闭工单</button>
+            <button class="am-button" type="button" data-am-ban>拉黑用户</button>
+            <button class="am-button" type="button" data-am-back>返回队列</button>
+          </div>
+        </div>
+
+        <div class="am-bubbles" data-am-bubbles></div>
+
+        <div class="am-composer">
+          <textarea
+            data-am-input
+            placeholder="回复…（Ctrl + Enter 发送）"
+            maxlength="2000"
+          ></textarea>
+          <div class="am-composer-foot">
+            <label class="am-check">
+              <input type="checkbox" data-am-email />
+              <span>同时发邮件提醒</span>
+            </label>
+            <span class="am-counter" data-am-counter>0 / 2000</span>
+            <button class="am-button is-primary" type="button" data-am-send>
+              发送回复
+            </button>
+          </div>
+          <p class="am-form-status" data-am-panel-status role="status"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 群发 -->
+  <dialog class="am-dialog am-dialog-wide" data-broadcast-dialog>
+    <form class="am-form" data-broadcast-form>
+      <div class="am-form-row">
+        <h2>全站群发</h2>
+        <button class="am-close" type="button" data-close>&times;</button>
+      </div>
+      <p class="am-hint">
+        发到每个用户的收件箱，系统游客账号除外。发出去之后可以在下面的记录里撤回。
+      </p>
+      <label class="am-field">
+        <span>类型</span>
+        <select data-broadcast-type>
+          <option value="info">通知</option>
+          <option value="success">完成</option>
+          <option value="warning">提醒</option>
+          <option value="error">异常</option>
+        </select>
+      </label>
+      <label class="am-field">
+        <span>标题（≤ 80 字）</span>
+        <input type="text" maxlength="80" data-broadcast-title required />
+      </label>
+      <label class="am-field">
+        <span>正文（≤ 2000 字）</span>
+        <textarea maxlength="2000" data-broadcast-body required></textarea>
+      </label>
+      <label class="am-field">
+        <span>跳转链接（可空，只收站内路径）</span>
+        <input type="text" placeholder="/announcements/" data-broadcast-link />
+      </label>
+      <div class="am-form-row">
+        <span class="am-counter" data-broadcast-counter>0 / 2000</span>
+        <button class="am-button is-primary" type="submit" data-broadcast-submit>
+          发送
+        </button>
+      </div>
+      <p class="am-form-status" data-broadcast-status role="status"></p>
+      <h3>发送记录</h3>
+      <div data-broadcast-records class="am-muted">读取中…</div>
+    </form>
+  </dialog>
+
+  <!-- 设置 -->
+  <dialog class="am-dialog" data-settings-dialog>
+    <form class="am-form" data-settings-form>
+      <div class="am-form-row">
+        <h2>站内信设置</h2>
+        <button class="am-close" type="button" data-close>&times;</button>
+      </div>
+      <p class="am-hint">
+        关闭后前台隐藏新建入口，已有工单仍可回复。自动关单只作用于「站长已回复」且长时间没动静的工单。
+      </p>
+      <label class="am-check">
+        <input type="checkbox" data-setting-enabled />
+        <span>开启站内信</span>
+      </label>
+      <label class="am-field">
+        <span>每分钟条数上限</span>
+        <input type="number" min="1" max="30" data-setting-minute />
+      </label>
+      <label class="am-field">
+        <span>每天条数上限</span>
+        <input type="number" min="1" max="200" data-setting-day />
+      </label>
+      <label class="am-field">
+        <span>同时未关闭工单上限</span>
+        <input type="number" min="1" max="50" data-setting-open />
+      </label>
+      <label class="am-field">
+        <span>自动关单天数</span>
+        <input type="number" min="1" max="90" data-setting-close />
+      </label>
+      <label class="am-field">
+        <span>写信页说明（可空）</span>
+        <textarea maxlength="500" data-setting-notice></textarea>
+      </label>
+      <p class="am-hint" data-settings-stats></p>
+      <div class="am-form-row">
+        <span></span>
+        <button class="am-button is-primary" type="submit">保存</button>
+      </div>
+      <p class="am-form-status" data-settings-status role="status"></p>
+    </form>
+  </dialog>
+
+  <!-- 拉黑名单 -->
+  <dialog class="am-dialog" data-bans-dialog>
+    <div class="am-form">
+      <div class="am-form-row">
+        <h2>拉黑名单</h2>
+        <button class="am-close" type="button" data-close>&times;</button>
+      </div>
+      <p class="am-hint">被拉黑的用户发不出新消息，已有工单不受影响。</p>
+      <div data-bans-list class="am-muted">读取中…</div>
+      <label class="am-field">
+        <span>用户 ID 或 UID</span>
+        <input type="text" data-ban-target />
+      </label>
+      <label class="am-field">
+        <span>理由（可空）</span>
+        <input type="text" maxlength="200" data-ban-reason />
+      </label>
+      <label class="am-field">
+        <span>解禁时间（留空 = 永久）</span>
+        <input type="datetime-local" data-ban-until />
+      </label>
+      <div class="am-form-row">
+        <span></span>
+        <button class="am-button is-primary" type="button" data-ban-submit>
+          加入名单
+        </button>
+      </div>
+      <p class="am-form-status" data-bans-status role="status"></p>
+    </div>
+  </dialog>
+
+  <!-- 主动开单 -->
+  <dialog class="am-dialog" data-compose-dialog>
+    <form class="am-form" data-compose-form>
+      <div class="am-form-row">
+        <h2>给用户开单</h2>
+        <button class="am-close" type="button" data-close>&times;</button>
+      </div>
+      <p class="am-hint">用 UID 或用户 ID 定位收件人，第一条由你发出。</p>
+      <label class="am-field">
+        <span>UID 或用户 ID</span>
+        <input type="text" data-compose-target required />
+      </label>
+      <label class="am-field">
+        <span>分类</span>
+        <select data-compose-category>
+          <option value="account">账号</option>
+          <option value="bug">故障</option>
+          <option value="feature">建议</option>
+          <option value="report">举报</option>
+          <option value="other">其他</option>
+        </select>
+      </label>
+      <label class="am-field">
+        <span>标题</span>
+        <input type="text" maxlength="80" data-compose-subject required />
+      </label>
+      <label class="am-field">
+        <span>正文</span>
+        <textarea maxlength="2000" data-compose-body required></textarea>
+      </label>
+      <div class="am-form-row">
+        <span></span>
+        <button class="am-button is-primary" type="submit">发送</button>
+      </div>
+      <p class="am-form-status" data-compose-status role="status"></p>
+    </form>
+  </dialog>
+</BaseLayout>
+
+<script>
+  interface QueueRow {
+    id: string;
+    category: string;
+    subject: string;
+    status: string;
+    userUnread: number;
+    adminUnread: number;
+    lastMessageAt: number;
+    excerpt: string;
+    user: { name: string; email: string; uid: number | null };
+  }
+
+  interface AdminMessage {
+    id: string;
+    senderRole: string;
+    body: string;
+    createdAt: number;
+  }
+
+  interface ThreadMeta {
+    id: string;
+    category: string;
+    subject: string;
+    status: string;
+    lastMessageAt: number;
+    user: {
+      id: string;
+      name: string;
+      email: string;
+      uid: number | null;
+      messageEmail: boolean;
+    };
+  }
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    bug: "故障",
+    account: "账号",
+    feature: "建议",
+    report: "举报",
+    other: "其他",
+  };
+  const STATUS_LABELS: Record<string, string> = {
+    open: "待回复",
+    replied: "已回复",
+    closed: "已关闭",
+  };
+
+  const $ = <T extends HTMLElement>(selector: string) =>
+    document.querySelector<T>(selector)!;
+
+  const statusEl = $("[data-am-status]");
+  const gateEl = $("[data-am-gate]");
+  const contentEl = $("[data-am-content]");
+  const listView = $("[data-am-list-view]");
+  const panel = $("[data-am-panel]");
+  const listEl = $("[data-am-list]");
+  const emptyEl = $("[data-am-empty]");
+  const moreBtn = $<HTMLButtonElement>("[data-am-more]");
+  const listStatus = $("[data-am-list-status]");
+  const countsEl = $("[data-am-counts]");
+  const searchEl = $<HTMLInputElement>("[data-am-search]");
+  const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>(".am-tab"));
+
+  const subjectEl = $("[data-am-subject]");
+  const categoryEl = $("[data-am-category]");
+  const uidEl = $("[data-am-uid]");
+  const nameEl = $("[data-am-name]");
+  const emailEl = $("[data-am-email]");
+  const stateEl = $("[data-am-state]");
+  const categorySelect = $<HTMLSelectElement>("[data-am-category-select]");
+  const bubblesEl = $("[data-am-bubbles]");
+  const inputEl = $<HTMLTextAreaElement>("[data-am-input]");
+  const counterEl = $("[data-am-counter]");
+  const sendBtn = $<HTMLButtonElement>("[data-am-send]");
+  const emailCheck = $<HTMLInputElement>("[data-am-email]");
+  const panelStatus = $("[data-am-panel-status]");
+
+  let statusFilter = "open";
+  let cursor: string | null = null;
+  let searchTerm = "";
+  let currentThread: ThreadMeta | null = null;
+  let lastSeenAt = 0;
+  let searchTimer: number | null = null;
+
+  const timeText = (value: number) =>
+    new Date(value).toLocaleString("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+  function gate() {
+    statusEl.hidden = true;
+    gateEl.hidden = false;
+    $("[data-am-gate-title]").textContent = "权限不足或未登录";
+    $("[data-am-gate-copy]").textContent = "登录站长账号后才能管理站内信。";
+  }
+
+  function renderRows(rows: QueueRow[], append: boolean) {
+    if (!append) listEl.innerHTML = "";
+    for (const row of rows) {
+      const li = document.createElement("li");
+      li.className = "am-row" + (row.adminUnread > 0 ? " is-unread" : "");
+      const title = document.createElement("div");
+      title.className = "am-row-title";
+      const tag = document.createElement("span");
+      tag.className = "am-tag";
+      tag.textContent = CATEGORY_LABELS[row.category] ?? "工单";
+      const subject = document.createElement("span");
+      subject.className = "am-subject";
+      subject.textContent = row.subject;
+      title.append(tag, subject);
+
+      const side = document.createElement("div");
+      side.className = "am-row-side";
+      side.textContent = `UID ${row.user.uid ?? "—"} · ${STATUS_LABELS[row.status] ?? ""} · ${timeText(row.lastMessageAt)}`;
+
+      const excerpt = document.createElement("div");
+      excerpt.className = "am-excerpt";
+      excerpt.textContent = `${row.user.name}：${row.excerpt}`;
+
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "am-row";
+      button.append(title, side, excerpt);
+      button.addEventListener("click", () => void openThread(row.id));
+      li.appendChild(button);
+      listEl.appendChild(li);
+    }
+  }
+
+  async function loadList(options: { append?: boolean } = {}) {
+    const append = options.append === true;
+    if (!append) {
+      cursor = null;
+      listStatus.textContent = "加载中…";
+    }
+    const params = new URLSearchParams({ status: statusFilter });
+    if (searchTerm) params.set("q", searchTerm);
+    if (cursor && append) params.set("cursor", cursor);
+
+    try {
+      const response = await fetch(`/api/admin/messages?${params.toString()}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.status === 401 || response.status === 403) {
+        gate();
+        return;
+      }
+      if (!response.ok) throw new Error("加载失败");
+      const data = (await response.json()) as {
+        threads: QueueRow[];
+        nextCursor: string | null;
+        counts: { open: number; replied: number; active: number };
+        unread: number;
+        autoClosed: number;
+      };
+
+      statusEl.hidden = true;
+      contentEl.hidden = false;
+      countsEl.textContent = `待回复 ${data.counts.open} · 进行中 ${data.counts.active} · 未读 ${data.unread}`;
+      renderRows(data.threads ?? [], append);
+      cursor = data.nextCursor;
+      moreBtn.hidden = !cursor;
+      emptyEl.hidden = listEl.children.length > 0;
+      listStatus.textContent = data.autoClosed
+        ? `自动关闭了 ${data.autoClosed} 张超时工单。`
+        : "";
+      listStatus.dataset.state = "";
+    } catch {
+      listStatus.textContent = "加载失败，请稍后重试。";
+      listStatus.dataset.state = "error";
+    }
+  }
+
+  function renderMessages(items: AdminMessage[], append: boolean) {
+    if (!append) bubblesEl.innerHTML = "";
+    for (const item of items) {
+      const bubble = document.createElement("div");
+      bubble.className = "am-bubble " + (item.senderRole === "admin" ? "admin" : "user");
+      bubble.dataset.id = item.id;
+      const body = document.createElement("p");
+      body.textContent = item.body;
+      const time = document.createElement("time");
+      time.textContent = timeText(item.createdAt);
+      time.dateTime = new Date(item.createdAt).toISOString();
+      bubble.append(body, time);
+      bubblesEl.appendChild(bubble);
+      lastSeenAt = Math.max(lastSeenAt, item.createdAt);
+    }
+    if (items.length) {
+      bubblesEl.lastElementChild?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }
+
+  function applyMeta(thread: ThreadMeta) {
+    currentThread = thread;
+    subjectEl.textContent = thread.subject;
+    categoryEl.textContent = `工单 · ${CATEGORY_LABELS[thread.category] ?? "其他"}`;
+    categorySelect.value = thread.category;
+    uidEl.textContent = String(thread.user.uid ?? "—");
+    nameEl.textContent = thread.user.name || "（无昵称）";
+    emailEl.textContent = thread.user.email;
+    stateEl.textContent = STATUS_LABELS[thread.status] ?? thread.status;
+    emailCheck.disabled = !thread.user.messageEmail;
+    emailCheck.checked = false;
+    $<HTMLButtonElement>("[data-am-close]").textContent =
+      thread.status === "closed" ? "重新打开" : "关闭工单";
+    sendBtn.disabled = false;
+  }
+
+  async function openThread(id: string) {
+    listView.hidden = true;
+    panel.hidden = false;
+    bubblesEl.innerHTML = "";
+    lastSeenAt = 0;
+    panelStatus.textContent = "";
+    try {
+      const response = await fetch(`/api/admin/messages/${id}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.status === 401 || response.status === 403) {
+        gate();
+        return;
+      }
+      if (!response.ok) throw new Error("加载失败");
+      const data = (await response.json()) as {
+        thread: ThreadMeta;
+        messages: AdminMessage[];
+      };
+      applyMeta(data.thread);
+      renderMessages(data.messages, false);
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", id);
+      window.history.replaceState({}, "", url);
+    } catch {
+      panelStatus.textContent = "加载失败，请稍后重试。";
+    }
+  }
+
+  function backToList() {
+    panel.hidden = true;
+    listView.hidden = false;
+    currentThread = null;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("id");
+    window.history.replaceState({}, "", url);
+    void loadList();
+  }
+
+  async function sendReply(email: boolean) {
+    if (!currentThread) return;
+    const body = inputEl.value.trim();
+    if (!body) {
+      panelStatus.textContent = "写点什么再发送。";
+      return;
+    }
+    sendBtn.disabled = true;
+    panelStatus.textContent = "发送中…";
+    try {
+      const response = await fetch(
+        `/api/admin/messages/${currentThread.id}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ body, email }),
+        },
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        id?: string;
+        createdAt?: number;
+        mailed?: boolean;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "发送失败。");
+      if (payload?.id && payload.createdAt) {
+        renderMessages(
+          [
+            {
+              id: payload.id,
+              senderRole: "admin",
+              body,
+              createdAt: payload.createdAt,
+            },
+          ],
+          true,
+        );
+      }
+      inputEl.value = "";
+      counterEl.textContent = "0 / 2000";
+      panelStatus.textContent = payload?.mailed
+        ? "已发送并投递邮件。"
+        : "已发送。";
+      if (currentThread) {
+        applyMeta({ ...currentThread, status: "replied", lastMessageAt: Date.now() });
+      }
+    } catch (error) {
+      panelStatus.textContent =
+        error instanceof Error ? error.message : "发送失败。";
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  async function patchThread(payload: Record<string, unknown>) {
+    if (!currentThread) return;
+    const response = await fetch(`/api/admin/messages/${currentThread.id}`, {
+      method: "PATCH",
+      credentials: "same-origin",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      panelStatus.textContent = "操作失败。";
+      return;
+    }
+    if (payload.status && currentThread) {
+      const next = payload.status === "closed" ? "closed" : "open";
+      applyMeta({ ...currentThread, status: next });
+    }
+    if (payload.category && currentThread) {
+      applyMeta({ ...currentThread, category: String(payload.category) });
+    }
+  }
+
+  async function resolveUser(value: string) {
+    const raw = value.trim();
+    if (!raw) return "";
+    if (/^\d{1,10}$/.test(raw)) {
+      const response = await fetch(
+        `/api/admin/users?q=${encodeURIComponent(raw)}`,
+        { credentials: "same-origin", headers: { Accept: "application/json" } },
+      );
+      if (!response.ok) return "";
+      const data = (await response.json()) as {
+        users: { id: string; uid: number | null }[];
+      };
+      const hit = data.users?.find((item) => item.uid === Number(raw));
+      return hit?.id ?? "";
+    }
+    return raw;
+  }
+
+  /* ---------- 弹层通用 ---------- */
+
+  const dialogs = Array.from(document.querySelectorAll<HTMLDialogElement>("dialog"));
+  for (const dialog of dialogs) {
+    dialog.querySelectorAll("[data-close]").forEach((button) =>
+      button.addEventListener("click", () => dialog.close()),
+    );
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      statusFilter = tab.dataset.status ?? "open";
+      tabs.forEach((item) => item.classList.toggle("is-active", item === tab));
+      void loadList();
+    });
+  });
+
+  searchEl.addEventListener("input", () => {
+    if (searchTimer !== null) window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      searchTerm = searchEl.value.trim();
+      void loadList();
+    }, 300);
+  });
+
+  moreBtn.addEventListener("click", () => void loadList({ append: true }));
+
+  inputEl.addEventListener("input", () => {
+    counterEl.textContent = `${inputEl.value.length} / 2000`;
+  });
+  inputEl.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void sendReply(emailCheck.checked);
+    }
+  });
+  sendBtn.addEventListener("click", () => void sendReply(emailCheck.checked));
+
+  $("[data-am-back]").addEventListener("click", backToList);
+  $("[data-am-close]").addEventListener("click", () => {
+    if (!currentThread) return;
+    void patchThread({
+      status: currentThread.status === "closed" ? "open" : "closed",
+    });
+  });
+  categorySelect.addEventListener("change", () => {
+    void patchThread({ category: categorySelect.value });
+  });
+
+  $("[data-am-ban]").addEventListener("click", async () => {
+    if (!currentThread) return;
+    const bansDialog = $<HTMLDialogElement>("[data-bans-dialog]");
+    await loadBans();
+    $<HTMLInputElement>("[data-ban-target]").value = currentThread.user.id;
+    bansDialog.showModal();
+  });
+
+  /* ---------- 群发 ---------- */
+
+  const broadcastDialog = $<HTMLDialogElement>("[data-broadcast-dialog]");
+  const broadcastForm = $<HTMLFormElement>("[data-broadcast-form]");
+  const broadcastStatus = $("[data-broadcast-status]");
+
+  async function loadBroadcastRecords() {
+    const target = $("[data-broadcast-records]");
+    target.textContent = "读取中…";
+    try {
+      const response = await fetch("/api/admin/messages/broadcast", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error();
+      const data = (await response.json()) as {
+        broadcasts: {
+          id: string;
+          type: string;
+          title: string;
+          delivered: number;
+          createdAt: number;
+          revokedAt: number | null;
+        }[];
+      };
+      if (!data.broadcasts.length) {
+        target.textContent = "还没有群发记录。";
+        return;
+      }
+      const table = document.createElement("table");
+      table.className = "am-table";
+      const head = document.createElement("tr");
+      for (const label of ["标题", "投递", "时间", "状态", ""]) {
+        const th = document.createElement("th");
+        th.textContent = label;
+        head.appendChild(th);
+      }
+      table.appendChild(head);
+      for (const item of data.broadcasts) {
+        const tr = document.createElement("tr");
+        const title = document.createElement("td");
+        title.textContent = item.title;
+        const delivered = document.createElement("td");
+        delivered.textContent = String(item.delivered);
+        const time = document.createElement("td");
+        time.textContent = timeText(item.createdAt);
+        const state = document.createElement("td");
+        state.textContent = item.revokedAt ? "已撤回" : "在投";
+        const action = document.createElement("td");
+        if (!item.revokedAt) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "am-linkish";
+          button.textContent = "撤回";
+          button.addEventListener("click", async () => {
+            button.disabled = true;
+            await fetch(`/api/admin/messages/broadcast/${item.id}`, {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { Accept: "application/json" },
+            });
+            await loadBroadcastRecords();
+          });
+          action.appendChild(button);
+        }
+        tr.append(title, delivered, time, state, action);
+        table.appendChild(tr);
+      }
+      target.innerHTML = "";
+      target.appendChild(table);
+    } catch {
+      target.textContent = "记录读取失败。";
+    }
+  }
+
+  $("[data-open-broadcast]").addEventListener("click", async () => {
+    broadcastStatus.textContent = "";
+    broadcastDialog.showModal();
+    await loadBroadcastRecords();
+  });
+
+  $<HTMLTextAreaElement>("[data-broadcast-body]").addEventListener("input", () => {
+    const field = $<HTMLTextAreaElement>("[data-broadcast-body]");
+    $("[data-broadcast-counter]").textContent = `${field.value.length} / 2000`;
+  });
+
+  broadcastForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submit = $<HTMLButtonElement>("[data-broadcast-submit]");
+    const title = $<HTMLInputElement>("[data-broadcast-title]").value.trim();
+    const body = $<HTMLTextAreaElement>("[data-broadcast-body]").value.trim();
+    if (!title || !body) {
+      broadcastStatus.textContent = "标题和正文都不能为空。";
+      return;
+    }
+    if (
+      !window.confirm(
+        `确定把「${title}」发到全站收件箱？发出去之后可以撤回，但通知可能已被读到。`,
+      )
+    ) {
+      return;
+    }
+    submit.disabled = true;
+    broadcastStatus.textContent = "发送中…";
+    try {
+      const response = await fetch("/api/admin/messages/broadcast", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          type: $<HTMLSelectElement>("[data-broadcast-type]").value,
+          title,
+          body,
+          link: $<HTMLInputElement>("[data-broadcast-link]").value.trim(),
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        delivered?: number;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "发送失败。");
+      broadcastStatus.textContent = `已投递 ${payload?.delivered ?? 0} 人。`;
+      broadcastForm.reset();
+      $("[data-broadcast-counter]").textContent = "0 / 2000";
+      await loadBroadcastRecords();
+    } catch (error) {
+      broadcastStatus.textContent =
+        error instanceof Error ? error.message : "发送失败。";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  /* ---------- 设置 ---------- */
+
+  const settingsDialog = $<HTMLDialogElement>("[data-settings-dialog]");
+  const settingsForm = $<HTMLFormElement>("[data-settings-form]");
+  const settingsStatus = $("[data-settings-status]");
+
+  $("[data-open-settings]").addEventListener("click", async () => {
+    settingsStatus.textContent = "";
+    settingsDialog.showModal();
+    try {
+      const response = await fetch("/api/admin/messages/settings", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error();
+      const data = (await response.json()) as {
+        setting: {
+          enabled: boolean;
+          maxPerMinute: number;
+          maxPerDay: number;
+          maxOpenThreads: number;
+          autoCloseDays: number;
+          notice: string;
+        };
+        stats: {
+          created: number;
+          replied: number;
+          avgFirstReplyMs: number | null;
+        };
+      };
+      $<HTMLInputElement>("[data-setting-enabled]").checked = data.setting.enabled;
+      $<HTMLInputElement>("[data-setting-minute]").value = String(
+        data.setting.maxPerMinute,
+      );
+      $<HTMLInputElement>("[data-setting-day]").value = String(
+        data.setting.maxPerDay,
+      );
+      $<HTMLInputElement>("[data-setting-open]").value = String(
+        data.setting.maxOpenThreads,
+      );
+      $<HTMLInputElement>("[data-setting-close]").value = String(
+        data.setting.autoCloseDays,
+      );
+      $<HTMLTextAreaElement>("[data-setting-notice]").value = data.setting.notice;
+      const avg = data.stats.avgFirstReplyMs;
+      $("[data-settings-stats]").textContent =
+        `24 小时：新单 ${data.stats.created} · 已回复 ${data.stats.replied}` +
+        (avg === null
+          ? ""
+          : ` · 平均首次响应 ${Math.round(avg / 60000)} 分钟`);
+    } catch {
+      settingsStatus.textContent = "设置读取失败。";
+    }
+  });
+
+  settingsForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    settingsStatus.textContent = "保存中…";
+    try {
+      const response = await fetch("/api/admin/messages/settings", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          enabled: $<HTMLInputElement>("[data-setting-enabled]").checked,
+          maxPerMinute: Number($<HTMLInputElement>("[data-setting-minute]").value),
+          maxPerDay: Number($<HTMLInputElement>("[data-setting-day]").value),
+          maxOpenThreads: Number($<HTMLInputElement>("[data-setting-open]").value),
+          autoCloseDays: Number($<HTMLInputElement>("[data-setting-close]").value),
+          notice: $<HTMLTextAreaElement>("[data-setting-notice]").value,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "保存失败。");
+      settingsStatus.textContent = "已保存。";
+    } catch (error) {
+      settingsStatus.textContent =
+        error instanceof Error ? error.message : "保存失败。";
+    }
+  });
+
+  /* ---------- 拉黑 ---------- */
+
+  const bansDialog = $<HTMLDialogElement>("[data-bans-dialog]");
+  const bansStatus = $("[data-bans-status]");
+
+  async function loadBans() {
+    const target = $("[data-bans-list]");
+    target.textContent = "读取中…";
+    try {
+      const response = await fetch("/api/admin/messages/bans", {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (!response.ok) throw new Error();
+      const data = (await response.json()) as {
+        bans: {
+          userId: string;
+          reason: string;
+          untilAt: number | null;
+          user: { name: string; email: string; uid: number | null };
+        }[];
+      };
+      if (!data.bans.length) {
+        target.textContent = "名单为空。";
+        return;
+      }
+      const table = document.createElement("table");
+      table.className = "am-table";
+      for (const item of data.bans) {
+        const tr = document.createElement("tr");
+        const who = document.createElement("td");
+        who.textContent = `UID ${item.user.uid ?? "—"} ${item.user.name}`;
+        const reason = document.createElement("td");
+        reason.textContent = item.reason || "—";
+        const until = document.createElement("td");
+        until.textContent = item.untilAt
+          ? timeText(item.untilAt)
+          : "永久";
+        const action = document.createElement("td");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "am-linkish";
+        button.textContent = "解除";
+        button.addEventListener("click", async () => {
+          await fetch(`/api/admin/messages/bans/${item.userId}`, {
+            method: "DELETE",
+            credentials: "same-origin",
+            headers: { Accept: "application/json" },
+          });
+          await loadBans();
+        });
+        action.appendChild(button);
+        tr.append(who, reason, until, action);
+        table.appendChild(tr);
+      }
+      target.innerHTML = "";
+      target.appendChild(table);
+    } catch {
+      target.textContent = "名单读取失败。";
+    }
+  }
+
+  $("[data-open-bans]").addEventListener("click", async () => {
+    bansStatus.textContent = "";
+    bansDialog.showModal();
+    await loadBans();
+  });
+
+  $("[data-ban-submit]").addEventListener("click", async () => {
+    const raw = $<HTMLInputElement>("[data-ban-target]").value.trim();
+    if (!raw) {
+      bansStatus.textContent = "先填用户 ID 或 UID。";
+      return;
+    }
+    bansStatus.textContent = "处理中…";
+    const userId = await resolveUser(raw);
+    if (!userId) {
+      bansStatus.textContent = "没找到这个用户。";
+      return;
+    }
+    const untilRaw = $<HTMLInputElement>("[data-ban-until]").value;
+    try {
+      const response = await fetch("/api/admin/messages/bans", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId,
+          reason: $<HTMLInputElement>("[data-ban-reason]").value,
+          untilAt: untilRaw ? new Date(untilRaw).getTime() : null,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "加入失败。");
+      bansStatus.textContent = "已加入名单。";
+      await loadBans();
+    } catch (error) {
+      bansStatus.textContent =
+        error instanceof Error ? error.message : "加入失败。";
+    }
+  });
+
+  /* ---------- 主动开单 ---------- */
+
+  const composeDialog = $<HTMLDialogElement>("[data-compose-dialog]");
+  const composeForm = $<HTMLFormElement>("[data-compose-form]");
+  const composeStatus = $("[data-compose-status]");
+
+  $("[data-open-compose]").addEventListener("click", () => {
+    composeStatus.textContent = "";
+    composeDialog.showModal();
+  });
+
+  composeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const raw = $<HTMLInputElement>("[data-compose-target]").value.trim();
+    const subject = $<HTMLInputElement>("[data-compose-subject]").value.trim();
+    const body = $<HTMLTextAreaElement>("[data-compose-body]").value.trim();
+    if (!raw || !subject || !body) {
+      composeStatus.textContent = "收件人、标题、正文都要填。";
+      return;
+    }
+    composeStatus.textContent = "发送中…";
+    const userId = await resolveUser(raw);
+    if (!userId) {
+      composeStatus.textContent = "没找到这个用户。";
+      return;
+    }
+    try {
+      const response = await fetch("/api/admin/messages", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          userId,
+          category: $<HTMLSelectElement>("[data-compose-category]").value,
+          subject,
+          body,
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        id?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "发送失败。");
+      composeDialog.close();
+      composeForm.reset();
+      if (payload?.id) await openThread(payload.id);
+    } catch (error) {
+      composeStatus.textContent =
+        error instanceof Error ? error.message : "发送失败。";
+    }
+  });
+
+  const initialId = new URL(window.location.href).searchParams.get("id");
+  if (initialId) {
+    statusEl.hidden = true;
+    contentEl.hidden = false;
+    void openThread(initialId);
+  } else {
+    void loadList();
+  }
+</script>

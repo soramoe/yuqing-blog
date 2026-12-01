@@ -58,6 +58,7 @@ const SITEMAP_EXCLUDE = [
   /^\/forgot-password(\/|$)/,
   /^\/my-images(\/|$)/,
   /^\/notifications(\/|$)/,
+  /^\/messages(\/|$)/,
   /^\/points(\/|$)/,
   /^\/shop(\/|$)/,
   /^\/upload(\/|$)/,

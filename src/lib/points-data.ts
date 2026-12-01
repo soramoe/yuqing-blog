@@ -1,7 +1,7 @@
 import {
-  CHECKIN_REWARD,
   calculateCheckinStreak,
   chinaDateKey,
+  readPointsSetting,
   type PointTransactionItem,
   type PointsSummary,
 } from "./points";
@@ -28,10 +28,11 @@ export async function getPointsSummary(
   db: D1Database,
   userId: string,
 ): Promise<PointsSummary> {
-  const [balanceResult, transactionResult, checkinResult] = await Promise.all([
-    db
-      .prepare(
-        `SELECT
+  const [balanceResult, transactionResult, checkinResult, setting] =
+    await Promise.all([
+      db
+        .prepare(
+          `SELECT
           COALESCE(
             (SELECT balance FROM point_account WHERE user_id = ?),
             0
@@ -44,12 +45,12 @@ export async function getPointsSummary(
             ),
             0
           ) AS totalEarned`,
-      )
-      .bind(userId, userId)
-      .first<BalanceRow>(),
-    db
-      .prepare(
-        `SELECT
+        )
+        .bind(userId, userId)
+        .first<BalanceRow>(),
+      db
+        .prepare(
+          `SELECT
           id,
           amount,
           type,
@@ -60,20 +61,21 @@ export async function getPointsSummary(
         WHERE user_id = ?
         ORDER BY created_at DESC, id DESC
         LIMIT 12`,
-      )
-      .bind(userId)
-      .all<TransactionRow>(),
-    db
-      .prepare(
-        `SELECT checkin_date AS checkinDate
+        )
+        .bind(userId)
+        .all<TransactionRow>(),
+      db
+        .prepare(
+          `SELECT checkin_date AS checkinDate
          FROM daily_checkin
          WHERE user_id = ?
          ORDER BY checkin_date DESC
          LIMIT 366`,
-      )
-      .bind(userId)
-      .all<CheckinRow>(),
-  ]);
+        )
+        .bind(userId)
+        .all<CheckinRow>(),
+      readPointsSetting(db),
+    ]);
 
   const today = chinaDateKey();
   const checkinDates = checkinResult.results.map((row) => row.checkinDate);
@@ -93,7 +95,7 @@ export async function getPointsSummary(
     totalEarned: Number(balanceResult?.totalEarned ?? 0),
     streak: calculateCheckinStreak(checkinDates, today),
     checkedInToday: checkinDates.includes(today),
-    checkinReward: CHECKIN_REWARD,
+    checkinReward: setting.checkinReward,
     transactions,
   };
 }

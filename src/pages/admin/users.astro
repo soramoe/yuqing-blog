@@ -93,6 +93,19 @@ import "../../styles/admin-users.css";
             <span>登录页说明正文</span>
             <textarea rows="4" maxlength="600" data-setting-body></textarea>
           </label>
+          <label>
+            <span>「获取注册码」按钮地址</span>
+            <input
+              type="url"
+              maxlength="500"
+              placeholder="https://example.com/get-code"
+              data-setting-url
+            />
+            <small class="admin-invite-hint">
+              显示在登录页验证注册码按钮下方，点击新标签打开。留空则不显示按钮；
+              只接受 http(s) 地址或站内 / 开头路径。
+            </small>
+          </label>
           <div class="admin-invite-actions">
             <button type="submit" class="admin-invite-primary" data-settings-submit>
               保存设置
@@ -506,10 +519,12 @@ import "../../styles/admin-users.css";
     const points = $<HTMLInputElement>("[data-setting-points]");
     const title = $<HTMLInputElement>("[data-setting-title]");
     const body = $<HTMLTextAreaElement>("[data-setting-body]");
+    const codeUrl = $<HTMLInputElement>("[data-setting-url]");
     if (enabled) enabled.checked = data.setting.enabled;
     if (points) points.value = String(data.setting.defaultPoints);
     if (title) title.value = data.setting.noticeTitle;
     if (body) body.value = data.setting.noticeBody;
+    if (codeUrl) codeUrl.value = data.setting.getCodeUrl;
   };
 
   const load = async () => {
@@ -595,6 +610,7 @@ import "../../styles/admin-users.css";
         ),
         noticeTitle: $<HTMLInputElement>("[data-setting-title]")?.value ?? "",
         noticeBody: $<HTMLTextAreaElement>("[data-setting-body]")?.value ?? "",
+        getCodeUrl: $<HTMLInputElement>("[data-setting-url]")?.value ?? "",
       });
       setStatus("设置已保存。", "success");
       await load();

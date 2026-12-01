@@ -135,6 +135,21 @@ const isActive = (href: string) => {
         // 隐私模式等场景下忽略
       }
     };
+    // 未读数放 localStorage：storage 事件能跨页签同步（sessionStorage 不会触发）
+    const unreadGet = () => {
+      try {
+        return window.localStorage.getItem(UNREAD_CACHE_KEY);
+      } catch {
+        return null;
+      }
+    };
+    const unreadSet = (value: number) => {
+      try {
+        window.localStorage.setItem(UNREAD_CACHE_KEY, String(value));
+      } catch {
+        // 忽略
+      }
+    };
 
     const applyAuthState = (loggedIn: boolean, unread?: number) => {
       if (!authNav || !authLabel) return;
@@ -144,8 +159,8 @@ const isActive = (href: string) => {
         authNav.href = "/account/";
         authLabel.textContent = "账户";
         if (notifNav) notifNav.hidden = false;
-        if (badge && typeof unread === "number" && unread > 0) {
-          badge.hidden = false;
+        if (badge && typeof unread === "number") {
+          badge.hidden = unread <= 0;
           badge.textContent = unread > 9 ? "9+" : String(unread);
         }
       } else {
@@ -156,9 +171,32 @@ const isActive = (href: string) => {
       }
     };
 
+    /** 通知 + 工单的未读总数，角标合并计 */
+    const pullUnread = async () => {
+      try {
+        const response = await fetch("/api/notifications", {
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) return;
+        const payload = (await response.json()) as {
+          unread?: number;
+          ticketUnread?: number;
+          total?: number;
+        };
+        const total =
+          Number(payload.total) ||
+          Number(payload.unread ?? 0) + Number(payload.ticketUnread ?? 0);
+        unreadSet(total);
+        applyAuthState(true, total);
+      } catch {
+        // 静默，下一次再拉
+      }
+    };
+
     // 1) 缓存优先呈现
     if (cacheGet(AUTH_CACHE_KEY) === "1") {
-      const cachedUnread = Number(cacheGet(UNREAD_CACHE_KEY) ?? "0");
+      const cachedUnread = Number(unreadGet() ?? "0");
       applyAuthState(true, Number.isFinite(cachedUnread) ? cachedUnread : 0);
     }
 
@@ -177,27 +215,32 @@ const isActive = (href: string) => {
         if (!data?.user) {
           // 未登录（或已在别处退出）：清缓存并恢复「登录」
           window.localStorage.removeItem(AUTH_CACHE_KEY);
-          window.sessionStorage.removeItem(UNREAD_CACHE_KEY);
+          window.localStorage.removeItem(UNREAD_CACHE_KEY);
           applyAuthState(false);
           return;
         }
         cacheSet(AUTH_CACHE_KEY, "1");
         applyAuthState(true);
-        // 登录后拉取未读站内信数量
-        fetch("/api/notifications", {
-          credentials: "same-origin",
-          headers: { Accept: "application/json" },
-        })
-          .then((response) => (response.ok ? response.json() : null))
-          .then((payload) => {
-            const unread = Number(payload?.unread ?? 0);
-            window.sessionStorage.setItem(UNREAD_CACHE_KEY, String(unread));
-            applyAuthState(true, unread);
-          })
-          .catch(() => undefined);
+        // 登录后拉取未读数（通知 + 工单合并）
+        void pullUnread();
       })
       .catch(() => undefined)
       .finally(() => window.clearTimeout(timer));
+
+    // 跨页签同步：在别的标签页标记已读后，这里的角标跟着变
+    window.addEventListener("storage", (event) => {
+      if (event.key !== UNREAD_CACHE_KEY) return;
+      const value = Number(event.newValue ?? "0");
+      applyAuthState(true, Number.isFinite(value) ? value : 0);
+    });
+
+    // 页面在前台时每 60 秒校准一次，页面隐藏就不打扰
+    window.setInterval(() => {
+      if (!document.hidden) void pullUnread();
+    }, 60_000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) void pullUnread();
+    });
   }
 </script>
 

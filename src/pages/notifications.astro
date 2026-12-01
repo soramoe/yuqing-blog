@@ -2,23 +2,67 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
-<BaseLayout title="站内信" description="渔情站内通知中心。">
+<BaseLayout title="站内信" description="渔情站内通知中心。" noindex>
   <main class="notif-shell">
     <p class="eyebrow">INBOX</p>
     <div class="notif-head">
       <h1>站内信</h1>
-      <button id="read-all" class="notif-readall" type="button" hidden>
-        全部已读
-      </button>
+      <div class="notif-actions">
+        <a class="notif-link" href="/messages/">我的工单 →</a>
+        <button id="read-all" class="notif-readall" type="button" hidden>
+          全部已读
+        </button>
+        <button id="clear-read" class="notif-readall" type="button" hidden>
+          清空已读
+        </button>
+      </div>
     </div>
-    <p id="status" class="notif-status">正在加载…</p>
+    <p id="status" class="notif-status" aria-live="polite">正在加载…</p>
 
     <div id="login-prompt" class="notif-login" hidden>
       <p>登录后才能查看你的站内信。</p>
-      <a class="button button-primary" href="/login/">去登录</a>
+      <a class="button button-primary" href="/login/?next=%2Fnotifications%2F">
+        去登录
+      </a>
     </div>
 
-    <ul id="list" class="notif-list" hidden></ul>
+    <div id="notif-body" hidden>
+      <div class="notif-filters" role="tablist" aria-label="通知筛选">
+        <button
+          class="notif-filter is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-filter="all"
+        >
+          全部
+        </button>
+        <button
+          class="notif-filter"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-filter="unread"
+        >
+          未读
+        </button>
+        <button
+          class="notif-filter"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-filter="alert"
+        >
+          提醒
+        </button>
+      </div>
+
+      <ul id="list" class="notif-list"></ul>
+      <p id="empty" class="notif-empty" hidden>这里还没有消息。</p>
+      <button id="more" class="notif-more" type="button" hidden>
+        加载更多
+      </button>
+    </div>
   </main>
 </BaseLayout>
 
@@ -37,13 +81,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
   .notif-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 1rem;
+    gap: 0.75rem 1rem;
   }
   h1 {
     font-size: 2rem;
     margin: 0 0 1rem;
+  }
+  .notif-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
   }
   .notif-readall {
     border: 0;
@@ -53,6 +105,18 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     font: inherit;
     font-size: 0.85rem;
     padding: 0.2rem 0.4rem;
+  }
+  .notif-readall:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+  .notif-link {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .notif-link:hover {
+    color: var(--accent);
   }
   .notif-status {
     color: var(--muted);
@@ -67,6 +131,28 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     gap: 1rem;
     justify-items: start;
   }
+  .notif-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin: 0.5rem 0 1rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .notif-filter {
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.85rem;
+    padding: 0.45rem 0.7rem;
+  }
+  .notif-filter.is-active {
+    border-bottom-color: var(--accent);
+    color: var(--text);
+    font-weight: 600;
+  }
   .notif-list {
     list-style: none;
     margin: 0;
@@ -74,11 +160,37 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     display: grid;
     gap: 0.7rem;
   }
+  .notif-empty {
+    margin: 0;
+    padding: 2rem 1.25rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--r-2);
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+  }
+  .notif-more {
+    display: block;
+    width: 100%;
+    margin-top: 0.9rem;
+    padding: 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: var(--r-2);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .notif-more:hover {
+    color: var(--text);
+  }
 </style>
 
 <style is:global>
   /* 通知条目由 JS 动态创建，样式需全局生效 */
   .notif-item {
+    position: relative;
     border: 1px solid var(--border);
     border-left: 3px solid var(--border);
     border-radius: var(--r-2);
@@ -89,10 +201,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .notif-item.unread {
     border-left-color: var(--accent);
   }
+  .notif-item.alert {
+    border-left-color: var(--color-danger, #b3261e);
+  }
   .notif-item h2 {
     font-size: 0.95rem;
     margin: 0 0 0.3rem;
     color: var(--text);
+    padding-right: 2.5rem;
   }
   .notif-item.unread h2::before {
     content: "●";
@@ -106,6 +222,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     color: var(--muted);
     font-size: 0.85rem;
     line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
   .notif-item time {
     display: block;
@@ -117,13 +235,43 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .notif-item a {
     color: var(--accent);
   }
+  .notif-delete {
+    position: absolute;
+    top: 0.6rem;
+    right: 0.6rem;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0.2rem 0.35rem;
+    opacity: 0;
+  }
+  .notif-item:hover .notif-delete,
+  .notif-delete:focus-visible {
+    opacity: 0.75;
+  }
+  .notif-delete:hover {
+    color: var(--color-danger, #b3261e);
+    opacity: 1;
+  }
 </style>
 
 <script>
   const statusEl = document.getElementById("status") as HTMLElement;
   const loginPrompt = document.getElementById("login-prompt") as HTMLElement;
+  const bodyEl = document.getElementById("notif-body") as HTMLElement;
   const listEl = document.getElementById("list") as HTMLElement;
+  const emptyEl = document.getElementById("empty") as HTMLElement;
+  const moreBtn = document.getElementById("more") as HTMLButtonElement;
   const readAllBtn = document.getElementById("read-all") as HTMLButtonElement;
+  const clearReadBtn = document.getElementById(
+    "clear-read",
+  ) as HTMLButtonElement;
+  const filters = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".notif-filter"),
+  );
 
   interface NotificationItem {
     id: string;
@@ -135,6 +283,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     createdAt: number;
   }
 
+  let filter = "all";
+  let cursor: string | null = null;
+  let unread = 0;
+
+  const typeParam = () => (filter === "alert" ? "alert" : "");
+
+  function params(append: boolean) {
+    const search = new URLSearchParams();
+    if (filter === "unread") search.set("filter", "unread");
+    const type = typeParam();
+    if (type) search.set("type", type);
+    if (append && cursor) search.set("cursor", cursor);
+    return search;
+  }
+
   async function markRead(id: string | null) {
     await fetch("/api/notifications", {
       method: "POST",
@@ -144,31 +307,71 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }).catch(() => undefined);
   }
 
-  function render(items: NotificationItem[], unread: number) {
-    statusEl.hidden = true;
-    listEl.hidden = false;
+  function syncActions() {
     readAllBtn.hidden = unread === 0;
-    listEl.innerHTML = "";
+    clearReadBtn.hidden = unread === 0;
+  }
+
+  function render(items: NotificationItem[], append: boolean) {
+    if (!append) listEl.innerHTML = "";
     for (const item of items) {
       const li = document.createElement("li");
-      li.className = "notif-item" + (item.readAt ? "" : " unread");
+      li.className =
+        "notif-item" +
+        (item.readAt ? "" : " unread") +
+        (item.type === "warning" || item.type === "error" ? " alert" : "");
+      li.dataset.id = item.id;
+
       const title = document.createElement("h2");
       title.textContent = item.title;
       const body = document.createElement("p");
       body.textContent = item.body;
       const time = document.createElement("time");
       time.textContent = new Date(item.createdAt).toLocaleString("zh-CN");
+      time.dateTime = new Date(item.createdAt).toISOString();
       li.append(title, body, time);
+
       if (item.link) {
         const link = document.createElement("a");
         link.href = item.link;
         link.textContent = "查看";
-        link.addEventListener("click", () => void markRead(item.id));
+        link.addEventListener("click", (event) => {
+          event.stopPropagation();
+          void markRead(item.id);
+        });
         li.appendChild(link);
       }
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "notif-delete";
+      remove.setAttribute("aria-label", "删除这条通知");
+      remove.textContent = "×";
+      remove.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        remove.disabled = true;
+        const response = await fetch(
+          `/api/notifications?id=${encodeURIComponent(item.id)}`,
+          { method: "DELETE", credentials: "same-origin" },
+        ).catch(() => null);
+        if (!response?.ok) {
+          remove.disabled = false;
+          return;
+        }
+        li.remove();
+        if (!item.readAt) {
+          unread = Math.max(0, unread - 1);
+          syncActions();
+        }
+        emptyEl.hidden = listEl.children.length > 0;
+      });
+      li.appendChild(remove);
+
       if (!item.readAt) {
         li.addEventListener("click", () => {
           li.classList.remove("unread");
+          unread = Math.max(0, unread - 1);
+          syncActions();
           void markRead(item.id);
         });
       }
@@ -176,9 +379,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
   }
 
-  async function load() {
+  async function load(options: { append?: boolean } = {}) {
+    const append = options.append === true;
+    if (!append) {
+      cursor = null;
+      statusEl.hidden = false;
+      statusEl.textContent = "正在加载…";
+    }
     try {
-      const response = await fetch("/api/notifications", {
+      const response = await fetch(`/api/notifications?${params(append)}`, {
         credentials: "same-origin",
         headers: { Accept: "application/json" },
       });
@@ -187,11 +396,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         loginPrompt.hidden = false;
         return;
       }
+      if (!response.ok) throw new Error("加载失败");
       const data = (await response.json()) as {
         unread: number;
+        ticketUnread: number;
         items: NotificationItem[];
+        nextCursor: string | null;
       };
-      render(data.items ?? [], data.unread ?? 0);
+
+      unread = data.unread ?? 0;
+      statusEl.hidden = true;
+      bodyEl.hidden = false;
+      syncActions();
+      if (data.ticketUnread > 0) {
+        statusEl.hidden = false;
+        statusEl.textContent = `你有 ${data.ticketUnread} 张工单有新回复。`;
+      }
+
+      render(data.items ?? [], append);
+      cursor = data.nextCursor;
+      moreBtn.hidden = !cursor;
+      emptyEl.hidden = listEl.children.length > 0;
     } catch {
       statusEl.textContent = "加载失败，请稍后重试。";
     }
@@ -215,8 +440,40 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       loginPrompt.hidden = false;
     });
 
+  filters.forEach((button) => {
+    button.addEventListener("click", () => {
+      filter = button.dataset.filter ?? "all";
+      for (const item of filters) {
+        const active = item === button;
+        item.classList.toggle("is-active", active);
+        item.setAttribute("aria-selected", String(active));
+      }
+      void load();
+    });
+  });
+
   readAllBtn.addEventListener("click", async () => {
+    readAllBtn.disabled = true;
     await markRead(null);
+    readAllBtn.disabled = false;
     void load();
+  });
+
+  clearReadBtn.addEventListener("click", async () => {
+    if (!window.confirm("清空所有已读通知？未读的不会被删。")) return;
+    clearReadBtn.disabled = true;
+    await fetch("/api/notifications?scope=read", {
+      method: "DELETE",
+      credentials: "same-origin",
+    }).catch(() => undefined);
+    clearReadBtn.disabled = false;
+    void load();
+  });
+
+  moreBtn.addEventListener("click", () => void load({ append: true }));
+
+  // 页面回到前台时刷一次，维持角标和列表同步
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && loginPrompt.hidden) void load();
   });
 </script>

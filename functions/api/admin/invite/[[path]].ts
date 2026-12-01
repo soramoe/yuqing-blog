@@ -9,6 +9,7 @@ import {
   UID_RESERVED_END,
   formatInviteCode,
   generateInviteCode,
+  normalizeGetCodeUrl,
   readInviteSetting,
 } from "../../../../src/lib/invite";
 import type {
@@ -276,6 +277,11 @@ async function handleSettings(env: Env, operatorId: string, body: Record<string,
   if (typeof body.noticeBody === "string") {
     sets.push("notice_body = ?");
     values.push(body.noticeBody.trim().slice(0, 600));
+  }
+  // 空串表示不显示「获取注册码」按钮；非法地址（非 http(s)/站内路径）也存空串
+  if (typeof body.getCodeUrl === "string") {
+    sets.push("get_code_url = ?");
+    values.push(normalizeGetCodeUrl(body.getCodeUrl).slice(0, 500));
   }
 
   if (!sets.length) return json({ error: "没有需要更新的内容。" }, 400);

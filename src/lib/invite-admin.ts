@@ -39,6 +39,8 @@ export interface AdminInviteOverview {
     defaultPoints: number;
     noticeTitle: string;
     noticeBody: string;
+    /** 登录页「获取注册码」按钮的跳转地址；空串 = 不显示按钮 */
+    getCodeUrl: string;
     /** 限时开放注册截止时间戳；0 或未过期之外都视为未开放 */
     openUntil: number;
     updatedAt: number;

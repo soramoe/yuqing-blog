@@ -1,0 +1,844 @@
+---
+import AuthLayout from "../components/AuthLayout.astro";
+import "../styles/messages.css";
+---
+
+<AuthLayout
+  title="站内信"
+  description="给站长写信、查看回复。"
+  eyebrow="MESSAGES"
+  bodyClass="page-auth page-messages"
+  compact
+>
+  <div class="messages-topbar">
+    <a href="/account/">← 返回账户</a>
+    <a href="/notifications/">通知中心 →</a>
+  </div>
+
+  <p class="messages-status" data-messages-status role="status">正在加载…</p>
+
+  <div class="messages-empty" data-messages-gate hidden>
+    <p>登录后才能给站长写信、查看回复。</p>
+    <a class="auth-button" href="/login/?next=%2Fmessages%2F">去登录</a>
+  </div>
+
+  <div data-messages-content hidden>
+    <!-- 列表 -->
+    <div data-messages-list-view>
+      <div class="messages-head">
+        <div>
+          <p class="eyebrow">TICKETS</p>
+          <h1>我的工单</h1>
+        </div>
+        <div class="messages-head-actions">
+          <span class="messages-count" data-messages-count></span>
+          <button class="auth-button" type="button" data-messages-compose>
+            新建工单
+          </button>
+        </div>
+      </div>
+
+      <p class="messages-notice" data-messages-notice hidden></p>
+
+      <div class="messages-filters" role="tablist" aria-label="工单筛选">
+        <button
+          class="messages-filter is-active"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          data-status="all"
+        >
+          全部
+        </button>
+        <button
+          class="messages-filter"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-status="open"
+        >
+          待回复
+        </button>
+        <button
+          class="messages-filter"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-status="replied"
+        >
+          已回复
+        </button>
+        <button
+          class="messages-filter"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          data-status="closed"
+        >
+          已关闭
+        </button>
+      </div>
+
+      <p class="messages-status" data-list-status role="status"></p>
+      <ul class="messages-list" data-messages-list hidden></ul>
+      <p class="messages-empty" data-messages-empty hidden>
+        还没有工单。<br />
+        遇到问题、想提建议，或者账号上有疑问，都可以写一张。
+      </p>
+      <button class="messages-more" type="button" data-messages-more hidden>
+        加载更多
+      </button>
+    </div>
+
+    <!-- 会话 -->
+    <div class="thread-view" data-thread-view hidden>
+      <div class="thread-head">
+        <div>
+          <p class="eyebrow" data-thread-category>工单</p>
+          <h2 class="thread-title" data-thread-subject></h2>
+          <p class="thread-sub">
+            <span data-thread-status></span>
+            <span data-thread-time></span>
+          </p>
+        </div>
+        <div class="thread-actions">
+          <button
+            class="thread-action"
+            type="button"
+            data-thread-back
+          >
+            返回列表
+          </button>
+          <button
+            class="thread-action"
+            type="button"
+            data-thread-close
+            hidden
+          >
+            关闭工单
+          </button>
+          <button
+            class="thread-action"
+            type="button"
+            data-thread-reopen
+            hidden
+          >
+            重新打开
+          </button>
+        </div>
+      </div>
+
+      <div class="thread-body" data-thread-body></div>
+
+      <div class="thread-composer">
+        <textarea
+          data-thread-input
+          placeholder="继续补充…（Ctrl + Enter 发送）"
+          maxlength="2000"
+        ></textarea>
+        <div class="thread-composer-foot">
+          <span class="thread-counter" data-thread-counter>0 / 2000</span>
+          <button class="auth-button" type="button" data-thread-send>
+            发送
+          </button>
+        </div>
+        <p class="messages-status" data-thread-message role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="messages-dialog" data-compose-dialog>
+    <form class="messages-form" method="dialog" data-compose-form>
+      <div class="messages-form-head">
+        <div>
+          <p class="eyebrow">NEW TICKET</p>
+          <h2>新建工单</h2>
+        </div>
+        <button
+          class="messages-form-close"
+          type="button"
+          aria-label="关闭"
+          data-compose-close
+        >
+          ×
+        </button>
+      </div>
+
+      <div class="messages-cats" role="radiogroup" aria-label="分类">
+        <button class="messages-cat" type="button" data-cat="bug">故障</button>
+        <button class="messages-cat" type="button" data-cat="account">
+          账号
+        </button>
+        <button class="messages-cat" type="button" data-cat="feature">
+          建议
+        </button>
+        <button class="messages-cat" type="button" data-cat="report">
+          举报
+        </button>
+        <button class="messages-cat" type="button" data-cat="other">
+          其他
+        </button>
+      </div>
+
+      <input
+        type="text"
+        data-compose-subject
+        placeholder="标题：一句话说清问题"
+        maxlength="80"
+        required
+      />
+      <textarea
+        data-compose-body
+        placeholder="详细描述：在哪个页面、做了什么、看到什么结果。"
+        maxlength="2000"
+        required
+      ></textarea>
+
+      <p class="messages-form-status" data-compose-status role="status"></p>
+
+      <div class="messages-form-foot">
+        <span data-compose-counter>0 / 2000</span>
+        <button class="messages-submit" type="submit" data-compose-submit>
+          提交工单
+        </button>
+      </div>
+    </form>
+  </dialog>
+</AuthLayout>
+
+<script>
+  interface ThreadItem {
+    id: string;
+    category: string;
+    subject: string;
+    status: string;
+    lastSenderRole: string;
+    userUnread: number;
+    adminUnread: number;
+    lastMessageAt: number;
+    createdAt: number;
+    closedAt: number | null;
+    excerpt: string;
+  }
+
+  interface MessageItem {
+    id: string;
+    threadId: string;
+    senderId: string;
+    senderRole: string;
+    body: string;
+    createdAt: number;
+  }
+
+  const CATEGORY_LABELS: Record<string, string> = {
+    bug: "故障",
+    account: "账号",
+    feature: "建议",
+    report: "举报",
+    other: "其他",
+  };
+  const STATUS_LABELS: Record<string, string> = {
+    open: "待回复",
+    replied: "已回复",
+    closed: "已关闭",
+  };
+
+  const statusEl = document.querySelector<HTMLElement>(
+    "[data-messages-status]",
+  )!;
+  const gateEl = document.querySelector<HTMLElement>("[data-messages-gate]")!;
+  const contentEl = document.querySelector<HTMLElement>(
+    "[data-messages-content]",
+  )!;
+  const listView = document.querySelector<HTMLElement>(
+    "[data-messages-list-view]",
+  )!;
+  const threadView = document.querySelector<HTMLElement>("[data-thread-view]")!;
+  const listEl = document.querySelector<HTMLElement>("[data-messages-list]")!;
+  const emptyEl = document.querySelector<HTMLElement>("[data-messages-empty]")!;
+  const moreBtn = document.querySelector<HTMLButtonElement>(
+    "[data-messages-more]",
+  )!;
+  const listStatus = document.querySelector<HTMLElement>("[data-list-status]")!;
+  const countEl = document.querySelector<HTMLElement>("[data-messages-count]")!;
+  const noticeEl = document.querySelector<HTMLElement>(
+    "[data-messages-notice]",
+  )!;
+  const composeBtn = document.querySelector<HTMLButtonElement>(
+    "[data-messages-compose]",
+  )!;
+  const dialog = document.querySelector<HTMLDialogElement>(
+    "[data-compose-dialog]",
+  )!;
+  const composeForm = document.querySelector<HTMLFormElement>(
+    "[data-compose-form]",
+  )!;
+  const composeClose = document.querySelector<HTMLButtonElement>(
+    "[data-compose-close]",
+  )!;
+  const composeSubject = document.querySelector<HTMLInputElement>(
+    "[data-compose-subject]",
+  )!;
+  const composeBody = document.querySelector<HTMLTextAreaElement>(
+    "[data-compose-body]",
+  )!;
+  const composeStatus = document.querySelector<HTMLElement>(
+    "[data-compose-status]",
+  )!;
+  const composeCounter = document.querySelector<HTMLElement>(
+    "[data-compose-counter]",
+  )!;
+  const composeSubmit = document.querySelector<HTMLButtonElement>(
+    "[data-compose-submit]",
+  )!;
+
+  const threadSubject = document.querySelector<HTMLElement>(
+    "[data-thread-subject]",
+  )!;
+  const threadCategory = document.querySelector<HTMLElement>(
+    "[data-thread-category]",
+  )!;
+  const threadStatus = document.querySelector<HTMLElement>(
+    "[data-thread-status]",
+  )!;
+  const threadTime = document.querySelector<HTMLElement>("[data-thread-time]")!;
+  const threadBody = document.querySelector<HTMLElement>("[data-thread-body]")!;
+  const threadInput = document.querySelector<HTMLTextAreaElement>(
+    "[data-thread-input]",
+  )!;
+  const threadCounter = document.querySelector<HTMLElement>(
+    "[data-thread-counter]",
+  )!;
+  const threadSend = document.querySelector<HTMLButtonElement>(
+    "[data-thread-send]",
+  )!;
+  const threadMessage = document.querySelector<HTMLElement>(
+    "[data-thread-message]",
+  )!;
+  const threadBack = document.querySelector<HTMLButtonElement>(
+    "[data-thread-back]",
+  )!;
+  const threadClose = document.querySelector<HTMLButtonElement>(
+    "[data-thread-close]",
+  )!;
+  const threadReopen = document.querySelector<HTMLButtonElement>(
+    "[data-thread-reopen]",
+  )!;
+
+  const filters = Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".messages-filter"),
+  );
+  const catButtons = Array.from(
+    document.querySelectorAll<HTMLButtonElement>("[data-cat]"),
+  );
+
+  let statusFilter = "all";
+  let cursor: string | null = null;
+  let category = "";
+  let currentThreadId: string | null = null;
+  let threadStatusValue = "";
+  let pollTimer: number | null = null;
+  let composeCategory = "";
+
+  interface ThreadMeta {
+    id: string;
+    category: string;
+    subject: string;
+    status: string;
+    createdAt: number;
+    lastMessageAt: number;
+  }
+
+  let currentThread: ThreadMeta | null = null;
+  /** 已渲染到的最新消息时间，增量拉取只取比它新的 */
+  let lastSeenAt = 0;
+
+  const timeText = (value: number) =>
+    new Date(value).toLocaleString("zh-CN", {
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+  const setListStatus = (text: string) => {
+    listStatus.textContent = text;
+  };
+
+  function renderRows(items: ThreadItem[], append: boolean) {
+    if (!append) listEl.innerHTML = "";
+    for (const item of items) {
+      const li = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className =
+        "msg-row" + (item.userUnread > 0 ? " unread" : "");
+
+      const top = document.createElement("div");
+      top.className = "msg-row-top";
+      const tag = document.createElement("span");
+      tag.className = "msg-tag";
+      tag.textContent = CATEGORY_LABELS[item.category] ?? "工单";
+      const subject = document.createElement("span");
+      subject.className = "msg-subject";
+      subject.textContent = item.subject;
+      top.append(tag, subject);
+
+      const excerpt = document.createElement("p");
+      excerpt.className = "msg-excerpt";
+      excerpt.textContent =
+        (item.lastSenderRole === "admin" ? "站长：" : "我：") + item.excerpt;
+
+      const meta = document.createElement("div");
+      meta.className = "msg-meta";
+      const status = document.createElement("span");
+      status.className = "msg-status";
+      status.textContent = STATUS_LABELS[item.status] ?? "";
+      const time = document.createElement("span");
+      time.textContent = timeText(item.lastMessageAt);
+      meta.append(status, time);
+
+      button.append(top, excerpt, meta);
+      button.addEventListener("click", () => void openThread(item.id));
+      li.appendChild(button);
+      listEl.appendChild(li);
+    }
+  }
+
+  async function loadList(options: { append?: boolean } = {}) {
+    const append = options.append === true;
+    if (!append) {
+      cursor = null;
+      setListStatus("加载中…");
+    }
+    const params = new URLSearchParams({ status: statusFilter });
+    if (cursor && append) params.set("cursor", cursor);
+
+    try {
+      const response = await fetch(`/api/messages?${params.toString()}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.status === 401) {
+        statusEl.hidden = true;
+        gateEl.hidden = false;
+        return;
+      }
+      if (!response.ok) throw new Error("加载失败");
+      const data = (await response.json()) as {
+        threads: ThreadItem[];
+        nextCursor: string | null;
+        unread: number;
+        openCount: number;
+        setting: { enabled: boolean; notice: string; maxOpenThreads: number };
+      };
+
+      statusEl.hidden = true;
+      contentEl.hidden = false;
+      countEl.textContent = data.unread
+        ? `未读 ${data.unread} · 进行中 ${data.openCount}`
+        : `进行中 ${data.openCount}`;
+      if (data.setting.notice) {
+        noticeEl.textContent = data.setting.notice;
+        noticeEl.hidden = false;
+      }
+      composeBtn.disabled = !data.setting.enabled;
+      composeBtn.title = data.setting.enabled
+        ? ""
+        : "站内信暂时关闭";
+
+      renderRows(data.threads ?? [], append);
+      cursor = data.nextCursor;
+      moreBtn.hidden = !cursor;
+      emptyEl.hidden = !(listEl.children.length === 0);
+      setListStatus("");
+      listStatus.dataset.state = "";
+    } catch {
+      setListStatus("加载失败，请稍后重试。");
+      listStatus.dataset.state = "error";
+    }
+  }
+
+  function setThreadMessage(text: string, state: "ok" | "error" | "idle") {
+    threadMessage.textContent = text;
+    threadMessage.dataset.state = state;
+  }
+
+  function renderMessages(items: MessageItem[], append: boolean) {
+    if (!append) threadBody.innerHTML = "";
+    for (const item of items) {
+      const bubble = document.createElement("div");
+      bubble.className =
+        "bubble " + (item.senderRole === "admin" ? "admin" : "user");
+      bubble.dataset.id = item.id;
+      const body = document.createElement("p");
+      body.className = "bubble-body";
+      body.textContent = item.body;
+      const time = document.createElement("time");
+      time.className = "bubble-time";
+      time.textContent = timeText(item.createdAt);
+      time.dateTime = new Date(item.createdAt).toISOString();
+      bubble.append(body, time);
+      threadBody.appendChild(bubble);
+      lastSeenAt = Math.max(lastSeenAt, item.createdAt);
+    }
+    if (items.length) {
+      threadBody.lastElementChild?.scrollIntoView({
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+  }
+
+  function applyThreadMeta(thread: ThreadMeta) {
+    currentThread = thread;
+    threadStatusValue = thread.status;
+    threadSubject.textContent = thread.subject;
+    threadCategory.textContent = `工单 · ${CATEGORY_LABELS[thread.category] ?? "其他"}`;
+    threadStatus.textContent = STATUS_LABELS[thread.status] ?? thread.status;
+    threadTime.textContent = timeText(thread.lastMessageAt);
+    threadClose.hidden = thread.status === "closed";
+    threadReopen.hidden = thread.status !== "closed";
+    threadInput.disabled = thread.status === "closed";
+    threadSend.disabled = thread.status === "closed";
+    threadInput.placeholder =
+      thread.status === "closed"
+        ? "工单已关闭，重新打开后才能继续回复。"
+        : "继续补充…（Ctrl + Enter 发送）";
+  }
+
+  async function openThread(id: string) {
+    currentThreadId = id;
+    currentThread = null;
+    lastSeenAt = 0;
+    listView.hidden = true;
+    threadView.hidden = false;
+    threadBody.innerHTML = "";
+    setThreadMessage("", "idle");
+
+    try {
+      const response = await fetch(`/api/messages/${id}`, {
+        credentials: "same-origin",
+        headers: { Accept: "application/json" },
+      });
+      if (response.status === 401) {
+        statusEl.hidden = true;
+        gateEl.hidden = false;
+        return;
+      }
+      if (response.status === 404) {
+        setThreadMessage("工单不存在或无权访问。", "error");
+        return;
+      }
+      if (!response.ok) throw new Error("加载失败");
+      const data = (await response.json()) as {
+        thread: ThreadMeta;
+        messages: MessageItem[];
+      };
+      applyThreadMeta(data.thread);
+      renderMessages(data.messages, false);
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", id);
+      window.history.replaceState({}, "", url);
+      startPolling();
+    } catch {
+      setThreadMessage("加载失败，请稍后重试。", "error");
+    }
+  }
+
+  function backToList() {
+    currentThreadId = null;
+    currentThread = null;
+    stopPolling();
+    threadView.hidden = true;
+    listView.hidden = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("id");
+    window.history.replaceState({}, "", url);
+    void loadList();
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = window.setInterval(() => {
+      if (document.hidden || !currentThreadId) return;
+      void refreshThread();
+    }, 45_000);
+  }
+
+  function stopPolling() {
+    if (pollTimer !== null) {
+      window.clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  /** 增量拉：只取比已渲染内容更新的消息 */
+  async function refreshThread() {
+    if (!currentThreadId) return;
+    try {
+      const response = await fetch(
+        `/api/messages/${currentThreadId}?after=${lastSeenAt}`,
+        { credentials: "same-origin", headers: { Accept: "application/json" } },
+      );
+      if (!response.ok) return;
+      const data = (await response.json()) as {
+        thread: ThreadMeta;
+        messages: MessageItem[];
+      };
+      applyThreadMeta(data.thread);
+      if (data.messages.length) {
+        const known = new Set(
+          Array.from(threadBody.querySelectorAll(".bubble")).map(
+            (el) => (el as HTMLElement).dataset.id ?? "",
+          ),
+        );
+        renderMessages(
+          data.messages.filter((item) => !known.has(item.id)),
+          true,
+        );
+      }
+    } catch {
+      // 轮询失败静默，下一轮再试
+    }
+  }
+
+  async function sendReply() {
+    if (!currentThreadId) return;
+    const body = threadInput.value.trim();
+    if (!body) {
+      setThreadMessage("写点什么再发送。", "error");
+      return;
+    }
+    threadSend.disabled = true;
+    setThreadMessage("发送中…", "idle");
+    try {
+      const response = await fetch(`/api/messages/${currentThreadId}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ body }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        id?: string;
+        createdAt?: number;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "发送失败。");
+
+      if (payload?.id && payload.createdAt) {
+        renderMessages(
+          [
+            {
+              id: payload.id,
+              threadId: currentThreadId,
+              senderId: "",
+              senderRole: "user",
+              body,
+              createdAt: payload.createdAt,
+            },
+          ],
+          true,
+        );
+      }
+      threadInput.value = "";
+      updateCounter(threadInput, threadCounter);
+      setThreadMessage("已发送。", "ok");
+      if (currentThread) {
+        applyThreadMeta({
+          ...currentThread,
+          status: "open",
+          lastMessageAt: Date.now(),
+        });
+      }
+    } catch (error) {
+      setThreadMessage(
+        error instanceof Error ? error.message : "发送失败。",
+        "error",
+      );
+    } finally {
+      threadSend.disabled = threadStatusValue === "closed";
+    }
+  }
+
+  async function changeStatus(action: "close" | "reopen") {
+    if (!currentThreadId) return;
+    setThreadMessage("处理中…", "idle");
+    try {
+      const response = await fetch(
+        `/api/messages/${currentThreadId}/${action}`,
+        {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+        },
+      );
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        status?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "操作失败。");
+      const next = payload?.status === "closed" ? "closed" : "open";
+      if (currentThread) {
+        applyThreadMeta({
+          ...currentThread,
+          status: next,
+          lastMessageAt: Date.now(),
+        });
+      }
+      setThreadMessage(
+        next === "closed" ? "工单已关闭。" : "工单已重新打开。",
+        "ok",
+      );
+    } catch (error) {
+      setThreadMessage(
+        error instanceof Error ? error.message : "操作失败。",
+        "error",
+      );
+    }
+  }
+
+  function updateCounter(
+    field: HTMLTextAreaElement,
+    target: HTMLElement,
+    max = 2000,
+  ) {
+    const length = field.value.length;
+    target.textContent = `${length} / ${max}`;
+    target.classList.toggle("over", length > max);
+  }
+
+  function setComposeStatus(text: string, state: "ok" | "error" | "idle") {
+    composeStatus.textContent = text;
+    composeStatus.dataset.state = state;
+  }
+
+  function selectCategory(value: string) {
+    composeCategory = value;
+    for (const button of catButtons) {
+      const active = button.dataset.cat === value;
+      button.classList.toggle("is-active", active);
+      button.setAttribute("aria-checked", String(active));
+    }
+  }
+
+  filters.forEach((button) => {
+    button.addEventListener("click", () => {
+      statusFilter = button.dataset.status ?? "all";
+      for (const item of filters) {
+        const active = item === button;
+        item.classList.toggle("is-active", active);
+        item.setAttribute("aria-selected", String(active));
+      }
+      void loadList();
+    });
+  });
+
+  catButtons.forEach((button) => {
+    button.addEventListener("click", () => selectCategory(button.dataset.cat ?? ""));
+    button.setAttribute("aria-checked", "false");
+    button.setAttribute("role", "radio");
+  });
+
+  composeBtn.addEventListener("click", () => {
+    setComposeStatus("", "idle");
+    dialog.showModal();
+  });
+  composeClose.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+
+  composeBody.addEventListener("input", () =>
+    updateCounter(composeBody, composeCounter),
+  );
+  threadInput.addEventListener("input", () =>
+    updateCounter(threadInput, threadCounter),
+  );
+
+  threadInput.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void sendReply();
+    }
+  });
+
+  composeForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!composeCategory) {
+      setComposeStatus("先选一个分类。", "error");
+      return;
+    }
+    const subject = composeSubject.value.trim();
+    const body = composeBody.value.trim();
+    if (!subject) {
+      setComposeStatus("标题不能为空。", "error");
+      return;
+    }
+    if (!body) {
+      setComposeStatus("内容不能为空。", "error");
+      return;
+    }
+
+    composeSubmit.disabled = true;
+    setComposeStatus("提交中…", "idle");
+    try {
+      const response = await fetch("/api/messages", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          category: composeCategory,
+          subject,
+          body,
+          pagePath: document.referrer
+            ? new URL(document.referrer).pathname
+            : "/messages/",
+        }),
+      });
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+        id?: string;
+      } | null;
+      if (!response.ok) throw new Error(payload?.error || "提交失败。");
+      dialog.close();
+      composeForm.reset();
+      selectCategory("");
+      updateCounter(composeBody, composeCounter);
+      if (payload?.id) await openThread(payload.id);
+    } catch (error) {
+      setComposeStatus(
+        error instanceof Error ? error.message : "提交失败。",
+        "error",
+      );
+    } finally {
+      composeSubmit.disabled = false;
+    }
+  });
+
+  moreBtn.addEventListener("click", () => void loadList({ append: true }));
+  threadBack.addEventListener("click", backToList);
+  threadSend.addEventListener("click", () => void sendReply());
+  threadClose.addEventListener("click", () => void changeStatus("close"));
+  threadReopen.addEventListener("click", () => void changeStatus("reopen"));
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && currentThreadId) void refreshThread();
+  });
+
+  const initialId = new URL(window.location.href).searchParams.get("id");
+  if (initialId) {
+    contentEl.hidden = false;
+    statusEl.hidden = true;
+    listView.hidden = true;
+    threadView.hidden = false;
+    void openThread(initialId);
+  } else {
+    void loadList();
+  }
+</script>

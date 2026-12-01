@@ -42,10 +42,10 @@ import "../styles/points.css";
         <div class="points-checkin-action">
           <p>
             今日签到可获得
-            <strong data-checkin-reward>5</strong>
+            <strong data-checkin-reward>—</strong>
             积分
           </p>
-          <button type="button" data-checkin-button>签到 +5</button>
+          <button type="button" data-checkin-button>签到</button>
         </div>
       </section>
     </div>
@@ -344,7 +344,7 @@ import "../styles/points.css";
         createdAt: Date.now(),
       });
       renderSummary(previewSummary);
-      setStatus("预览签到成功，获得 5 积分。");
+      setStatus(`预览签到成功，获得 ${previewSummary.checkinReward} 积分。`);
       return;
     }
 
