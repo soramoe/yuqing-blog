@@ -1,43 +1,44 @@
 /* ============================================================================
-   Design System v4 — 白底 / 夜航
-   默认浅色（纯白），深色由 html[data-theme="dark"] 覆盖。
-   变量分两层：新语义（--bg / --ink / --amber）+ 旧别名（--color-* / --accent）。
+   Design System v5 — 夜航（默认）/ 樱粉
+   默认深色。html[data-theme] 恒为已解析的 dark|light：BaseLayout 头部内联脚本
+   在首帧前写入；无 JS 时静态标记就是 data-theme="dark"。
+   浅色只在「跟随系统」且系统为浅色时出现，由 :root[data-theme="light"] 覆盖。
+   变量分两层：新语义（--bg / --ink / --accent）+ 旧别名（--color-* / --on-accent）。
    ============================================================================ */
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 
-  /* ---- 白底（默认） ------------------------------------------------ */
-  --bg: #ffffff;
-  --bg-2: #f8f6f2;        /* 面板 / 行悬停：带一点纸感 */
-  --bg-3: #f0ece5;        /* 抬起层：行内代码、占位 */
-  /* 代码块底板。比页面白略暖、比 --bg-3 亮，让代码是「亮块」而不是「暗块」，
-     同时保证语法色在它上面都能过 4.5:1。必须与 astro.config.mjs 的
-     shikiLight editor.background 保持一致。 */
-  --code-bg: #faf8f4;
-  --ink: #191714;         /* 正文 */
-  --ink-2: #6b655c;       /* 次要 */
-  --ink-3: #736d62;       /* 标签 / 序号，4.75:1 on surface */
-  --rule: #e9e5df;        /* 发丝线 */
-  --rule-2: #d8d1c7;      /* 分区线 / 输入框 */
+  /* ---- 夜航（默认） ------------------------------------------------ */
+  --bg: #101214;
+  --bg-2: #171a1d;
+  --bg-3: #1e2226;
+  /* 代码块底板。必须与 astro.config.mjs 的 shikiNight editor.background 一致，
+     否则样式表与内联色打架。 */
+  --code-bg: #182027;
+  --ink: #eae6df;         /* 正文 */
+  --ink-2: #aaa49a;       /* 次要 */
+  --ink-3: #8f877c;       /* 标签 / 序号 */
+  --rule: #262b30;        /* 发丝线 */
+  --rule-2: #3a4147;      /* 分区线 / 输入框 */
 
-  --amber: #b45309;       /* 唯一强调色，白底 5.1:1 */
-  --amber-2: #92400e;
-  --amber-ink: #ffffff;   /* 压在意色块上的字 */
+  --accent: #f7b0c4;      /* 樱粉，唯一强调色，#101214 上 10.69:1 */
+  --accent-2: #ffd3dd;    /* 悬停 / 容器内强调字，13.96:1 */
+  --accent-ink: #1a1014;  /* 压在意色块上的字，10.60:1 */
 
-  --teal: #0f766e;
-  --red: #b42318;
-  --ok: #1f7a4d;
+  --teal: #74aba3;
+  --red: #d4736a;
+  --ok: #7fb68a;
 
   /* 深色浮层（灯箱、私密角标）在两种主题下都保持深色 */
   --on-dark: #f4f2ee;
-  --scrim: rgba(17, 19, 21, 0.55);
-  --scrim-strong: rgba(17, 19, 21, 0.92);
-  --overlay-faint: rgba(23, 25, 27, 0.04);
-  --overlay-soft: rgba(23, 25, 27, 0.07);
-  --overlay-line: rgba(23, 25, 27, 0.13);
-  --overlay-line-strong: rgba(23, 25, 27, 0.3);
-  --shadow-pop: 0 18px 48px rgba(17, 23, 29, 0.14);
+  --scrim: rgba(5, 8, 10, 0.72);
+  --scrim-strong: rgba(5, 8, 10, 0.94);
+  --overlay-faint: rgba(244, 242, 238, 0.04);
+  --overlay-soft: rgba(244, 242, 238, 0.07);
+  --overlay-line: rgba(244, 242, 238, 0.13);
+  --overlay-line-strong: rgba(244, 242, 238, 0.3);
+  --shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.45);
 
   /* ---- 字体 -------------------------------------------------------- */
   --font-ui: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC",
@@ -98,35 +99,35 @@
   --pad-page: clamp(1.25rem, 3vw, 2.5rem);
 }
 
-/* ---- 夜航（深色） -------------------------------------------------- */
-:root[data-theme="dark"] {
-  color-scheme: dark;
+/* ---- 浅色（仅在「跟随系统」+ 系统浅色时启用） ---------------------- */
+:root[data-theme="light"] {
+  color-scheme: light;
 
-  --bg: #101214;
-  --bg-2: #171a1d;
-  --bg-3: #1e2226;
-  --code-bg: #182027;     /* 与 shikiNight editor.background 一致 */
-  --ink: #eae6df;
-  --ink-2: #aaa49a;
-  --ink-3: #8f877c;
-  --rule: #262b30;
-  --rule-2: #3a4147;
+  --bg: #ffffff;
+  --bg-2: #f8f6f2;        /* 面板 / 行悬停：带一点纸感 */
+  --bg-3: #f0ece5;        /* 抬起层：行内代码、占位 */
+  --code-bg: #faf8f4;     /* 与 shikiLight editor.background 一致 */
+  --ink: #191714;
+  --ink-2: #6b655c;
+  --ink-3: #736d62;       /* 4.75:1 on surface */
+  --rule: #e9e5df;
+  --rule-2: #d8d1c7;
 
-  --amber: #e4a055;
-  --amber-2: #f1c68c;
-  --amber-ink: #18120a;
+  --accent: #b03a63;      /* 樱粉的重樱版，白底 5.78:1、bg-3 上 4.91:1 */
+  --accent-2: #8f2c55;    /* 悬停 / 容器内强调字，7.90:1；行内代码用它 */
+  --accent-ink: #ffffff;  /* 压在意色块上的字，5.78:1 */
 
-  --teal: #74aba3;
-  --red: #d4736a;
-  --ok: #7fb68a;
+  --teal: #0f766e;
+  --red: #b42318;
+  --ok: #1f7a4d;
 
-  --scrim: rgba(5, 8, 10, 0.72);
-  --scrim-strong: rgba(5, 8, 10, 0.94);
-  --overlay-faint: rgba(244, 242, 238, 0.04);
-  --overlay-soft: rgba(244, 242, 238, 0.07);
-  --overlay-line: rgba(244, 242, 238, 0.13);
-  --overlay-line-strong: rgba(244, 242, 238, 0.3);
-  --shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --scrim: rgba(17, 19, 21, 0.55);
+  --scrim-strong: rgba(17, 19, 21, 0.92);
+  --overlay-faint: rgba(23, 25, 27, 0.04);
+  --overlay-soft: rgba(23, 25, 27, 0.07);
+  --overlay-line: rgba(23, 25, 27, 0.13);
+  --overlay-line-strong: rgba(23, 25, 27, 0.3);
+  --shadow-pop: 0 18px 48px rgba(17, 23, 29, 0.14);
 }
 
 /* ============================================================================
@@ -140,17 +141,17 @@
   --color-border: var(--rule);
   --color-border-strong: var(--rule-2);
 
-  --color-primary: var(--amber);
-  --color-primary-dark: var(--amber-2);
-  --color-primary-light: var(--amber-2);
+  --color-primary: var(--accent);
+  --color-primary-dark: var(--accent-2);
+  --color-primary-light: var(--accent-2);
 
   --color-success: var(--ok);
-  --color-warning: var(--amber);
+  --color-warning: var(--accent);
   --color-danger: var(--red);
 
-  /* 旧强调色只剩橙色还在 stories.css 里用，别名到站点琥珀；
-     珊瑚 / 鼠尾草已无引用，直接删掉，别再复活。 */
-  --color-accent-orange: var(--amber);
+  /* --color-accent-orange 是旧名，值早就不橙了，只因为 stories.css 还有 57 处在用
+     才留着；新代码用 --accent。珊瑚 / 鼠尾草已无引用，别再复活。 */
+  --color-accent-orange: var(--accent);
 
   --background: var(--bg);
   --surface: var(--bg-2);
@@ -158,9 +159,8 @@
   --muted: var(--ink-2);
   --border: var(--rule);
   --strong-border: var(--rule-2);
-  --accent: var(--amber);
   --bad: var(--red);
-  --on-accent: var(--amber-ink);
+  --on-accent: var(--accent-ink);
   --text-strong: var(--ink);
   --ink-base: var(--bg);
   --elevated: var(--bg-3);
@@ -272,7 +272,7 @@
 
 /* Color Utilities */
 .text-primary {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .text-secondary {
@@ -280,12 +280,12 @@
 }
 
 .bg-primary {
-  background-color: var(--amber);
-  color: var(--amber-ink);
+  background-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .border-primary {
-  border-color: var(--amber);
+  border-color: var(--accent);
 }
 
 /* Spacing Utilities */

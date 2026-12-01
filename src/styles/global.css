@@ -158,7 +158,7 @@ select:focus {
   left: 0;
   width: 2px;
   height: 1.1em;
-  background: var(--amber);
+  background: var(--accent);
   content: "";
   transform: translateY(-50%);
 }
@@ -355,7 +355,7 @@ select:focus {
   font-size: var(--text-sm);
 }
 
-/* 全局 input:focus 会再给输入框套一圈 3px 琥珀光晕，
+/* 全局 input:focus 会再给输入框套一圈 3px 樱粉光晕，
    和搜索行的下划线是两套指示；这里只留下划线，环交给表单。 */
 .island-search-form #island-search-input:focus {
   box-shadow: none;
@@ -827,7 +827,7 @@ h3 {
 
 /* 没有封面的文章：不占一块空白封面，改成带强调线的文字卡 */
 .post-card.no-cover {
-  border-top: 2px solid var(--amber);
+  border-top: 2px solid var(--accent);
 }
 
 .post-card.no-cover .post-cover {
@@ -1314,13 +1314,14 @@ h3 {
   padding-left: 1.35em;
 }
 
-/* 行内代码：底色仍用 --bg-3（浅灰够薄），字色用 --amber-2 而不是 --amber ——
-   --amber 在 --bg-3 上只有 4.26:1，小字不达标；--amber-2 是 6.02:1。 */
+/* 行内代码：底色仍用 --bg-3（抬起层够薄），字色用 --accent-2 而不是 --accent ——
+   浅色下 --accent 在 --bg-3 上只有 4.91:1，贴着达标线；--accent-2 是 6.71:1。
+   深色下分别是 9.12 / 11.90，都远远够。 */
 .prose code {
   padding: 0.12em 0.32em;
   border-radius: var(--r-1);
   background: var(--bg-3);
-  color: var(--amber-2);
+  color: var(--accent-2);
   font-family: var(--font-mono);
   font-size: 0.86em;
 }

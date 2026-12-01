@@ -98,7 +98,7 @@
 
 .rt-rail .rt-stat strong {
   margin-left: 6px;
-  color: var(--amber);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
@@ -225,7 +225,7 @@
 }
 
 .rt-col-bar {
-  background: var(--amber);
+  background: var(--accent);
   opacity: 0.82;
   min-height: 2px;
 }
@@ -309,9 +309,9 @@
 
 .rt-field input:focus,
 .rt-field select:focus {
-  border-color: var(--amber);
+  border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 12%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .rt-form-foot {
@@ -349,8 +349,8 @@
 }
 
 .rt-btn:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .rt-btn:disabled {
@@ -359,14 +359,14 @@
 }
 
 .rt-btn-primary {
-  border-color: var(--amber);
-  background: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
   color: var(--on-accent);
 }
 
 .rt-btn-primary:hover {
-  border-color: var(--amber-2);
-  background: var(--amber-2);
+  border-color: var(--accent-2);
+  background: var(--accent-2);
   color: var(--on-accent);
 }
 
@@ -381,8 +381,8 @@
 }
 
 .rt-btn-text:hover {
-  border-bottom-color: var(--amber);
-  color: var(--amber);
+  border-bottom-color: var(--accent);
+  color: var(--accent);
 }
 
 .rt-btn-danger:hover {
@@ -523,18 +523,18 @@
 }
 
 .rt-table input:focus {
-  border-color: var(--amber);
+  border-color: var(--accent);
   outline: none;
 }
 
 .rt-table input[type="checkbox"] {
   width: 16px;
   height: 16px;
-  accent-color: var(--amber);
+  accent-color: var(--accent);
 }
 
 .rt-table .rt-row-dirty {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .rt-empty {
@@ -626,7 +626,7 @@
 }
 
 .rt-detail input:focus {
-  border-color: var(--amber);
+  border-color: var(--accent);
   outline: none;
 }
 
@@ -640,7 +640,7 @@
 }
 
 .rt-switch[data-state="off"] {
-  border-left-color: var(--amber);
+  border-left-color: var(--accent);
 }
 
 .rt-switch-head {
@@ -693,8 +693,8 @@
 }
 
 .rt-switch-badge[data-state="off"] {
-  border-color: color-mix(in srgb, var(--amber) 45%, var(--rule-2));
-  color: var(--amber);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule-2));
+  color: var(--accent);
 }
 
 .rt-toggle {
@@ -748,8 +748,8 @@
 }
 
 .rt-toggle input:focus-visible + .rt-toggle-track {
-  border-color: var(--amber);
-  outline: 1px solid var(--amber);
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
   outline-offset: 2px;
 }
 

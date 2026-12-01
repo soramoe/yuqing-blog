@@ -56,7 +56,7 @@
 
 .rl-stat strong {
   margin-left: 6px;
-  color: var(--amber);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--text-base);
   font-variant-numeric: tabular-nums;
@@ -116,9 +116,9 @@
 }
 
 .rl-field input:focus {
-  border-color: var(--amber);
+  border-color: var(--accent);
   outline: none;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 12%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .rl-btn {
@@ -140,8 +140,8 @@
 }
 
 .rl-btn:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .rl-btn:disabled {
@@ -150,14 +150,14 @@
 }
 
 .rl-btn-primary {
-  border-color: var(--amber);
-  background: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
   color: var(--on-accent);
 }
 
 .rl-btn-primary:hover {
-  border-color: var(--amber-2);
-  background: var(--amber-2);
+  border-color: var(--accent-2);
+  background: var(--accent-2);
   color: var(--on-accent);
 }
 
@@ -172,8 +172,8 @@
 }
 
 .rl-btn-text:hover {
-  border-bottom-color: var(--amber);
-  color: var(--amber);
+  border-bottom-color: var(--accent);
+  color: var(--accent);
 }
 
 
@@ -221,11 +221,11 @@
 
 .rl-doc-hint a {
   color: var(--ink);
-  border-bottom: 1px solid var(--amber);
+  border-bottom: 1px solid var(--accent);
 }
 
 .rl-doc-hint a:hover {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 /* 价目表 */
@@ -353,7 +353,7 @@
 
 .rl-badge {
   padding: 1px 7px;
-  background: var(--amber);
+  background: var(--accent);
   color: var(--on-accent);
   font-size: var(--text-2xs);
   letter-spacing: 0.02em;
@@ -372,8 +372,8 @@
 }
 
 .rl-copy:hover {
-  border-bottom-color: var(--amber);
-  color: var(--amber);
+  border-bottom-color: var(--accent);
+  color: var(--accent);
 }
 
 .rl-health {
@@ -417,9 +417,9 @@
 }
 
 .rl-chip-accent {
-  border-color: color-mix(in srgb, var(--amber) 42%, transparent);
-  background: color-mix(in srgb, var(--amber) 8%, transparent);
-  color: var(--amber);
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
 }
 
 .rl-prices {
@@ -583,7 +583,7 @@
   margin-top: 20px;
   padding: 14px 16px;
   border: 1px solid var(--rule-2);
-  border-left: 2px solid var(--amber);
+  border-left: 2px solid var(--accent);
   background: color-mix(in srgb, var(--bg-2) 58%, transparent);
 }
 

@@ -10,7 +10,7 @@
 
 .recipes-head .eyebrow {
   margin: 0 0 0.4rem;
-  color: var(--amber);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   letter-spacing: 0.12em;
@@ -35,7 +35,7 @@
 
 .recipes-create {
   flex: 0 0 auto;
-  color: var(--amber);
+  color: var(--accent);
   font-size: var(--text-xs);
   text-decoration: none;
 }
@@ -85,14 +85,14 @@
 }
 
 .recipes-sort:hover {
-  color: var(--amber);
-  border-color: var(--amber);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .recipes-sort.is-active {
-  border-color: var(--amber);
-  background: var(--amber);
-  color: var(--amber-ink);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .recipes-count {
@@ -137,7 +137,7 @@
 }
 
 .recipe-card:hover {
-  border-color: color-mix(in srgb, var(--amber) 55%, var(--rule));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--rule));
   box-shadow: var(--shadow-pop);
   transform: translateY(-2px);
 }
@@ -244,8 +244,8 @@
 }
 
 .recipes-more button:hover:not(:disabled) {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .recipes-more button:disabled {
@@ -304,8 +304,8 @@
 }
 
 .recipe-modal-x:hover {
-  color: var(--amber);
-  border-color: var(--amber);
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .recipe-modal-media {
@@ -336,7 +336,7 @@
 
 .recipe-modal-body .eyebrow {
   margin: 0;
-  color: var(--amber);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--text-2xs);
   letter-spacing: 0.12em;
@@ -390,7 +390,7 @@
   border: 0;
   border-bottom: 1px solid var(--rule-2);
   background: none;
-  color: var(--amber);
+  color: var(--accent);
   font: inherit;
   font-size: var(--text-xs);
   letter-spacing: 0;
@@ -399,7 +399,7 @@
 }
 
 .recipe-prompt-head button:hover {
-  border-color: var(--amber);
+  border-color: var(--accent);
 }
 
 .recipe-prompt {
@@ -444,10 +444,10 @@
   justify-content: center;
   min-height: 2.4rem;
   padding: 0 1.1rem;
-  border: 1px solid var(--amber);
+  border: 1px solid var(--accent);
   border-radius: var(--r-2);
-  background: var(--amber);
-  color: var(--amber-ink);
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: var(--text-xs);
   text-decoration: none;
 }

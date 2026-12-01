@@ -374,7 +374,7 @@
   width: 100%;
   height: 100%;
   background:
-    radial-gradient(circle at 78% 22%, color-mix(in srgb, var(--amber) 10%, transparent), transparent 34%),
+    radial-gradient(circle at 78% 22%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 34%),
     var(--bg-3);
 }
 
@@ -505,9 +505,9 @@
   display: inline-block;
   margin-left: 8px;
   padding: 1px 7px;
-  border: 1px solid color-mix(in srgb, var(--amber) 42%, transparent);
-  background: color-mix(in srgb, var(--amber) 8%, transparent);
-  color: var(--amber);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
   font-size: var(--text-2xs);
   font-weight: var(--w-regular);
   letter-spacing: 0.02em;
@@ -548,13 +548,13 @@
 }
 
 .page-home .home-model:hover .home-model-name {
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .page-home .home-model-badge {
   flex: 0 0 auto;
   padding: 1px 6px;
-  background: var(--amber);
+  background: var(--accent);
   color: var(--on-accent);
   font-size: var(--text-2xs);
   letter-spacing: 0.02em;
@@ -586,7 +586,7 @@
 }
 
 .page-home .home-model-price strong {
-  color: var(--amber);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
@@ -610,8 +610,8 @@
 }
 
 .page-home .home-models-note a:hover {
-  border-color: var(--amber);
-  color: var(--amber);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .page-home .home-gallery {

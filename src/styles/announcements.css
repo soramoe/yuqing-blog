@@ -91,7 +91,7 @@
 
 .page-announcements .announcements-filters button:hover,
 .page-announcements .announcements-filters button.is-active {
-  border-bottom-color: var(--amber);
+  border-bottom-color: var(--accent);
   background: transparent;
   color: var(--text);
 }
@@ -158,8 +158,8 @@
 
 .page-announcements .announcement-item[data-type="warning"] .announcement-type,
 .page-announcements .announcement-item[data-type="maintenance"] .announcement-type {
-  border-color: color-mix(in srgb, var(--amber) 45%, var(--rule-2));
-  color: var(--amber);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule-2));
+  color: var(--accent);
 }
 
 .page-announcements .announcement-item h2 {

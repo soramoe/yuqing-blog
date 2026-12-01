@@ -44,13 +44,13 @@
 
 ## 2. 设计语言
 
-一句话：**白底纸感的编辑部版式**——衬线标题、发丝线分组、一个琥珀色强调点、方形控件。
+一句话：**夜航底上的纸感编辑部版式**——衬线标题、发丝线分组、一个樱粉强调点、方形控件。浅色是「跟随系统」下的备用外观，不是默认。
 
-`/ai-image/` 是**形态例外、配色不例外**：站长 2026-11-30 要求按 PosterFlow 参考图重做工作台结构（顶栏 + 左编译器 + 右网格画布），随后明确「结合当前网站 UI 来做，不要连背景色都模仿」。因此页内 `--aw-*` 令牌**全部指向 `design-system.css` 的站点令牌**（`--aw-bg: var(--bg)`、`--aw-accent: var(--amber)` …），浅色白底纸感、深色夜航自动跟随；唯一允许私有的是布局尺寸（`--aw-radius` 也走 `--r-2`）。不要把 `--aw-*` 提到全局，它只在 `<main>` 内有效。
+`/ai-image/` 是**形态例外、配色不例外**：站长 2026-11-30 要求按 PosterFlow 参考图重做工作台结构（顶栏 + 左编译器 + 右网格画布），随后明确「结合当前网站 UI 来做，不要连背景色都模仿」。因此页内 `--aw-*` 令牌**全部指向 `design-system.css` 的站点令牌**（`--aw-bg: var(--bg)`、`--aw-accent: var(--accent)` …），夜航与浅色纸感自动跟随；唯一允许私有的是布局尺寸（`--aw-radius` 也走 `--r-2`）。不要把 `--aw-*` 提到全局，它只在 `<main>` 内有效。
 
 ### 2.1 五条原则
 
-1. **一个强调色，只给「当前、可点、数字」。** 全站只有 `--amber` 一个彩色；其余靠明度分层。成功/危险色只用于状态，不做装饰。
+1. **一个强调色，只给「当前、可点、数字」。** 全站只有 `--accent` 一个彩色；其余靠明度分层。成功/危险色只用于状态，不做装饰。
 2. **线是发丝，不是框。** 分组之间画一条 1px `--rule`；卡片靠底色差 + 留白分层，不叠边框。一个面板最多一个边框。
 3. **中文衬线做标题，无衬线做正文。** `h1/h2/h3` 已经是 `--font-display`（`global.css`），不要再改回无衬线或加负字距。
 4. **方形。** 圆角只有 `--r-1`(4px) / `--r-2`(6px)；胶囊（`--r-pill`）只留给极少数状态点。
@@ -70,45 +70,50 @@
 
 ## 3. 令牌
 
-全部定义在 `src/styles/design-system.css`，深色由 `:root[data-theme="dark"]` 覆盖。**不要在页面里写十六进制颜色**，需要新色先加令牌。
+全部定义在 `src/styles/design-system.css`。**默认夜航深色**；浅色由 `:root[data-theme="light"]` 覆盖，只在「跟随系统」+ 系统浅色时出现。**不要在页面里写十六进制颜色**，需要新色先加令牌。
+
+主题只有两档：**暗色（默认，固定）** 和 **跟随系统**，切换器是侧栏底部的两枚文字 tab（`Header.astro` 的 `[data-theme-set]`）。`html[data-theme]` 写的是**已解析值** `dark|light`——`BaseLayout` 头部内联脚本在首帧前按 `?theme=` > 本地偏好解析，没有 JS 时静态标记就是 `data-theme="dark"`。所以页面里的 `:root[data-theme="dark"]` 和 `:root:not([data-theme="dark"])`（=浅色）两种写法都照旧可用。localStorage 键仍是 `theme`，只认 `dark|system`；旧的 `light` 一律按暗色处理。`?theme=dark|light|system` 是调试用的强制覆盖，优先级高于本地偏好，也会被切换器尊重（高亮仍跟随本地偏好）。
 
 ### 3.1 颜色
 
-| 语义令牌 | 浅色（默认） | 深色 | 用途 |
+| 语义令牌 | 深色（默认） | 浅色 | 用途 |
 | --- | --- | --- | --- |
-| `--bg` | `#ffffff` | `#101214` | 页面底 |
-| `--bg-2` | `#f8f6f2` | `#171a1d` | 面板 / 悬停底 |
-| `--bg-3` | `#f0ece5` | `#1e2226` | 抬起层：画布底、缩略图底、行内代码底 |
-| `--code-bg` | `#faf8f4` | `#182027` | 代码块底板。**必须与 `astro.config.mjs` 里 `editor.background` 逐字节一致** |
-| `--ink` | `#191714` | `#eae6df` | 正文与标题 |
-| `--ink-2` | `#6b655c` | `#aaa49a` | 次要文字、动作链接 |
-| `--ink-3` | `#736d62` | `#8f877c` | 标签、序号、说明 |
-| `--rule` | `#e9e5df` | `#262b30` | 发丝线（组内） |
-| `--rule-2` | `#d8d1c7` | `#3a4147` | 分区线、输入框边框 |
-| `--amber` | `#b45309` | `#e4a055` | 唯一强调色 |
-| `--amber-2` | `#92400e` | `#f1c68c` | 强调色悬停 |
-| `--amber-ink`（别名 `--on-accent`） | `#ffffff` | `#18120a` | 压在意色块上的字 |
-| `--ok` / `--red` / `--teal` | `#1f7a4d` / `#b42318` / `#0f766e` | 浅化 | 仅状态 |
+| `--bg` | `#101214` | `#ffffff` | 页面底 |
+| `--bg-2` | `#171a1d` | `#f8f6f2` | 面板 / 悬停底 |
+| `--bg-3` | `#1e2226` | `#f0ece5` | 抬起层：画布底、缩略图底、行内代码底 |
+| `--code-bg` | `#182027` | `#faf8f4` | 代码块底板。**必须与 `astro.config.mjs` 里 `editor.background` 逐字节一致** |
+| `--ink` | `#eae6df` | `#191714` | 正文与标题 |
+| `--ink-2` | `#aaa49a` | `#6b655c` | 次要文字、动作链接 |
+| `--ink-3` | `#8f877c` | `#736d62` | 标签、序号、说明 |
+| `--rule` | `#262b30` | `#e9e5df` | 发丝线（组内） |
+| `--rule-2` | `#3a4147` | `#d8d1c7` | 分区线、输入框边框 |
+| `--accent` | `#f7b0c4` | `#b03a63` | 唯一强调色（樱粉） |
+| `--accent-2` | `#ffd3dd` | `#8f2c55` | 强调色悬停 / 容器内强调字 |
+| `--accent-ink`（别名 `--on-accent`） | `#1a1014` | `#ffffff` | 压在意色块上的字 |
+| `--ok` / `--red` / `--teal` | `#7fb68a` / `#d4736a` / `#74aba3` | `#1f7a4d` / `#b42318` / `#0f766e` | 仅状态 |
 
-旧别名 `--color-*`、`--surface`、`--muted`、`--accent`、`--border` 仍然有效，指向上面这些。**新代码用新名**。
+旧别名 `--color-*`、`--surface`、`--muted`、`--accent`、`--border` 仍然有效，指向上面这些。**新代码用新名**。`--amber` / `--amber-2` / `--amber-ink` 已经不存在，遇到就改回 `--accent*`。
 
 实测对比度（WCAG，脚本按 sRGB 相对亮度算）：
 
-| 组合 | 浅色 | 深色 |
+| 组合 | 深色 | 浅色 |
 | --- | --- | --- |
-| `--ink` / `--bg` | 17.89 | 15.09 |
-| `--ink-2` / `--bg` | 5.77 | 7.59 |
-| `--ink-3` / `--bg` | 5.13 | 5.30 |
-| `--ink-3` / `--bg-2` | 4.75 | 4.93 |
-| `--ink-3` / `--bg-3` | 4.36 | 4.52 |
-| `--amber` / `--bg` | 5.02 | 8.46 |
-| `--amber-ink` / `--amber` | 5.02 | 8.37 |
-| `--ok` / `--bg` | 5.32 | 8.01 |
-| `--red` / `--bg` | 6.57 | 5.77 |
-| `--amber-2` / `--bg-3`（行内代码） | 6.02 | 10.06 |
-| 语法色 / `--code-bg`（代码块最暗一档） | 5.69 | 4.80 |
+| `--ink` / `--bg` | 15.09 | 17.89 |
+| `--ink-2` / `--bg` | 7.59 | 5.77 |
+| `--ink-3` / `--bg` | 5.30 | 5.13 |
+| `--ink-3` / `--bg-2` | 4.93 | 4.75 |
+| `--ink-3` / `--bg-3` | 4.52 | 4.36 |
+| `--accent` / `--bg` | 10.69 | 5.78 |
+| `--accent-ink` / `--accent` | 10.60 | 5.78 |
+| `--accent-2` / `--bg-3`（行内代码） | 11.90 | 6.71 |
+| `--accent` / 10% 自身底色（选中态） | 8.91 | 4.98 |
+| `--ok` / `--bg` | 8.01 | 5.32 |
+| `--red` / `--bg` | 5.77 | 6.57 |
+| 语法色 / `--code-bg`（代码块最暗一档） | 4.80 | 5.69 |
 
 除 `--ink-3` / `--bg-3`（浅色 4.36，只许用在大号字或装饰）外全部 ≥4.5。**新加的前景色必须落在这张表的量级**，`--ink-3` 已经是最低一档，不要再往下调浅。代码块的 13 个语法色各自实测值写在 `astro.config.mjs` 的 `tokenColors` 注释里，改色时顺手更新。
+
+樱粉和 `--red` 同属红系（深色相隔 18°、浅色 26°），靠明度和出现频率区分：强调色满地跑，红色只在报错 / 离线出现。别把状态灯做成「强调色 vs 红色」的相邻小点。
 
 ### 3.2 字号
 
@@ -129,7 +134,7 @@
 - 间距：`--s-1…--s-9`（4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 / 96）。
 - 圆角：`--r-1` 4px、`--r-2` 6px、`--r-pill`。
 - 动效：`--dur-1` 140ms、`--dur-2` 240ms、`--ease` = `cubic-bezier(.2,.8,.2,1)`；只做颜色/边框/透明度的过渡，不做位移弹跳。
-- 焦点：输入控件 `border-color: var(--amber)` + `box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 12%, transparent)`；链接与按钮用浏览器默认焦点环，不要 `outline: none`。
+- 焦点：输入控件 `border-color: var(--accent)` + `box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent)`；链接与按钮用浏览器默认焦点环，不要 `outline: none`。
 
 ### 3.4 其余令牌（文档以前漏掉的）
 
@@ -143,7 +148,7 @@
 | 字号原始档 | `--fs-2xs…--fs-3xl`、`--fs-display` | 正文用 `--text-*` 别名；`--fs-xs`(12px) 只剩 `design-system.css` 的 `.type-label` 在用，页面里已无 12px。**新代码不引用 12px 档** |
 | 行高 / 字距 / 字重 | `--lh-tight` `--lh-snug` `--lh-body`、`--track-display` `.01em`、`--track-label` `.04em`、`--w-regular/medium/semibold` | 页面里大量旧写法仍用 `--font-weight-*`（Tailwind 主题），等价但不算新名 |
 | 预设类 | `.type-h1…type-code`、`.text-primary/.text-secondary/.bg-primary/.border-primary`、`.gap-*`、`.p-*` | 早期工具类，历史页面在用；**新页面不新增** |
-| 旧强调色 | `--color-accent-orange` | 已别名到 `--amber`，`stories.css` 还有 57 处在用（见 §9.15）；`--color-accent-coral` / `--color-accent-sage` 已删除 |
+| 旧强调色 | `--color-accent-orange` | 已别名到 `--accent`，`stories.css` 还有 57 处在用（见 §9.15）；`--color-accent-coral` / `--color-accent-sage` 已删除 |
 
 ---
 
@@ -192,8 +197,8 @@
 ```
 
 约定：
-- 状态灯**不加边框和底色**，用文字色表达状态：`online`→`--ok`，`cooldown/busy`→`--amber`，`offline`→`--red`。
-- 读数数字：`--amber` + `--font-mono` + `font-variant-numeric: tabular-nums`。
+- 状态灯**不加边框和底色**，用文字色表达状态：`online`→`--ok`，`cooldown/busy`→`--accent`，`offline`→`--red`。
+- 读数数字：`--accent` + `--font-mono` + `font-variant-numeric: tabular-nums`。
 - 分隔线用 `:not([hidden]) + :not([hidden])::before`，避免隐藏项留下孤立竖线。
 
 ### 4.3 面板（panel）
@@ -237,9 +242,9 @@ padding: 20px 22px;
 
 | 类型 | 样式 | 用在哪 |
 | --- | --- | --- |
-| 实心（主操作） | `background/border: var(--amber)`，字 `--on-accent`，38px 高，方角 | 页面唯一主操作：开始生成、提交审核、去登录 |
-| 描边（次操作） | 透明底 + `1px --rule-2`，悬停转 `--amber` 边框与字 | 翻译、清空、筛选 |
-| 文字（第三级） | 仅 `border-bottom: 1px --rule-2`，悬停转 `--amber` | 打开原图、上传到图库、清空译文 |
+| 实心（主操作） | `background/border: var(--accent)`，字 `--on-accent`，38px 高，方角 | 页面唯一主操作：开始生成、提交审核、去登录 |
+| 描边（次操作） | 透明底 + `1px --rule-2`，悬停转 `--accent` 边框与字 | 翻译、清空、筛选 |
+| 文字（第三级） | 仅 `border-bottom: 1px --rule-2`，悬停转 `--accent` | 打开原图、上传到图库、清空译文 |
 
 一个屏里**最多一个实心按钮**。禁用态 `opacity: .45; cursor: not-allowed`。
 
@@ -293,7 +298,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 
 - **滚动必须在内层 `code` 上。** 滚动容器放在 `pre` 上时，`::before` 的语言条会跟着代码横向滚走（老结构的真实 bug）。
 - Shiki 给 `<pre>` 内联了 `background-color` **和 `overflow-x: auto`**，样式表压不掉，只能用 `!important` 覆盖 `.prose .astro-code`。全站 `!important` 现有 14 处，只剩四类：Shiki 双主题变量与这块内联覆盖、`[hidden]{display:none!important}` 兜底（`global.css`、`components.css`、`ai-image.astro`、`relay.css`、`admin-relay.css`）、`.hidden` 工具类、以及 `global.css` 里给所有输入控件的边框兜底。**新代码只允许前两类**，需要压过某条规则时优先加特异性，不要补 `!important`。
-- 行内代码用 `--bg-3` 底 + **`--amber-2`**（`--amber` 在 `--bg-3` 上只有 4.26:1）。
+- 行内代码用 `--bg-3` 底 + **`--accent-2`**（浅色下 `--accent` 在 `--bg-3` 上只有 4.91:1，贴着达标线）。
 - 块内字号 14px / 行高 1.72，**不要吃 `.prose code` 的 `0.86em`**（会掉到 13.76px）。
 - 语法色在 `astro.config.mjs` 的 `shikiLight` / `shikiNight`（`tokenColors`），不在 CSS 里。改色时把对比度写在注释旁边，底座是 `--code-bg`，**每个 token 都要 ≥4.5**。
 
@@ -320,7 +325,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 
 ### 4.12 文字 tab
 
-三处：账户 `.account-tabs / .account-tab`（序号 `--font-mono`，01–05）、后台 `AdminNav` 的 `.admin-nav a`（2px 琥珀下划线）、公共故事评论 `.public-story-comment-tabs`。规则：文字 + 下划线，不用胶囊、不用底色块；激活态同时写 `is-active` 与 `aria-current` / `aria-selected`。
+三处：账户 `.account-tabs / .account-tab`（序号 `--font-mono`，01–05）、后台 `AdminNav` 的 `.admin-nav a`（2px 樱粉下划线）、公共故事评论 `.public-story-comment-tabs`。规则：文字 + 下划线，不用胶囊、不用底色块；激活态同时写 `is-active` 与 `aria-current` / `aria-selected`。
 
 ### 4.13 侧栏导航
 
@@ -335,7 +340,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | 路由 | 样式 | 形态 |
 | --- | --- | --- |
 | `/` | `home.css` | 刊头 + 左大图特写 + 右索引 |
-| `/blog/`、`/categories/*`、`/tags/*` | `global.css` | 2 列封面卡，无封面用带琥珀顶线的文字卡；标签最多 3 枚 |
+| `/blog/`、`/categories/*`、`/tags/*` | `global.css` | 2 列封面卡，无封面用带樱粉顶线的文字卡；标签最多 3 枚 |
 | `/blog/[slug]` | `global.css` | 衬线大标题 + 提要 + 页边注目录 + 双主题代码块（见 §4.9） |
 | `/gallery/` | `global.css` | 瀑布流 3 列，按张数收缩：1 张 → 720 单列、2 张 → 900 双列；注记压在 35% 起的渐隐遮罩上 |
 | `/upload/` | `upload.css` | 左虚线投放区 + 待提交列表（`n/5` 计数、清空），右今日额度 + 投稿须知，底部动作右对齐 |
@@ -382,7 +387,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 ```
 main.ai-shell.container                站点纸感面板：--aw-* 在页内定义，但值全部来自 design-system 令牌；外壳放宽到 1600px
 ├─ div.aw-topbar                       左：✦ 标识 + 标题 + 副标题；右：五个模式片（AI 创作 / 配方广场 / 局部重绘 / 无限画布 / 平台图片服务）
-├─ div#login-card.aw-login             未登录时与 #app 同屏的一条琥珀预览提示
+├─ div#login-card.aw-login             未登录时与 #app 同屏的一条樱粉预览提示
 ├─ div#app                             hidden，JS 校验完服务后显示
 │  ├─ div.aw-rail                      左：服务灯；右：余额 · 免费额度 · 历史入口
 │  └─ div.aw-layout                    minmax(0,380px) + 1fr（≤1200 收 340px，≤1023 单栏）
@@ -397,15 +402,15 @@ main.ai-shell.container                站点纸感面板：--aw-* 在页内定�
 ```
 
 设计取舍（改之前请理解）：
-- **`--aw-*` 在页内定义、但值是站点令牌的别名**：`--aw-bg: var(--bg)`、`--aw-panel: var(--bg-2)`、`--aw-panel-2: var(--bg-3)`、`--aw-text: var(--ink)`、`--aw-muted: var(--ink-2)`、`--aw-dim: var(--ink-3)`、`--aw-line: var(--rule)`、`--aw-line-2: var(--rule-2)`、`--aw-accent: var(--amber)`、`--aw-accent-2: var(--amber-2)`、`--aw-accent-ink: var(--amber-ink)`、`--aw-green: var(--ok)`、`--aw-red: var(--red)`、`--aw-radius: var(--r-2)`。**文件里不应再有裸 hex / `rgb()`**：半透明叠色一律 `color-mix(in srgb, var(--aw-*) N%, transparent)`，这样深色主题才能自动跟随。
+- **`--aw-*` 在页内定义、但值是站点令牌的别名**：`--aw-bg: var(--bg)`、`--aw-panel: var(--bg-2)`、`--aw-panel-2: var(--bg-3)`、`--aw-text: var(--ink)`、`--aw-muted: var(--ink-2)`、`--aw-dim: var(--ink-3)`、`--aw-line: var(--rule)`、`--aw-line-2: var(--rule-2)`、`--aw-accent: var(--accent)`、`--aw-accent-2: var(--accent-2)`、`--aw-accent-ink: var(--accent-ink)`、`--aw-green: var(--ok)`、`--aw-red: var(--red)`、`--aw-radius: var(--r-2)`。**文件里不应再有裸 hex / `rgb()`**：半透明叠色一律 `color-mix(in srgb, var(--aw-*) N%, transparent)`，这样深色主题才能自动跟随。
 - 顶栏五个模式片里只有「AI 创作」是 `<span aria-current="page">`，其余是链接到 `/recipes/`、`#ref-field`、`#result-canvas`、`/my-images/`；**不要加假的 onClick**，它们是形态元素。
 - 配方链路：`?recipe=<id>` → `GET /api/ai-image/recipes/:id` 回填提示词/模型/参数 + 打开 `#recipe-banner`；退出时 `#recipe-banner-close` 清 query。结果动作条里的「分享配方」打开 `#share-modal`，`POST /api/ai-image/recipes` 发布；同一 slot 已发布过要看 `slot.recipeId` 去重。两处都在 JS 里按 id 抓节点，改弹层结构必须同时改脚本。
 - 空画布的 `.aw-hero` 是模板里预置的；JS 的 `paintCanvas()` 会用新建的 `.ai-canvas-empty` **整块替换** `#result-canvas` 的子节点，所以标题/说明只在空态出现，不要指望它常驻。
 - 网格底 + `CONTENT VISUAL SYSTEM` 水印在 `.ai-canvas::before/::after`；`::after` 的同心圆用了 `mask-image`，≤820px 直接隐藏，避免小屏糊成一片。
 - 单价仍在**主操作旁**，文案「单价 450（2K 850）」**不写「积分」**——`renderPrice()` 免费时会写「免费」，带单位会变成「单价 免费 积分」。
 - 缩略图 68px，选中项用 `--aw-accent` 内描边；结果动作是文字链不是按钮。
-- 主按钮是**琥珀实色** `var(--aw-accent)`，字色 `--aw-accent-ink`（浅色主题=白字 5.02:1，深色主题=深字 8.37:1），hover 换 `--aw-accent-2`。**不要退回蓝色渐变**，那和站点「唯一强调色=琥珀」冲突；也别用白字压深色主题下的浅琥珀（只有约 1.9:1）。
-- `.aw-beta` 绿字必须换 `--aw-accent-2`：同色绿字压 14% 绿底只有 4.27:1，深琥珀压上去 7+。
+- 主按钮是**樱粉实色** `var(--aw-accent)`，字色 `--aw-accent-ink`（深色主题=深字 10.60:1，浅色主题=白字 5.78:1），hover 换 `--aw-accent-2`。**不要退回蓝色渐变**，那和站点「唯一强调色=樱粉」冲突；也别把字色方向写反（白字压深色下的浅樱粉只有 1.76:1，深字压浅色下的重樱只有 3.22:1）。
+- `.aw-beta` 绿字必须换 `--aw-accent-2`：同色绿字压 14% 绿底只有 4.27:1，强调色压上去 10+。
 - 审计脚本 `audit.mjs` 解析不了 `color(srgb …)`，会把 0–1 通道当 0–255，从而误报「对比度 2.95 / 3.63」这类值。真实对比度用 `.workbuddy/tools/contrast2.mjs`（正确解析 `color(srgb)` + 多层 alpha 合成）。
 
 ### 6.2 不能动的契约
@@ -430,9 +435,9 @@ main.ai-shell.container                站点纸感面板：--aw-* 在页内定�
 ### 6.3 已知取舍
 
 - 服务灯文字里的 `●` 来自 JS 字符串，所以不要再用 CSS `::before` 加点，会变成两个点。
-- 未登录不是「一张登录卡挡住整页」：`#app` 照常渲染（模型、参数、画布都能看），`#login-card` 是顶栏下方一条琥珀预览提示（标题「预览模式」），主按钮文案改为「登录后开始生成」，点击与提交都跳 `/login/?next=%2Fai-image%2F`。本地 `astro dev` 下 `/api/*` 一律 502，游客态会停在「● 生图未开放」，属正常。
+- 未登录不是「一张登录卡挡住整页」：`#app` 照常渲染（模型、参数、画布都能看），`#login-card` 是顶栏下方一条樱粉预览提示（标题「预览模式」），主按钮文案改为「登录后开始生成」，点击与提交都跳 `/login/?next=%2Fai-image%2F`。本地 `astro dev` 下 `/api/*` 一律 502，游客态会停在「● 生图未开放」，属正常。
 - `.ai-shell [hidden] { display: none !important }` 是必需的：`.aw-mode`、`.aw-stat` 等 `display: inline-flex` 会压过浏览器默认的 `[hidden]`。
-- 审计脚本报 `.aw-*` 元素的「对比度 1 / 2.12」是**误报**：探针取不到渐变与半透明底色。按令牌实算（§3.1 表）：正文 17.89 / 15.09、次要 5.77 / 7.59、最暗一档 5.13 / 5.30、琥珀压白底 5.02 / 8.46、压琥珀的字 5.02 / 8.37，全部达标。真实值用 `.workbuddy/tools/contrast2.mjs` 复算。
+- 审计脚本报 `.aw-*` 元素的「对比度 1 / 2.12」是**误报**：探针取不到渐变与半透明底色。按令牌实算（§3.1 表）：正文 17.89 / 15.09、次要 5.77 / 7.59、最暗一档 5.13 / 5.30、樱粉压底 5.78 / 10.69、压樱粉的字 5.78 / 10.60，全部达标。真实值用 `.workbuddy/tools/palette-audit.mjs`（两套主题 × 四档宽度）复算。
 
 ---
 
@@ -525,14 +530,14 @@ node serve-mock.mjs                                                # 登录态 m
 11. **原生 `<select>` 的最小宽度不认样式表的 `min-width:0`**（Chromium 上 computed 仍是 `auto`，`!important` 也没用），三列参数必须靠内联 `style="min-width:0"` 才能收进 360px。
 12. **页内私有色板要连同 `<style is:global>` 一起改**：JS 动态生成的 `.ai-thumb` / `.ai-canvas-spinner` 拿不到作用域令牌，它们的颜色写在全局块里，漏改就会出现「模板是深色、动态节点还是旧色」。
 13. **AuthLayout 页面有两层上限**：`.container` 的 1080 加 `.auth-shell` 自己的 `max-width`（普通 880、compact 跟随容器）。要放宽得同时写 `width` 和 `max-width`，并用 `.page-xxx .auth-shell` 提特异性；不要改 `auth.css`（登录 / 账户 / 通知共用）。
-14. **琥珀字压琥珀底只有 4.0–4.5:1**：`color-mix(in srgb, var(--amber) 5~14%, transparent)` 做的选中态 / 悬停态 / 提示块里，再放 `--amber` 的 13px 小字就不达标。浅色主题下把这些容器里的强调字换 `--amber-2`（做法见 `stories.css` 末尾的 `:is(...)` 容器列表：容器内改局部令牌 `--color-accent-orange: var(--amber-2)`）；深色主题不用动。
-15. **`--color-accent-orange: #c8823f` 是旧令牌**，白底只有 3.12:1，`stories.css` 里 57 处在用。已在 `stories.css` 里 `:root` 别名到 `--amber`；新代码别再引用它的裸色值。
+14. **浅色下强调字压自己的半透明底会掉到 4.68–4.98:1**：`color-mix(in srgb, var(--accent) 5~14%, transparent)` 做的选中态 / 悬停态 / 提示块里，再放 `--accent` 的 13px 小字就只是贴着 4.5 线。这些容器里的强调字换 `--accent-2`（做法见 `stories.css` 末尾的 `:is(...)` 容器列表：容器内改局部令牌 `--color-accent-orange: var(--accent-2)`）；深色主题不用动（同底 8.15 起）。
+15. **`--color-accent-orange: #c8823f` 是旧令牌**，白底只有 3.12:1，`stories.css` 里 57 处在用。已在 `stories.css` 里 `:root` 别名到 `--accent`；新代码别再引用它的裸色值。
 16. **`recipes.css` 是 2026-11-30 收口后的范本**：外壳 `class="container recipes-shell"`、按钮方角、颜色全用新令牌、弹层断点 820。新增页面照它写，不要再出现 `--surface` / `--on-accent, #fff` / 999px 按钮。
 17. **`/ai-image/` 当前是 50 个 id**（§6.2），不是早期记录的 39 个。配方模式（`recipe-*`）和分享弹层（`share-*`）的 11 个 id 是后加的；`#app` 初始带 `hidden`，由 JS 显式显示，模板里看不到它是正常的。
 18. **sitemap 与 robots 是两份来源**：`astro.config.mjs` 的 `SITEMAP_EXCLUDE` 管「不写进 sitemap」，`public/robots.txt` 管「不许爬」。noindex 页面两边都要覆盖；新增公开页要确认没被正则误伤。
 19. **`/stories/community/` 只是跳转页**，靠 `?view=library` 进小说书库；书库的样式在 `stories.css` 的 `.community-*` 段。删跳转页或改 query 名会打断旧链接。
 20. **`home.css` 在 `global.css` 里全局引入**，不是首页专属；往里加规则等于全站生效。
-21. **程序聚焦 + `:focus-within` 会在鼠标点击时画出焦点环**。搜索岛点开会 `input.focus()`，`.island-search-form` 原来是一整圈圆角框 + `:focus-within` 琥珀边框和 2px 光晕，看起来像「点一下就多了一圈框」；全局 `input:focus` 还会再给输入框单独套一层 3px 琥珀光晕。现在搜索行只画一条底线（`--rule-2`），焦点时底线转琥珀 + 2px 下划线；输入框用 `#island-search-input:focus` 压掉全局光晕。输入模态仍要分开：`pointerdown` 记鼠标、`keydown` 记键盘，只在 `.is-keyboard` 下显示焦点色；不要改成 `:has(input:focus-visible)`，Chromium 对文本输入在鼠标聚焦时也匹配 `:focus-visible`。
+21. **程序聚焦 + `:focus-within` 会在鼠标点击时画出焦点环**。搜索岛点开会 `input.focus()`，`.island-search-form` 原来是一整圈圆角框 + `:focus-within` 琥珀边框和 2px 光晕，看起来像「点一下就多了一圈框」；全局 `input:focus` 还会再给输入框单独套一层 3px 琥珀光晕。现在搜索行只画一条底线（`--rule-2`），焦点时底线转樱粉 + 2px 下划线；输入框用 `#island-search-input:focus` 压掉全局光晕。输入模态仍要分开：`pointerdown` 记鼠标、`keydown` 记键盘，只在 `.is-keyboard` 下显示焦点色；不要改成 `:has(input:focus-visible)`，Chromium 对文本输入在鼠标聚焦时也匹配 `:focus-visible`。
 22. **站内搜索不要再用 Pagefind**：它按字切中文（「小说」会命中所有带「小」的页面，作者署名里的「小」也算），而且会把作者简介、相关阅读、评论一并编进索引，导致首页文章互相污染。现在改为构建期输出 `/search-index.json`（文章标题 / 摘要 / 标签 / 纯文本正文 + 固定页面入口），前端做全词子串 AND 匹配，按标题 > 标签 > 分类 > 摘要 > 正文加权；页面标题命中直接置顶。索引约 156KB，只在第一次打开搜索岛时拉取，失败退回构建期元数据。
 
 ---
@@ -541,6 +546,7 @@ node serve-mock.mjs                                                # 登录态 m
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-12-01 | **强调色改樱粉，站点固定深色**：`--amber*` 三枚令牌改名 `--accent*`（全站 119 处引用一并替换，`--color-warning` / `--color-accent-orange` 跟着指过去；`tools.css` 里自指的 `--accent: var(--accent)` 删掉，避免自定义属性自循环）；深色 `#f7b0c4` / `#ffd3dd` / `#1a1014`，浅色 `#b03a63` / `#8f2c55` / `#ffffff`。默认改成夜航，去掉「浅色」这档，切换器改为「暗色 / 跟随系统」两枚文字 tab，`html[data-theme]` 恒写已解析值（无 JS 时静态就是 dark），localStorage 只存 `dark|system`。shikiNight 的 keyword / tag / inline-raw 跟 `--accent`，drawer 画布的选中框改成从令牌读色。新增 `.workbuddy/tools/palette-audit.mjs`（浏览器级 CDP，两套主题 × 四档宽度，同时查横向溢出）。15 页 60 组审计 0 溢出、0 真实不达标 |
 | 2026-12-01 | **搜索岛匹配重做**：去掉 Pagefind 的单字切词与页眉页脚污染，新增构建期 `/search-index.json`（文章纯文本 + 站内入口），前端全词 AND + 字段加权并生成正文摘录；「小说」只回互动小说入口，「AI 绘图」先回工作台/广场页面再回文章，「seedream」只命中真正提到的文章 |
 | 2026-12-01 | **搜索岛边界重做**：搜索行从「一整圈圆角框 + 全局 input 的 3px 光晕」改成一条下划线，和面板里的结果 / 快捷导航用同一套发丝线；焦点只在键盘操作时把底线转琥珀并加 2px 下划线，鼠标点开保持静态 1px。输入模态用 `.is-keyboard` 区分（`pointerdown` 清、`keydown` 置） |
 | 2026-11-30 | **生图页模型下拉重做外观**：原来是浮在面板上的小三角 + 绝对定位的「热」标，读起来像标签不像控件。改成整块控件：`--aw-panel-3` 底 + `--aw-line-2` 框、右侧 38px 箭头槽（竖线分隔 + 实心三角）、hover 框与箭头转色、`:focus-within` 琥珀焦点环；「热」移到「图片模型」节标题。无可用模型时用 `:has(select[hidden])` 连同「热」整块隐藏，不再留空框 |

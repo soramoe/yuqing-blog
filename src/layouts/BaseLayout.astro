@@ -139,14 +139,14 @@ const structuredData = noindex
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#101214" />
     {noindex && <meta name="robots" content="noindex, follow" />}
     {!noindex && <link rel="canonical" href={canonical} />}
     <link
@@ -179,15 +179,31 @@ const structuredData = noindex
     <script is:inline>
       (() => {
         document.documentElement.classList.add("js");
-        // 先于绘制决定主题：默认纯白；URL 参数 > 本地选择 > 浅色。
+        // 先于绘制决定主题：站点固定深色，只有「跟随系统」才去看系统偏好。
+        // url ?theme= > 本地选择（system）> 深色。data-theme 永远写已解析值，
+        // 页面里的 :root[data-theme="light"] / :not([data-theme="dark"]) 据此生效。
+        const root = document.documentElement;
+        const systemLight = () => {
+          try {
+            return matchMedia("(prefers-color-scheme: light)").matches;
+          } catch {
+            return false;
+          }
+        };
+        const resolve = (pref) =>
+          pref === "system" ? (systemLight() ? "light" : "dark") : pref;
         try {
           const forced = new URLSearchParams(location.search).get("theme");
           const stored = localStorage.getItem("theme");
-          const dark = forced === "dark" || (!forced && stored === "dark");
-          if (dark) document.documentElement.dataset.theme = "dark";
-          else delete document.documentElement.dataset.theme;
+          const pref =
+            forced === "light" || forced === "dark" || forced === "system"
+              ? forced
+              : stored === "system"
+                ? "system"
+                : "dark";
+          root.dataset.theme = resolve(pref);
         } catch {
-          /* 隐私模式下 localStorage 不可用，保持默认白底 */
+          /* 隐私模式下 localStorage 不可用，保持静态标记里的深色 */
         }
       })();
     </script>

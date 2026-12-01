@@ -155,7 +155,7 @@ const shikiNight = {
     },
     {
       scope: ["keyword", "storage.type", "storage.modifier"],
-      settings: { foreground: "#e4a055" },
+      settings: { foreground: "#f7b0c4" }, // = --accent，on #182027 为 10.07
     },
     {
       scope: ["entity.name.function", "support.function"],
@@ -175,7 +175,7 @@ const shikiNight = {
     },
     {
       scope: ["entity.name.tag", "support.class.component"],
-      settings: { foreground: "#e4a055" },
+      settings: { foreground: "#f7b0c4" },
     },
     {
       scope: ["markup.heading", "markup.bold"],
@@ -187,7 +187,7 @@ const shikiNight = {
     },
     {
       scope: ["markup.inline.raw", "markup.fenced_code"],
-      settings: { foreground: "#e4a055" },
+      settings: { foreground: "#f7b0c4" },
     },
     {
       scope: ["invalid"],

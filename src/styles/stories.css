@@ -2208,15 +2208,15 @@ body.story-library-mode .story-view-tabs {
    不受影响。`.stories-layout` 的列宽与折叠态（body.story-active…）
    规则特异性更高，这里不碰，只放开外壳宽度。
    ========================================================== */
-/* 对比度：--color-accent-orange（#c8823f）是旧令牌，白底只有 3.12:1，本页 57 处 13px
-   小字全靠它。别名到站点唯一强调色 --amber（白底 5.1 / 深色 8.4）。只在本样式表
-   加载的页面生效（互动小说及其阅读页）。 */
+/* 对比度：--color-accent-orange 是旧名，值早就不橙了，本页 57 处 13px 小字全靠它。
+   别名到站点唯一强调色 --accent（深色 10.7 / 浅色 5.8）。只在本样式表加载的
+   页面生效（互动小说及其阅读页）。 */
 :root {
-  --color-accent-orange: var(--amber);
+  --color-accent-orange: var(--accent);
 }
 
-/* 琥珀字压在 5–14% 的琥珀底上只有 4.0–4.5:1（选中态、悬停态、生图设置块）。
-   浅色主题下这些容器内部改用更深一档 --amber-2（同底 5.7–6.5）。 */
+/* 浅色下强调字压在 5–14% 自己的底色上只剩 4.68–4.98:1（选中态、悬停态、生图设置块）。
+   这些容器内部改用更深一档 --accent-2（同底 6.4–6.8）。深色主题不用动。 */
 :root:not([data-theme="dark"]) :is(
   .story-view-tabs button:hover,
   .story-view-tabs button.is-active,
@@ -2231,11 +2231,11 @@ body.story-library-mode .story-view-tabs {
   .public-story-toc button:hover,
   .public-story-toc button.is-active
 ) {
-  --color-accent-orange: var(--amber-2);
+  --color-accent-orange: var(--accent-2);
 }
 
-/* 琥珀字压在 5–14% 的琥珀底上只有 4.0–4.5:1（选中态、悬停态、生图设置块）。
-   浅色主题下这些容器内部改用更深一档 --amber-2（同底 5.7–6.5）。 */
+/* 浅色下强调字压在 5–14% 自己的底色上只剩 4.68–4.98:1（选中态、悬停态、生图设置块）。
+   这些容器内部改用更深一档 --accent-2（同底 6.4–6.8）。深色主题不用动。 */
 :root:not([data-theme="dark"]) :is(
   .story-view-tabs button:hover,
   .story-view-tabs button.is-active,
@@ -2250,14 +2250,14 @@ body.story-library-mode .story-view-tabs {
   .public-story-toc button:hover,
   .public-story-toc button.is-active
 ) {
-  --color-accent-orange: var(--amber-2);
+  --color-accent-orange: var(--accent-2);
 }
 
-/* 对比度：--color-accent-orange（#c8823f）是旧令牌，白底只有 3.12:1，本页 57 处 13px
-   小字全靠它。别名到站点唯一强调色 --amber（白底 5.1 / 深色 8.4）。只在本样式表
-   加载的页面生效（互动小说及其阅读页）。 */
+/* 对比度：--color-accent-orange 是旧名，值早就不橙了，本页 57 处 13px 小字全靠它。
+   别名到站点唯一强调色 --accent（深色 10.7 / 浅色 5.8）。只在本样式表加载的
+   页面生效（互动小说及其阅读页）。 */
 :root {
-  --color-accent-orange: var(--amber);
+  --color-accent-orange: var(--accent);
 }
 
 .stories-hero,

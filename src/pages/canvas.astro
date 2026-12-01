@@ -102,7 +102,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     --cv-text: var(--ink);
     --cv-muted: var(--ink-2);
     --cv-dim: var(--ink-3);
-    --cv-accent: var(--amber);
+    --cv-accent: var(--accent);
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
     height: calc(100dvh - 72px);
@@ -789,6 +789,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     return changed;
   }
 
+  // 选中框跟着主题走：填 --accent、描 --accent-ink（深色下是压在粉色上的深字，
+  // 浅色下是压在重樱上的白字），两套主题都能看清。
+  const accentColors = () => {
+    const cs = getComputedStyle(document.documentElement);
+    return {
+      fill: cs.getPropertyValue("--accent").trim() || "#f7b0c4",
+      stroke: cs.getPropertyValue("--accent-ink").trim() || "#1a1014",
+    };
+  };
+
   async function addImageSource(
     source: string,
     options: { jobId?: string; at?: Point } = {},
@@ -796,14 +806,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     const image = await FabricImage.fromURL(source, { crossOrigin: "anonymous" });
     const scale = fitScale(image.width ?? 1, image.height ?? 1);
     const center = options.at ?? viewportCenter();
+    const accent = accentColors();
     image.set({
       left: center.x - ((image.width ?? 1) * scale) / 2,
       top: center.y - ((image.height ?? 1) * scale) / 2,
       scaleX: scale,
       scaleY: scale,
-      cornerColor: "#b45309",
-      cornerStrokeColor: "#ffffff",
-      borderColor: "#b45309",
+      cornerColor: accent.fill,
+      cornerStrokeColor: accent.stroke,
+      borderColor: accent.fill,
       transparentCorners: false,
       cornerSize: 12,
     });

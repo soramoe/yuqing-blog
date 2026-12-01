@@ -394,7 +394,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   /* AI 图片工坊 —— 站点纸感工具台。形态参考 PosterFlow（顶栏 + 左编译器 +
      右网格画布），配色走 design-system 令牌：浅色白底纸感、深色夜航自动跟随。 */
   .ai-shell {
-    /* 琥珀是站点唯一强调色；蓝属于参考稿的形态记忆，不再出现在页面里。 */
+    /* 樱粉是站点唯一强调色；蓝属于参考稿的形态记忆，不再出现在页面里。 */
     --aw-bg: var(--bg);
     --aw-panel: var(--bg-2);
     --aw-panel-2: var(--bg-3);
@@ -404,9 +404,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     --aw-text: var(--ink);
     --aw-muted: var(--ink-2);
     --aw-dim: var(--ink-3);
-    --aw-accent: var(--amber);
-    --aw-accent-2: var(--amber-2);
-    --aw-accent-ink: var(--amber-ink);
+    --aw-accent: var(--accent);
+    --aw-accent-2: var(--accent-2);
+    --aw-accent-ink: var(--accent-ink);
     --aw-green: var(--ok);
     --aw-red: var(--red);
     --aw-radius: var(--r-2);
@@ -468,7 +468,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     padding: 2px 6px;
     border-radius: var(--r-1);
     background: color-mix(in srgb, var(--aw-green) 14%, transparent);
-    /* 同色叠同色会压低对比度（绿字压绿底只有 4.27），字换深琥珀 */
+    /* 同色叠同色会压低对比度（绿字压绿底只有 4.27），字改成站点强调色 */
     color: var(--aw-accent-2);
     font-size: var(--text-2xs);
   }
@@ -1816,7 +1816,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     background: var(--bg-3);
   }
   .ai-shell .aw-model-option[aria-selected="true"] {
-    color: var(--amber-2);
+    color: var(--accent-2);
   }
   .ai-shell .aw-model-option-name {
     min-width: 0;
@@ -1827,10 +1827,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .ai-shell .aw-cloud {
     flex: 0 0 auto;
     padding: 1px 6px;
-    border: 1px solid color-mix(in srgb, var(--amber) 48%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
     border-radius: 999px;
-    background: color-mix(in srgb, var(--amber) 10%, transparent);
-    color: var(--amber-2);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent-2);
     font-family: var(--font-mono);
     font-size: 10px;
     line-height: 1.5;

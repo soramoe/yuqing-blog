@@ -72,8 +72,8 @@
 
 .image-dropzone:hover,
 .image-dropzone.is-dragging {
-  border-color: var(--amber);
-  background: color-mix(in srgb, var(--amber) 7%, var(--bg-2));
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-2));
 }
 
 .image-dropzone input {
@@ -215,8 +215,8 @@
 }
 
 .image-title-field input:focus-visible {
-  border-color: var(--amber);
-  outline: 2px solid color-mix(in srgb, var(--amber) 32%, transparent);
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 32%, transparent);
   outline-offset: 1px;
 }
 
@@ -232,7 +232,7 @@
   height: 15px;
   flex: 0 0 auto;
   margin: 3px 0 0;
-  accent-color: var(--amber);
+  accent-color: var(--accent);
 }
 
 .image-privacy-field > span {
@@ -298,13 +298,13 @@
 }
 
 .image-upload-foot button:hover:not(:disabled) {
-  border-color: var(--amber);
+  border-color: var(--accent);
   color: var(--accent);
 }
 
 .image-upload-foot button[type="submit"] {
-  border-color: var(--amber);
-  background: var(--amber);
+  border-color: var(--accent);
+  background: var(--accent);
   color: var(--on-accent);
 }
 
@@ -359,7 +359,7 @@
 .uploader-quota-link {
   display: inline-block;
   padding-bottom: 1px;
-  border-bottom: 1px solid var(--amber);
+  border-bottom: 1px solid var(--accent);
   color: var(--accent);
   font-size: var(--text-xs);
 }

@@ -7,16 +7,14 @@ body.page-tools {
   --muted: var(--ink-2);
   --border: var(--rule);
   --strong-border: var(--rule-2);
-  --accent: var(--amber);
-  --accent-hover: var(--amber-2);
-  --accent-soft: color-mix(in srgb, var(--amber) 10%, transparent);
-  --accent-soft-border: color-mix(in srgb, var(--amber) 28%, transparent);
-  --on-accent: var(--amber-ink);
-  --ok: var(--ok);
-  --warn: var(--amber);
+  /* --accent / --on-accent / --ok 不再重声明：继承 :root，避免 var(--accent) 自指成循环 */
+  --accent-hover: var(--accent-2);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-soft-border: color-mix(in srgb, var(--accent) 28%, transparent);
+  --warn: var(--accent);
   --bad: var(--red);
-  /* 工具页不再自建强调色，统一用渔火 */
-  --color-info: var(--amber);
+  /* 工具页不再自建强调色，统一用站点强调色 */
+  --color-info: var(--accent);
 
   /* 深色展示面板（封面、发布窗口、深色条带）：两种主题下都保持深色 */
   --panel-deep: #0b0f12;
@@ -408,7 +406,7 @@ body.page-tools .site-footer {
 }
 
 .tool-button-primary small {
-  color: color-mix(in srgb, var(--amber-ink) 72%, transparent);
+  color: color-mix(in srgb, var(--accent-ink) 72%, transparent);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }

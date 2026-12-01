@@ -1534,7 +1534,7 @@
   margin-top: 18px;
   padding: 14px 16px;
   border: 1px solid var(--color-border-strong);
-  border-left: 2px solid var(--amber);
+  border-left: 2px solid var(--accent);
   background: var(--color-bg);
 }
 

@@ -244,9 +244,9 @@
       const foodX = (food.x + 0.5) * cellWidth;
       const foodY = (food.y + 0.5) * cellHeight;
       context.save();
-      context.shadowColor = "#e4a055";
+      context.shadowColor = "#f7b0c4";
       context.shadowBlur = 20;
-      context.fillStyle = "#e4a055";
+      context.fillStyle = "#f7b0c4";
       context.beginPath();
       context.arc(
         foodX,
@@ -265,7 +265,7 @@
         const width = cellWidth - inset * 2;
         const height = cellHeight - inset * 2;
 
-        context.fillStyle = index === 0 ? "#f1c68c" : "#e4a055";
+        context.fillStyle = index === 0 ? "#ffd3dd" : "#f7b0c4";
         roundRect(context, x, y, width, height, index === 0 ? 9 : 7);
         context.fill();
       });
@@ -520,7 +520,7 @@
   }
 
   .snake-canvas-wrap canvas:focus-visible {
-    box-shadow: inset 0 0 0 2px #e4a055;
+    box-shadow: inset 0 0 0 2px #f7b0c4;
   }
 
   .snake-overlay {
@@ -572,8 +572,8 @@
   .snake-overlay button {
     min-height: 36px;
     padding: 0 18px;
-    border: 1px solid #e4a055;
-    background: #e4a055;
+    border: 1px solid #f7b0c4;
+    background: #f7b0c4;
     color: #0b0f12;
     cursor: pointer;
     font-size: var(--text-xs);
@@ -582,8 +582,8 @@
   }
 
   .snake-overlay button:hover {
-    border-color: #f1c68c;
-    background: #f1c68c;
+    border-color: #ffd3dd;
+    background: #ffd3dd;
   }
 
   .snake-record {
@@ -644,7 +644,7 @@
   }
 
   .snake-button:hover:not(:disabled) {
-    border-color: var(--amber);
+    border-color: var(--accent);
     color: var(--accent);
   }
 
