@@ -48,12 +48,6 @@ const PAGES = [
     url: "/canvas/",
   },
   {
-    title: "互动小说",
-    description: "创建或阅读 AI 互动小说。",
-    tags: ["小说", "互动", "故事"],
-    url: "/stories/",
-  },
-  {
     title: "大模型 AI",
     description: "OpenAI 兼容接口与价目表。",
     tags: ["大模型", "接口", "API", "令牌"],

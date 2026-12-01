@@ -10,8 +10,6 @@ export default defineConfig({
     "./src/lib/announcement-schema.ts",
     "./src/lib/gallery-upload-schema.ts",
     "./src/lib/account-binding-schema.ts",
-    "./src/lib/story-settings-schema.ts",
-    "./src/lib/story-cloud-schema.ts",
     "./src/lib/image-schema.ts",
     "./src/lib/notification-schema.ts",
     "./src/lib/message-schema.ts",

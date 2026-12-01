@@ -229,21 +229,18 @@ export const onRequestPatch: PagesFunction<Env> = async ({
     statements.push(
       env.DB.prepare(
         `INSERT INTO image_setting
-          (id, enabled, story_enabled, translate_enabled, point_value_cents,
-           standard_points, hd_points, studio_points, studio_hd_points,
+          (id, enabled, translate_enabled, point_value_cents,
+           studio_points, studio_hd_points,
            daily_job_limit, user_daily_limit,
            free_trial_enabled, free_trial_daily_limit,
            free_trial_user_total_limit, free_trial_total_daily_limit,
            monthly_budget_cents,
            updated_by, updated_at)
-         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES ('global', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            enabled = excluded.enabled,
-           story_enabled = excluded.story_enabled,
            translate_enabled = excluded.translate_enabled,
            point_value_cents = excluded.point_value_cents,
-           standard_points = excluded.standard_points,
-           hd_points = excluded.hd_points,
            studio_points = excluded.studio_points,
            studio_hd_points = excluded.studio_hd_points,
            daily_job_limit = excluded.daily_job_limit,
@@ -257,11 +254,8 @@ export const onRequestPatch: PagesFunction<Env> = async ({
            updated_at = excluded.updated_at`,
       ).bind(
         nextSettings.enabled ? 1 : 0,
-        nextSettings.storyEnabled ? 1 : 0,
         nextSettings.translateEnabled ? 1 : 0,
         nextSettings.pointValueCents,
-        nextSettings.standardPoints,
-        nextSettings.hdPoints,
         nextSettings.studioPoints,
         nextSettings.studioHdPoints,
         nextSettings.dailyJobLimit,

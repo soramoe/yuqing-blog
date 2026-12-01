@@ -5,7 +5,7 @@ import AdminNav from "../../components/AdminNav.astro";
 
 <BaseLayout
   title="管理后台"
-  description="渔情站长管理后台：服务运行状态与生图、互动小说运营概览。"
+  description="渔情站长管理后台：服务运行状态与生图、中转站运营概览。"
   bodyClass="page-admin-index"
   noindex
 >
@@ -55,11 +55,6 @@ import AdminNav from "../../components/AdminNav.astro";
           <strong data-tile-value>–</strong>
           <small data-tile-note></small>
         </article>
-        <article class="admin-dash-tile" data-tile="story">
-          <p class="admin-dash-tile-label">互动小说插画</p>
-          <strong data-tile-value>–</strong>
-          <small data-tile-note></small>
-        </article>
         <article class="admin-dash-tile" data-tile="relay">
           <p class="admin-dash-tile-label">大模型接口</p>
           <strong data-tile-value>–</strong>
@@ -97,32 +92,6 @@ import AdminNav from "../../components/AdminNav.astro";
             </div>
           </dl>
           <ul class="admin-dash-models" data-dash-models></ul>
-        </section>
-
-        <section class="admin-dash-panel">
-          <header class="admin-dash-panel-head">
-            <h2>互动小说</h2>
-            <a href="/admin/stories/">管理 →</a>
-          </header>
-          <dl class="admin-dash-metrics">
-            <div>
-              <dt>站点 Key</dt>
-              <dd data-metric="story-key">–</dd>
-            </div>
-            <div>
-              <dt>每回合积分</dt>
-              <dd data-metric="story-points">–</dd>
-            </div>
-            <div>
-              <dt>每日回合上限</dt>
-              <dd data-metric="story-limit">–</dd>
-            </div>
-            <div>
-              <dt>免费试玩</dt>
-              <dd data-metric="story-trial">–</dd>
-            </div>
-          </dl>
-          <p class="admin-dash-note" data-story-note></p>
         </section>
 
         <section class="admin-dash-panel admin-dash-panel-wide">
@@ -457,11 +426,8 @@ import AdminNav from "../../components/AdminNav.astro";
 <script>
   interface ImageSettingsLite {
     enabled: boolean;
-    storyEnabled: boolean;
     studioPoints: number;
     studioHdPoints: number;
-    standardPoints: number;
-    hdPoints: number;
     dailyJobLimit: number;
     monthlyBudgetCents: number;
   }
@@ -506,17 +472,6 @@ import AdminNav from "../../components/AdminNav.astro";
     points?: number;
     pointsHd?: number;
     models?: Array<{ id: string; name: string; adapter: string; status: string }>;
-  }
-
-  interface StoryPayload {
-    siteKeyConfigured?: boolean;
-    siteKeyEnabled?: boolean;
-    pointsPerTurn?: number;
-    dailyTurnLimit?: number;
-    trialEnabled?: boolean;
-    trialGithubTurns?: number;
-    trialEmailTurns?: number;
-    imageGenerationEnabled?: boolean;
   }
 
   interface RelayStatsPayload {
@@ -735,7 +690,7 @@ import AdminNav from "../../components/AdminNav.astro";
         "ok",
       );
 
-      const [imageResult, generateResult, storyResult, relayResult, inviteResult] =
+      const [imageResult, generateResult, relayResult, inviteResult] =
         await Promise.allSettled([
           fetch("/api/admin/image", {
             credentials: "same-origin",
@@ -751,9 +706,6 @@ import AdminNav from "../../components/AdminNav.astro";
           }).then(
             (response) => response.json() as Promise<GeneratePayload>,
           ),
-          fetch("/api/story/status", {
-            headers: { Accept: "application/json" },
-          }).then((response) => response.json() as Promise<StoryPayload>),
           fetch("/api/admin/relay/stats", {
             credentials: "same-origin",
             headers: { Accept: "application/json" },
@@ -776,8 +728,6 @@ import AdminNav from "../../components/AdminNav.astro";
         imageResult.status === "fulfilled" ? imageResult.value : null;
       const generate =
         generateResult.status === "fulfilled" ? generateResult.value : null;
-      const story =
-        storyResult.status === "fulfilled" ? storyResult.value : null;
       const relay =
         relayResult.status === "fulfilled" ? relayResult.value : null;
       const invite =
@@ -788,19 +738,8 @@ import AdminNav from "../../components/AdminNav.astro";
       setTile(
         "image",
         enabled ? "已开启" : "已关闭",
-        image?.settings
-          ? `互动小说插画${image.settings.storyEnabled ? "开启" : "关闭"}`
-          : "读取设置失败",
+        image?.settings ? "设置读取成功" : "读取设置失败",
         enabled ? "ok" : "off",
-      );
-
-      // 互动小说插画（受总开关与独立开关共同控制）
-      const storyImage = story?.imageGenerationEnabled ?? false;
-      setTile(
-        "story",
-        storyImage ? "已开启" : "已关闭",
-        storyImage ? "章节插画可生成" : "章节插画暂停",
-        storyImage ? "ok" : "off",
       );
 
       if (image?.settings) {
@@ -847,39 +786,6 @@ import AdminNav from "../../components/AdminNav.astro";
       }
 
       renderAttempts(image?.recentAttempts ?? []);
-
-      if (story) {
-        const keyConfigured = Boolean(story.siteKeyConfigured);
-        setMetric(
-          "story-key",
-          keyConfigured
-            ? story.siteKeyEnabled
-              ? "已配置 · 开启"
-              : "已配置 · 关闭"
-            : "未配置",
-        );
-        setMetric("story-points", `${story.pointsPerTurn ?? "–"} 积分`);
-        setMetric("story-limit", `${story.dailyTurnLimit ?? "–"} 回合/天`);
-        setMetric(
-          "story-trial",
-          story.trialEnabled
-            ? `GitHub ${story.trialGithubTurns ?? 0} 回合 · 邮箱 ${story.trialEmailTurns ?? 0} 回合`
-            : "未开启",
-        );
-        const note = document.querySelector(
-          "[data-story-note]",
-        ) as HTMLElement | null;
-        if (note) {
-          note.textContent = storyImage
-            ? "互动小说插画当前可用，消耗按「互动小说插画定价」计算。"
-            : "互动小说插画已关闭；可在「生图管理」重新开启。";
-        }
-      } else {
-        setMetric("story-key", "读取失败");
-        setMetric("story-points", "—");
-        setMetric("story-limit", "—");
-        setMetric("story-trial", "—");
-      }
 
       // 大模型接口：今天有没有人在用、消耗多少、还剩多少余额
       const fmtPoints = (value: number) =>

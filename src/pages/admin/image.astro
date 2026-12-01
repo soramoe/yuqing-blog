@@ -1,31 +1,31 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import AdminNav from "../../components/AdminNav.astro";
-import "../../styles/admin-story.css";
+import "../../styles/admin-console.css";
 ---
 
 <BaseLayout
   title="生图管理"
-  description="生图开关、AI 生图 1K/2K 定价、互动小说插画定价与配额管理。"
+  description="生图开关、AI 生图 1K/2K 定价与配额管理。"
   bodyClass="page-admin-image"
   noindex
 >
-  <div class="container admin-story-shell">
-    <header class="admin-story-header">
+  <div class="container admin-console-shell">
+    <header class="admin-console-header">
       <div>
         <p class="eyebrow">IMAGE OPERATIONS</p>
         <h1>生图管理</h1>
-        <p>开关、AI 生图 1K/2K 定价、互动小说插画定价与限额。模型与 API 绑定在「AI 配置」页。</p>
+        <p>开关、AI 生图 1K/2K 定价与限额。模型与 API 绑定在「AI 配置」页。</p>
       </div>
     </header>
 
     <AdminNav />
 
-    <p class="admin-story-status" data-image-admin-status aria-live="polite">
+    <p class="admin-console-status" data-image-admin-status aria-live="polite">
       正在验证权限…
     </p>
 
-    <div class="admin-story-denied" data-image-admin-gate hidden>
+    <div class="admin-console-denied" data-image-admin-gate hidden>
       <p class="eyebrow">ACCESS REQUIRED</p>
       <strong data-image-gate-title>请先登录</strong>
       <p data-image-gate-copy>登录站长账号后才能管理生图。</p>
@@ -34,9 +34,9 @@ import "../../styles/admin-story.css";
       </a>
     </div>
 
-    <div class="admin-story-content" data-image-admin-content hidden>
-      <section class="admin-story-settings">
-        <div class="admin-story-section-heading">
+    <div class="admin-console-content" data-image-admin-content hidden>
+      <section class="admin-console-settings">
+        <div class="admin-console-section-heading">
           <div>
             <p class="eyebrow">IMAGE CONTROL</p>
             <h2>生图控制</h2>
@@ -45,28 +45,21 @@ import "../../styles/admin-story.css";
         </div>
         <form data-image-config-form>
           <h3 class="admin-image-section-title">开关</h3>
-          <label class="admin-story-toggle admin-image-master-toggle">
+          <label class="admin-console-toggle admin-image-master-toggle">
             <input type="checkbox" data-image-enabled />
             <span>
               <strong>开放生图能力</strong>
-              <small>总开关关闭时，所有生图功能（含互动小说插画）都不会调用图片模型。</small>
+              <small>总开关关闭时，所有生图功能都不会调用图片模型。</small>
             </span>
           </label>
-          <label class="admin-story-toggle">
-            <input type="checkbox" data-image-story-enabled />
-            <span>
-              <strong>互动小说生图</strong>
-              <small>独立开关：关闭后互动小说不再生成章节插画，但「AI 生图」页面不受影响；需总开关同时开启。</small>
-            </span>
-          </label>
-          <label class="admin-story-toggle">
+          <label class="admin-console-toggle">
             <input type="checkbox" data-image-translate-enabled />
             <span>
               <strong>提示词英译</strong>
               <small>把中文提示词翻译成英文再送给模型（GPT 等英文模型需要）；关闭后只发原文，页面上的翻译按钮也会停用。</small>
             </span>
           </label>
-          <label class="admin-story-toggle">
+          <label class="admin-console-toggle">
             <input type="checkbox" data-image-free-trial-enabled />
             <span>
               <strong>登录用户免费试用</strong>
@@ -85,18 +78,6 @@ import "../../styles/admin-story.css";
             <input type="number" min="1" max="10000" data-image-studio-hd-points required />
             <small>选择 2K 高清时的单张价格；自动比例也会按该清晰度出图。</small>
           </label>
-          <h3 class="admin-image-section-title">互动小说插画定价</h3>
-          <label>
-            <span>1K 积分（标准图）</span>
-            <input type="number" min="1" max="1000" data-image-standard-points required />
-            <small>互动小说章节插画的 1K 单张价格。</small>
-          </label>
-          <label>
-            <span>2K 积分（高清图）</span>
-            <input type="number" min="1" max="1000" data-image-hd-points required />
-            <small>互动小说章节插画的 2K 单张价格。</small>
-          </label>
-
           <h3 class="admin-image-section-title">限额与预算</h3>
           <label>
             <span>每日全站任务上限</span>
@@ -123,7 +104,7 @@ import "../../styles/admin-story.css";
             <input type="number" min="1" max="5000" data-image-free-trial-total required />
             <small>所有用户加起来每天最多免费生成多少张，兜住批量注册账号刷额度。</small>
           </label>
-          <p class="admin-story-empty" data-image-free-trial-usage>
+          <p class="admin-console-empty" data-image-free-trial-usage>
             今日免费试用：尚未开始。
           </p>
           <label>
@@ -132,13 +113,13 @@ import "../../styles/admin-story.css";
             <small>只统计付费供应商的保守成本；<strong>0 表示不限制</strong>，不是「关闭生图」。</small>
           </label>
 
-          <div class="admin-story-form-actions">
+          <div class="admin-console-form-actions">
             <button type="button" data-image-cooldown-reset>重置模型冷却</button>
             <button type="submit" data-image-config-submit>保存设置</button>
           </div>
           <p data-image-config-message aria-live="polite"></p>
         </form>
-        <p class="admin-story-empty">
+        <p class="admin-console-empty">
           模型与 API 绑定、实时消耗监控在
           <a href="/admin/ai-config/">AI 配置</a>
           页面管理。
@@ -153,10 +134,7 @@ import "../../styles/admin-story.css";
 
   interface AdminImageConfig {
     enabled: boolean;
-    storyEnabled: boolean;
     translateEnabled: boolean;
-    standardPoints: number;
-    hdPoints: number;
     studioPoints: number;
     studioHdPoints: number;
     dailyJobLimit: number;
@@ -190,17 +168,8 @@ import "../../styles/admin-story.css";
   const imageEnabledInput = document.querySelector<HTMLInputElement>(
     "[data-image-enabled]",
   );
-  const imageStoryEnabledInput = document.querySelector<HTMLInputElement>(
-    "[data-image-story-enabled]",
-  );
   const imageTranslateEnabledInput = document.querySelector<HTMLInputElement>(
     "[data-image-translate-enabled]",
-  );
-  const imageStandardInput = document.querySelector<HTMLInputElement>(
-    "[data-image-standard-points]",
-  );
-  const imageHdInput = document.querySelector<HTMLInputElement>(
-    "[data-image-hd-points]",
   );
   const imageStudioInput = document.querySelector<HTMLInputElement>(
     "[data-image-studio-points]",
@@ -256,10 +225,6 @@ import "../../styles/admin-story.css";
 
   const fillImageConfig = (settings: AdminImageConfig) => {
     if (imageEnabledInput) imageEnabledInput.checked = settings.enabled;
-    if (imageStoryEnabledInput) {
-      imageStoryEnabledInput.checked = settings.storyEnabled;
-      imageStoryEnabledInput.disabled = !settings.enabled;
-    }
     if (imageTranslateEnabledInput) {
       imageTranslateEnabledInput.checked = settings.translateEnabled;
     }
@@ -279,10 +244,6 @@ import "../../styles/admin-story.css";
         settings.freeTrialTotalDailyLimit,
       );
     }
-    if (imageStandardInput) {
-      imageStandardInput.value = String(settings.standardPoints);
-    }
-    if (imageHdInput) imageHdInput.value = String(settings.hdPoints);
     if (imageStudioInput) {
       imageStudioInput.value = String(settings.studioPoints);
     }
@@ -300,19 +261,10 @@ import "../../styles/admin-story.css";
     }
     if (imageConfigStatus) {
       imageConfigStatus.textContent = settings.enabled
-        ? settings.storyEnabled
-          ? "生图已开启"
-          : "生图已开启（小说插画关闭）"
+        ? "生图已开启"
         : "生图已关闭";
     }
   };
-
-  // 总开关关闭时，小说插画开关不可单独操作
-  imageEnabledInput?.addEventListener("change", () => {
-    if (imageStoryEnabledInput) {
-      imageStoryEnabledInput.disabled = !imageEnabledInput.checked;
-    }
-  });
 
   // 今日免费试用用量：站长最需要确认的是「设置有没有真的生效」
   const renderFreeTrialUsage = (
@@ -405,10 +357,7 @@ import "../../styles/admin-story.css";
         body: JSON.stringify({
           settings: {
             enabled: imageEnabledInput?.checked ?? false,
-            storyEnabled: imageStoryEnabledInput?.checked ?? true,
             translateEnabled: imageTranslateEnabledInput?.checked ?? true,
-            standardPoints: Number(imageStandardInput?.value),
-            hdPoints: Number(imageHdInput?.value),
             studioPoints: Number(imageStudioInput?.value),
             studioHdPoints: Number(imageStudioHdInput?.value),
             dailyJobLimit: Number(imageDailyInput?.value),

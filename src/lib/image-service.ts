@@ -75,11 +75,7 @@ export class ImageServiceError extends Error {
   }
 }
 
-const allowedFeatures: ImageFeature[] = [
-  "story_chapter",
-  "image_studio",
-  "admin_test",
-];
+const allowedFeatures: ImageFeature[] = ["image_studio", "admin_test"];
 const allowedRatios = [
   "1:1",
   "4:5",
@@ -352,9 +348,6 @@ export async function createAndRunImageJob(
   if (!allowedFeatures.includes(input.feature)) {
     throw new ImageServiceError("生图功能类型无效。", 400);
   }
-  if (input.feature === "story_chapter" && !input.sourceId?.trim()) {
-    throw new ImageServiceError("章节生图缺少章节标识。", 400);
-  }
   const prompt = input.prompt.trim().slice(0, 3000);
   let englishPrompt =
     input.englishPrompt?.trim().slice(0, MAX_ENGLISH_PROMPT_CHARS) || null;
@@ -377,11 +370,6 @@ export async function createAndRunImageJob(
   if (!settings.enabled) {
     throw new ImageServiceError("生图功能当前未开放。", 503);
   }
-  // 互动小说章节插画有独立开关（总开关关闭时上面已拦截）
-  if (input.feature === "story_chapter" && !settings.storyEnabled) {
-    throw new ImageServiceError("互动小说的生图功能当前已关闭。", 503);
-  }
-
   // 先清掉本用户超时未完成的历史任务（含退款），免得它们既占并发名额又吞积分
   await sweepStaleJobs(env.DB, input.userId);
 
@@ -526,19 +514,14 @@ export async function createAndRunImageJob(
       freeTrialGate = { day: chinaDateKey(), userId: input.userId };
     }
   }
-  // image_studio（AI 生图页）单独计价；其余沿用标准/高清价
-  // AI 生图按清晰度分别计价（1K/2K）；章节插画沿用标准/高清价
+  // AI 生图按清晰度分别计价（1K/2K）
   // admin_test 是站长诊断用，不扣积分；免费试用任务同样不扣（占用的是免费次数）
   const pointsCost =
     isAdminTest || freeTrialGate
       ? 0
-      : input.feature === "image_studio"
-        ? quality === "hd"
-          ? settings.studioHdPoints
-          : settings.studioPoints
-        : quality === "hd"
-          ? settings.hdPoints
-          : settings.standardPoints;
+      : quality === "hd"
+        ? settings.studioHdPoints
+        : settings.studioPoints;
   const now = Date.now();
   try {
     await env.DB.prepare(

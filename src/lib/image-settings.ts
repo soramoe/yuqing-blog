@@ -1,11 +1,9 @@
 export const IMAGE_POINT_VALUE_CENTS = 1;
-export const IMAGE_STANDARD_POINTS = 20;
-export const IMAGE_HD_POINTS = 32;
 export const IMAGE_STUDIO_POINTS = 40;
 export const IMAGE_STUDIO_HD_POINTS = 1000;
 
 export type ImageQuality = "standard" | "hd";
-export type ImageFeature = "story_chapter" | "image_studio" | "admin_test";
+export type ImageFeature = "image_studio" | "admin_test";
 export type ImagePermission = "private" | "public";
 export type ImageProviderAdapter =
   | "workers-ai"
@@ -37,13 +35,9 @@ export const isSupportedImageAdapter = (adapter: string) =>
 
 export interface ImageSettings {
   enabled: boolean;
-  /** 互动小说章节插画独立开关：总开关关闭时仍然整体不开放 */
-  storyEnabled: boolean;
   /** 提示词英译总开关：关闭后前端隐藏翻译入口，服务端也不再兜底翻译 */
   translateEnabled: boolean;
   pointValueCents: number;
-  standardPoints: number;
-  hdPoints: number;
   studioPoints: number;
   /** 「AI 生图」2K 单价；1K 使用 studioPoints */
   studioHdPoints: number;
@@ -88,11 +82,8 @@ export interface ImageProviderConfig {
 
 export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
   enabled: false,
-  storyEnabled: true,
   translateEnabled: true,
   pointValueCents: IMAGE_POINT_VALUE_CENTS,
-  standardPoints: IMAGE_STANDARD_POINTS,
-  hdPoints: IMAGE_HD_POINTS,
   studioPoints: IMAGE_STUDIO_POINTS,
   studioHdPoints: IMAGE_STUDIO_HD_POINTS,
   dailyJobLimit: 100,
@@ -125,9 +116,6 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
       : {};
   return {
     enabled: typeof input.enabled === "boolean" ? input.enabled : false,
-    // 旧客户端不传该字段时保持开启，避免一次普通保存把小说插画关掉
-    storyEnabled:
-      typeof input.storyEnabled === "boolean" ? input.storyEnabled : true,
     // 同理：没传就保持开启，否则老表单保存会把翻译关掉
     translateEnabled:
       typeof input.translateEnabled === "boolean" ? input.translateEnabled : true,
@@ -136,18 +124,6 @@ export function sanitizeImageSettings(value: unknown): ImageSettings {
       1,
       100,
       IMAGE_POINT_VALUE_CENTS,
-    ),
-    standardPoints: clampInteger(
-      input.standardPoints,
-      1,
-      1000,
-      IMAGE_STANDARD_POINTS,
-    ),
-    hdPoints: clampInteger(
-      input.hdPoints,
-      1,
-      1000,
-      IMAGE_HD_POINTS,
     ),
     studioPoints: clampInteger(
       input.studioPoints,
@@ -199,11 +175,8 @@ export async function getImageSettings(db: D1Database) {
     .prepare(
       `SELECT
         enabled,
-        story_enabled AS storyEnabled,
         translate_enabled AS translateEnabled,
         point_value_cents AS pointValueCents,
-        standard_points AS standardPoints,
-        hd_points AS hdPoints,
         studio_points AS studioPoints,
         studio_hd_points AS studioHdPoints,
         daily_job_limit AS dailyJobLimit,
@@ -220,11 +193,8 @@ export async function getImageSettings(db: D1Database) {
     )
     .first<{
       enabled: number;
-      storyEnabled: number;
       translateEnabled: number;
       pointValueCents: number;
-      standardPoints: number;
-      hdPoints: number;
       studioPoints: number;
       studioHdPoints: number;
       dailyJobLimit: number;
@@ -240,11 +210,8 @@ export async function getImageSettings(db: D1Database) {
   if (!row) return { ...DEFAULT_IMAGE_SETTINGS };
   return {
     enabled: Boolean(row.enabled),
-    storyEnabled: Boolean(row.storyEnabled),
     translateEnabled: Boolean(row.translateEnabled),
     pointValueCents: Number(row.pointValueCents),
-    standardPoints: Number(row.standardPoints),
-    hdPoints: Number(row.hdPoints),
     studioPoints: Number(row.studioPoints),
     studioHdPoints: Number(row.studioHdPoints),
     dailyJobLimit: Number(row.dailyJobLimit),

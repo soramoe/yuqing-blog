@@ -338,7 +338,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 - 成功态是弹层内的一块 `data-ticket-done`，不是 toast；关闭后重开会 reset 回表单。
 
 ### 4.14 侧栏导航
-`Header.astro` 的 `navItems` 是唯一入口表，顺序：首页 / 博客 / 图库 / AI 绘图 / AI 配方 / 大模型AI / 接口文档 / 互动小说 / 游戏 / 工具 / 额度 / 兑换 / 关于；后面跟站内信（默认 `hidden`，有未读才显）与登录 / 账户。`/relay/` 在 `exactOnly` 里，只在自己路径高亮，避免把 `/relay/docs/` 一起点亮。新页面先在这里加一行，再进 §5 台账。
+`Header.astro` 的 `navItems` 是唯一入口表，顺序：首页 / 博客 / 图库 / AI 绘图 / AI 配方 / 大模型AI / 接口文档 / 游戏 / 工具 / 额度 / 兑换 / 关于；后面跟站内信（默认 `hidden`，有未读才显）与登录 / 账户。`/relay/` 在 `exactOnly` 里，只在自己路径高亮，避免把 `/relay/docs/` 一起点亮。新页面先在这里加一行，再进 §5 台账。
 
 ---
 
@@ -355,9 +355,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/upload/` | `upload.css` | 左虚线投放区 + 待提交列表（`n/5` 计数、清空），右今日额度 + 投稿须知，底部动作右对齐 |
 | `/announcements/` | `announcements.css` | 描边类型标签 + 标题同行 + 右对齐日期的行列表；失败显示空态 |
 | `/games/` | `games.css` + `SnakeGame.astro` | 整幅 24×15 屏幕区 + 记录条 + 按键帮助行，无卡片描边 |
-| `/stories/` | `stories.css` | 创建表单与阅读区列宽 `1 : 0.52`，模板四卡，右侧空态与存档位；`?view=library` 是公共书库视图（`.community-*`）；**舒展层**：≥1024 外壳放宽到 1440、面板 24 / 节间 28 / 模板卡 16px（§7） |
-| `/stories/read/` | `stories.css` | 公共故事阅读器：封面 + 章节目录侧栏 + 章节正文 + 本章/作品评论 tab + 投喂表单；`noindex` |
-| `/stories/community/` | 无（重定向） | 立即跳 `/stories/?view=library`，书库已并入互动小说页 |
+| `/stories/`、`/stories/read/`、`/stories/community/` | — | **2026-12-02 已下线**，三者在 `_redirects` 里 301 回 `/`，页面与 `stories.css` 均已删除 |
 | `/deals/` | `deals.css` | 筛选工具条（窄屏换行、tab 横滑）+ 自适应数据格（1440 三列 / 1920 四列）+ 方法说明；**舒展层**：≥1024 外壳放宽到 1440、卡片 20px 内边距、正文 14 / 注记 13（§7） |
 | `/about/` | `about.css` | 竖版「渔」章 + 三列指标 + 侧栏标号的故事区 |
 | `/points/` | `points.css` | 余额块 + 签到 + 流水表（正负分色）；**舒展层**：≥1024 AuthLayout 外壳放宽到 1200、面板 24–28 / 流水行 62px（§7） |
@@ -374,7 +372,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/relay/docs/` | `relay.css` | 同一 `page-relay` 皮肤：`rl-doc` 长文档 + 手写 `rl-code` 代码块（不走 Shiki）；`noindex` |
 | `/404` | `not-found.css` | 大号衬线 + 单个返回动作 |
 | `/admin/` | 内联 `<style>` | 后台首页：运行状态 + 运营概览，`noindex` |
-| `/admin/ai-config/`、`/admin/image/`、`/admin/stories/` | `admin-story.css` | AI 配置 / 生图开关与定价 / 小说审核，共用一套面板与表格 |
+| `/admin/ai-config/`、`/admin/image/` | `admin-console.css` | AI 配置 / 生图开关与定价，共用一套控制台面板 |
 | `/admin/announcements/` | 内联 `<style>` | 公告发布与列表 |
 | `/admin/comments/` | `admin-comments.css` | 评论审核 |
 | `/admin/gallery/` | `upload.css` + `admin-gallery.css` | 图库审核（复用投稿页投放区） |
@@ -383,7 +381,7 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 | `/admin/users/` | `admin-users.css` | 用户管理 |
 | `/admin/messages/` | `admin-messages.css` | 工单队列 + 会话（回复 / 关闭 / 拉黑）+ 群发与发送记录 + 设置弹层 |
 
-`noindex` 页面：所有 `/admin/*`、`/upload/`、`/ai-image/`、`/my-images/`、`/notifications/`、`/404`、`/relay/`、`/relay/docs/`、`/stories/read/`、`/stories/community/`，以及 `/login/` `/forgot-password/` `/account/` `/points/` `/shop/`（这几个由 `AuthLayout` 默认带）。它们不得进 sitemap：排除规则在 `astro.config.mjs` 的 `SITEMAP_EXCLUDE`，同时 `public/robots.txt` 屏蔽 `/admin/` 与 `/api/`。**新增公开页要检查是否被误排除，新增私有页要同时加进两处。**
+`noindex` 页面：所有 `/admin/*`、`/upload/`、`/ai-image/`、`/my-images/`、`/notifications/`、`/404`、`/relay/`、`/relay/docs/`，以及 `/login/` `/forgot-password/` `/account/` `/points/` `/shop/`（这几个由 `AuthLayout` 默认带）。它们不得进 sitemap：排除规则在 `astro.config.mjs` 的 `SITEMAP_EXCLUDE`，同时 `public/robots.txt` 屏蔽 `/admin/` 与 `/api/`。**新增公开页要检查是否被误排除，新增私有页要同时加进两处。**
 
 ---
 
@@ -545,7 +543,7 @@ node serve-mock.mjs                                                # 登录态 m
 16. **`recipes.css` 是 2026-11-30 收口后的范本**：外壳 `class="container recipes-shell"`、按钮方角、颜色全用新令牌、弹层断点 820。新增页面照它写，不要再出现 `--surface` / `--on-accent, #fff` / 999px 按钮。
 17. **`/ai-image/` 当前是 50 个 id**（§6.2），不是早期记录的 39 个。配方模式（`recipe-*`）和分享弹层（`share-*`）的 11 个 id 是后加的；`#app` 初始带 `hidden`，由 JS 显式显示，模板里看不到它是正常的。
 18. **sitemap 与 robots 是两份来源**：`astro.config.mjs` 的 `SITEMAP_EXCLUDE` 管「不写进 sitemap」，`public/robots.txt` 管「不许爬」。noindex 页面两边都要覆盖；新增公开页要确认没被正则误伤。
-19. **`/stories/community/` 只是跳转页**，靠 `?view=library` 进小说书库；书库的样式在 `stories.css` 的 `.community-*` 段。删跳转页或改 query 名会打断旧链接。
+19. **互动小说已下线（2026-12-02）**：页面、接口、`stories.css` 全部删除，旧地址 301 回 `/`。用户内容表（存档 / 发布 / 投喂）留在库里没删，重新上线可以直接接。
 20. **`home.css` 在 `global.css` 里全局引入**，不是首页专属；往里加规则等于全站生效。
 21. **程序聚焦 + `:focus-within` 会在鼠标点击时画出焦点环**。搜索岛点开会 `input.focus()`，`.island-search-form` 原来是一整圈圆角框 + `:focus-within` 琥珀边框和 2px 光晕，看起来像「点一下就多了一圈框」；全局 `input:focus` 还会再给输入框单独套一层 3px 琥珀光晕。现在搜索行只画一条底线（`--rule-2`），焦点时底线转樱粉 + 2px 下划线；输入框用 `#island-search-input:focus` 压掉全局光晕。输入模态仍要分开：`pointerdown` 记鼠标、`keydown` 记键盘，只在 `.is-keyboard` 下显示焦点色；不要改成 `:has(input:focus-visible)`，Chromium 对文本输入在鼠标聚焦时也匹配 `:focus-visible`。
 22. **站内搜索不要再用 Pagefind**：它按字切中文（「小说」会命中所有带「小」的页面，作者署名里的「小」也算），而且会把作者简介、相关阅读、评论一并编进索引，导致首页文章互相污染。现在改为构建期输出 `/search-index.json`（文章标题 / 摘要 / 标签 / 纯文本正文 + 固定页面入口），前端做全词子串 AND 匹配，按标题 > 标签 > 分类 > 摘要 > 正文加权；页面标题命中直接置顶。索引约 156KB，只在第一次打开搜索岛时拉取，失败退回构建期元数据。
@@ -556,6 +554,7 @@ node serve-mock.mjs                                                # 登录态 m
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-12-02 | **互动小说下线**：删掉 `/stories/`、`/stories/read/`、`/stories/community/`、`/admin/stories/` 四个页面，9 个 `functions/api/(admin/)story/*` 接口，7 个 `src/lib/story-*` 模块与两份样式；导航、搜索岛、搜索索引、后台首页卡片与面板、图片配置里的 `story_enabled`/`standard_points`/`hd_points` 一并清掉；`admin-story.css` 改名 `admin-console.css` 只留生图与 AI 配置共用的控制台样式。旧地址 301 回 `/`。迁移 `0058` 只删设置表与三列，用户内容表保留。构建 200、story 路由全 404、三页 0 报错 |
 | 2026-12-02 | **签到改成区间随机 + 周末/节日加成**：发放 = 随机(min,max) + 周六/周日加成 + 节日加成，撞一起就叠加，日历标成「调休上班」的日子不给周末加成。区间 0–100000、三项加成 0–100000，单次合计硬上限 30 万。随机只在服务端摇一次（拒绝采样去偏），`daily_checkin` 落 base/weekend/holiday/label 四列明细，流水描述带「春节 · 节日 +100」这种人话。后台加签到日历（单日 + 批量，上限 366 天），用户页只显示区间不泄露具体值。新增 `scripts/points-check.test.mjs`（11 条纯函数用例）与 `points-check.yml`，`npm run points:check` 可跑。迁移 `0057` |
 | 2026-12-01 | **SEO 收尾**：首页与工具页把「站长自用」改成对外开放（AI 绘图与 LiveBot 都是给所有人用的）；34 个只挂 1 篇文章的标签页标 `noindex, follow` 并移出 sitemap（86 → 52 条），页面留着仍可访问，标签统计在 `astro.config.mjs` 里读 frontmatter 得到；补长两篇偏短的摘要；手册 slug 由 `-1-0-5` 改成 `-1-0-8` 并在 `_redirects` 里 301，内链 `manualUrl` 同步；`public/robots.txt` 顶部注明线上会被 Cloudflare 托管段拼接，改本地文件放不开爬虫 |
 | 2026-12-01 | **SEO 体检修补**：首页 title 从「渔情」改成「渔情 · AI 与游戏的中文博客」并重写 description（原 33 字）；其余 6 个只有「X · 渔情」的短标题补 `seoTitle`；标签 / 分类页描述改成「带该词的 N 篇，最新一篇：标题」；`/canvas/` 本来 noindex 却进了 sitemap，补进 `SITEMAP_EXCLUDE`；LiveBot 手册正文的 `#` 降成 `##`（与版式 h1 撞了）；文章封面 `alt` 由空串改成标题；补 `og:image:alt` / `og:locale` / `article:published_time` / `article:modified_time`，`og:image:width/height` 只在默认图上写（文章封面是真实尺寸，写死会喂错比例）。sitemap 87 → 86 |

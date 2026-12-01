@@ -1,7 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import AdminNav from "../../components/AdminNav.astro";
-import "../../styles/admin-story.css";
+import "../../styles/admin-console.css";
 ---
 
 <BaseLayout
@@ -10,8 +10,8 @@ import "../../styles/admin-story.css";
   bodyClass="page-admin-ai-config"
   noindex
 >
-  <div class="container admin-story-shell">
-    <header class="admin-story-header">
+  <div class="container admin-console-shell">
+    <header class="admin-console-header">
       <div>
         <p class="eyebrow">AI CONFIGURATION</p>
         <h1>AI 配置</h1>
@@ -21,11 +21,11 @@ import "../../styles/admin-story.css";
 
     <AdminNav />
 
-    <p class="admin-story-status" data-ai-status aria-live="polite">
+    <p class="admin-console-status" data-ai-status aria-live="polite">
       正在验证权限…
     </p>
 
-    <div class="admin-story-denied" data-ai-gate hidden>
+    <div class="admin-console-denied" data-ai-gate hidden>
       <p class="eyebrow">ACCESS REQUIRED</p>
       <strong data-ai-gate-title>请先登录</strong>
       <p data-ai-gate-copy>登录站长账号后才能管理 AI 配置。</p>
@@ -34,9 +34,9 @@ import "../../styles/admin-story.css";
       </a>
     </div>
 
-    <div class="admin-story-content" data-ai-content hidden>
-      <section class="admin-story-settings admin-binding-panel">
-        <div class="admin-story-section-heading">
+    <div class="admin-console-content" data-ai-content hidden>
+      <section class="admin-console-settings admin-binding-panel">
+        <div class="admin-console-section-heading">
           <div>
             <p class="eyebrow">MODELS &amp; API BINDING</p>
             <h2>模型与 API 绑定</h2>
@@ -45,7 +45,7 @@ import "../../styles/admin-story.css";
         </div>
         <form data-ai-binding-form>
           <div class="admin-image-provider-list" data-ai-provider-list></div>
-          <div class="admin-story-form-actions">
+          <div class="admin-console-form-actions">
             <button type="submit" data-ai-binding-submit>保存模型绑定</button>
             <button type="button" data-ai-create-toggle>＋ 新增供应商</button>
           </div>
@@ -85,7 +85,7 @@ import "../../styles/admin-story.css";
               <input data-ai-new-priority type="number" min="0" max="10000" value="100" />
             </label>
           </div>
-          <div class="admin-story-form-actions">
+          <div class="admin-console-form-actions">
             <button type="button" data-ai-pull-models>拉取模型列表</button>
             <button type="submit" data-ai-create-submit>创建供应商</button>
           </div>
@@ -93,8 +93,8 @@ import "../../styles/admin-story.css";
         </form>
       </section>
 
-      <section class="admin-story-settings admin-usage-panel">
-        <div class="admin-story-section-heading">
+      <section class="admin-console-settings admin-usage-panel">
+        <div class="admin-console-section-heading">
           <div>
             <p class="eyebrow">USAGE MONITOR</p>
             <h2>实时消耗监控</h2>
@@ -126,8 +126,8 @@ import "../../styles/admin-story.css";
         </table>
       </section>
 
-      <section class="admin-story-settings admin-image-test-panel">
-        <div class="admin-story-section-heading">
+      <section class="admin-console-settings admin-image-test-panel">
+        <div class="admin-console-section-heading">
           <div>
             <p class="eyebrow">MODEL TEST</p>
             <h2>模型测试</h2>
@@ -157,7 +157,7 @@ import "../../styles/admin-story.css";
               <option value="hd">高清图</option>
             </select>
           </label>
-          <div class="admin-story-form-actions">
+          <div class="admin-console-form-actions">
             <button type="submit" data-ai-test-submit>开始测试</button>
           </div>
           <p data-ai-test-status aria-live="polite"></p>
@@ -168,7 +168,7 @@ import "../../styles/admin-story.css";
 </BaseLayout>
 
 <style>
-  .admin-story-header {
+  .admin-console-header {
     margin-bottom: 0.6rem;
   }
   .usage-cards {
