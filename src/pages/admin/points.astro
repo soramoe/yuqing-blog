@@ -316,6 +316,89 @@ import "../../styles/admin-shop.css";
         <div class="admin-operation-list" data-campaign-list></div>
       </section>
 
+      <section
+        class="admin-operations-panel"
+        aria-labelledby="progress-title"
+      >
+        <div class="admin-points-section-heading">
+          <div>
+            <p class="eyebrow">CONTRIBUTION PROGRESS</p>
+            <h2 id="progress-title">贡献进度</h2>
+            <p class="admin-operations-copy">
+              首页顶部的进度条。进度 = 手动调整 + 已兑换积分按比例折算，只统计
+              「积分兑换码」的兑换，活动兑换码不计入；排除名单里的用户兑换不计入。
+            </p>
+          </div>
+          <span data-progress-state></span>
+        </div>
+
+        <form class="admin-operation-form admin-progress-form" data-progress-form>
+          <label>
+            <span>目标金额（元）</span>
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              inputmode="decimal"
+              placeholder="例如：300"
+              data-progress-target
+            />
+          </label>
+          <label>
+            <span>货币符号</span>
+            <input type="text" maxlength="4" data-progress-currency value="¥" />
+          </label>
+          <label>
+            <span>换算比例（多少积分 = 1 元）</span>
+            <input
+              type="number"
+              min="1"
+              max="1000000"
+              step="1"
+              inputmode="numeric"
+              data-progress-ratio
+              value="100"
+            />
+          </label>
+          <label>
+            <span>手动调整（元，可为负）</span>
+            <input
+              type="number"
+              step="0.01"
+              inputmode="decimal"
+              data-progress-manual
+              value="0"
+            />
+          </label>
+          <label class="admin-operation-wide">
+            <span>用途说明（显示在进度条下方）</span>
+            <input
+              type="text"
+              maxlength="200"
+              placeholder="例如：续费服务器与带宽"
+              data-progress-purpose
+            />
+          </label>
+          <label class="admin-operation-wide">
+            <span>排除的用户 UID（每行一个，也可用逗号分隔）</span>
+            <textarea
+              rows="3"
+              data-progress-excluded
+              placeholder="从「用户账户」里复制 UID，填在这里的账号兑换不计入进度"
+            ></textarea>
+          </label>
+          <label class="admin-operation-wide admin-progress-toggle">
+            <span>
+              <input type="checkbox" data-progress-enabled />
+              在首页显示进度条
+            </span>
+          </label>
+          <button type="submit" data-progress-submit>保存进度设置</button>
+        </form>
+
+        <div class="admin-progress-preview" data-progress-preview></div>
+      </section>
+
       <section class="admin-operations-panel" aria-labelledby="announcements-title">
         <div class="admin-points-section-heading">
           <div>
@@ -638,12 +721,66 @@ import "../../styles/admin-shop.css";
   const announcementList = document.querySelector<HTMLElement>(
     "[data-announcement-list]",
   );
+  const progressForm = document.querySelector<HTMLFormElement>(
+    "[data-progress-form]",
+  );
+  const progressTarget = document.querySelector<HTMLInputElement>(
+    "[data-progress-target]",
+  );
+  const progressCurrency = document.querySelector<HTMLInputElement>(
+    "[data-progress-currency]",
+  );
+  const progressRatio = document.querySelector<HTMLInputElement>(
+    "[data-progress-ratio]",
+  );
+  const progressManual = document.querySelector<HTMLInputElement>(
+    "[data-progress-manual]",
+  );
+  const progressPurpose = document.querySelector<HTMLInputElement>(
+    "[data-progress-purpose]",
+  );
+  const progressExcluded = document.querySelector<HTMLTextAreaElement>(
+    "[data-progress-excluded]",
+  );
+  const progressEnabled = document.querySelector<HTMLInputElement>(
+    "[data-progress-enabled]",
+  );
+  const progressState = document.querySelector<HTMLElement>(
+    "[data-progress-state]",
+  );
+  const progressPreview = document.querySelector<HTMLElement>(
+    "[data-progress-preview]",
+  );
+  const progressSubmit = document.querySelector<HTMLButtonElement>(
+    "[data-progress-submit]",
+  );
 
   let selectedUser: AdminPointUser | null = null;
   const usersById = new Map<string, AdminPointUser>();
   let campaignCodes: CampaignCode[] = [];
   let announcements: Announcement[] = [];
   let latestCodes: string[] = [];
+
+  interface ProgressAdminData {
+    progress: {
+      enabled: boolean;
+      currency: string;
+      targetCents: number;
+      manualCents: number;
+      pointsPerYuan: number;
+      purpose: string;
+      updatedAt: number;
+    } | null;
+    stats: {
+      redeemedPoints: number;
+      automaticCents: number;
+      currentCents: number;
+      percent: number;
+    };
+    excluded: { userId: string; name: string | null }[];
+  }
+
+  let progressData: ProgressAdminData | null = null;
   let codeFilterAmount = "";
   let codeFilterStatus: "all" | "unused" | "used" = "unused";
   let codePage = 1;
@@ -1335,6 +1472,186 @@ import "../../styles/admin-shop.css";
     renderOperations();
   };
 
+  const formatCents = (cents: number, symbol = "¥") =>
+    `${symbol}${(cents / 100).toLocaleString("zh-CN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+
+  const parseExcludedInput = () =>
+    (progressExcluded?.value ?? "")
+      .split(/[\s,，、]+/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+
+  const progressFormValues = () => {
+    const symbol = (progressCurrency?.value ?? "¥").trim() || "¥";
+    const targetCents = Math.max(
+      0,
+      Math.round(Number(progressTarget?.value || 0) * 100),
+    );
+    const manualCents = Math.round(Number(progressManual?.value || 0) * 100);
+    const ratio = Math.max(1, Math.floor(Number(progressRatio?.value || 100)));
+    const redeemedPoints = progressData?.stats.redeemedPoints ?? 0;
+    const automaticCents = Math.round((redeemedPoints * 100) / ratio);
+    const currentCents = Math.max(0, automaticCents + manualCents);
+    const percent =
+      targetCents > 0
+        ? Math.max(0, Math.min(100, (currentCents / targetCents) * 100))
+        : 0;
+    return {
+      symbol,
+      targetCents,
+      manualCents,
+      ratio,
+      automaticCents,
+      currentCents,
+      percent,
+    };
+  };
+
+  const renderProgressPreview = () => {
+    if (!progressPreview) return;
+    const value = progressFormValues();
+    progressPreview.replaceChildren();
+
+    const head = document.createElement("div");
+    head.className = "admin-progress-head";
+    const amount = document.createElement("strong");
+    amount.textContent = `${formatCents(value.currentCents, value.symbol)} / ${
+      value.targetCents > 0
+        ? formatCents(value.targetCents, value.symbol)
+        : "未设目标"
+    }`;
+    const percent = document.createElement("span");
+    percent.textContent = `${value.percent.toFixed(1)}%`;
+    head.append(amount, percent);
+
+    const track = document.createElement("div");
+    track.className = "admin-progress-track";
+    const fill = document.createElement("i");
+    fill.style.width = `${value.percent}%`;
+    track.append(fill);
+
+    const breakdown = document.createElement("p");
+    breakdown.className = "admin-progress-breakdown";
+    breakdown.textContent =
+      `自动累计：${progressData?.stats.redeemedPoints ?? 0} 分 ≈ ${formatCents(value.automaticCents, value.symbol)}` +
+      ` · 手动调整：${formatCents(value.manualCents, value.symbol)}`;
+
+    const excluded = document.createElement("p");
+    excluded.className = "admin-progress-excluded";
+    const ids = parseExcludedInput();
+    if (!ids.length) {
+      excluded.textContent = "排除名单：空";
+    } else {
+      const known = new Map(
+        (progressData?.excluded ?? []).map((item) => [item.userId, item.name]),
+      );
+      excluded.textContent = `排除名单（${ids.length}）：${ids
+        .map((id) => known.get(id) || `${id}（库中无此用户）`)
+        .join("、")}`;
+    }
+
+    if (progressPurpose?.value.trim()) {
+      const purpose = document.createElement("p");
+      purpose.className = "admin-progress-purpose";
+      purpose.textContent = `用途：${progressPurpose.value.trim()}`;
+      progressPreview.append(head, track, purpose, breakdown, excluded);
+    } else {
+      progressPreview.append(head, track, breakdown, excluded);
+    }
+  };
+
+  const fillProgressForm = (data: ProgressAdminData) => {
+    progressData = data;
+    const config = data.progress;
+    if (progressTarget) {
+      progressTarget.value = config
+        ? String(config.targetCents / 100)
+        : "";
+    }
+    if (progressCurrency) progressCurrency.value = config?.currency ?? "¥";
+    if (progressRatio) {
+      progressRatio.value = String(config?.pointsPerYuan ?? 100);
+    }
+    if (progressManual) {
+      progressManual.value = String((config?.manualCents ?? 0) / 100);
+    }
+    if (progressPurpose) progressPurpose.value = config?.purpose ?? "";
+    if (progressExcluded) {
+      progressExcluded.value = data.excluded
+        .map((item) => item.userId)
+        .join("\n");
+    }
+    if (progressEnabled) {
+      progressEnabled.checked = Boolean(config?.enabled);
+    }
+    if (progressState) {
+      const live = config?.enabled && (config?.targetCents ?? 0) > 0;
+      progressState.textContent = live ? "首页显示中" : "首页未显示";
+      progressState.dataset.live = live ? "true" : "false";
+    }
+    renderProgressPreview();
+  };
+
+  const loadProgress = async () => {
+    const data = await operationRequest<ProgressAdminData>(
+      "/api/admin/points/progress",
+    );
+    fillProgressForm(data);
+  };
+
+  progressForm?.addEventListener("input", renderProgressPreview);
+
+  progressForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const value = progressFormValues();
+    if (progressEnabled?.checked && value.targetCents <= 0) {
+      setStatus("开启显示前请先填写大于 0 的目标金额。", "error");
+      return;
+    }
+    if (progressSubmit) progressSubmit.disabled = true;
+    setStatus("正在保存进度设置…");
+    try {
+      const data = await operationRequest<ProgressAdminData>(
+        "/api/admin/points/progress",
+        {
+          method: "PATCH",
+          body: JSON.stringify({
+            enabled: progressEnabled?.checked ?? false,
+            currency: value.symbol,
+            targetCents: value.targetCents,
+            manualCents: value.manualCents,
+            pointsPerYuan: value.ratio,
+            purpose: progressPurpose?.value.trim() ?? "",
+            excludedUserIds: parseExcludedInput(),
+          }),
+        },
+      );
+      // 服务端只保留真实存在的 uid，被丢掉的在这里点出来，避免静默失败
+      const ignored = (
+        data as ProgressAdminData & { ignoredUserIds?: string[] }
+      ).ignoredUserIds;
+      fillProgressForm(data);
+      if (ignored?.length) {
+        setStatus(
+          `进度设置已保存，但这些 UID 库里不存在，已忽略：${ignored.join("、")}`,
+          "error",
+        );
+      } else {
+        setStatus("进度设置已保存。", "success");
+      }
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "进度设置保存失败。",
+        "error",
+      );
+    } finally {
+      if (progressSubmit) progressSubmit.disabled = false;
+    }
+  });
+
   const loadUsers = async () => {
     const params = new URLSearchParams();
     const query = search?.value.trim();
@@ -1837,6 +2154,7 @@ import "../../styles/admin-shop.css";
           loadOperations(),
           loadRechargeTiers(),
           loadCodes(),
+          loadProgress(),
         ]);
         if (denied) denied.hidden = true;
         if (content) content.hidden = false;

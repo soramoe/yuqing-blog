@@ -724,3 +724,68 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* 贡献进度：后台预览 */
+.admin-progress-form .admin-progress-toggle span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-progress-form .admin-progress-toggle input {
+  width: auto;
+  min-height: 0;
+  accent-color: var(--color-primary);
+}
+
+[data-progress-state] {
+  color: var(--color-primary);
+  font-size: var(--text-xs);
+}
+
+[data-progress-state][data-live="false"] {
+  color: var(--color-text-secondary);
+}
+
+.admin-progress-preview {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+}
+
+.admin-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font-family: var(--font-family-mono);
+  font-size: var(--text-sm);
+}
+
+.admin-progress-head strong {
+  font-size: var(--text-lg);
+}
+
+.admin-progress-track {
+  height: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-secondary);
+}
+
+.admin-progress-track i {
+  display: block;
+  height: 100%;
+  background: var(--color-primary);
+}
+
+.admin-progress-breakdown,
+.admin-progress-excluded,
+.admin-progress-purpose {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}

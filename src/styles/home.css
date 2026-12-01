@@ -31,6 +31,115 @@
   padding-top: 30px;
 }
 
+/* 贡献进度：首页顶部，内容由 /api/progress 注入 */
+.page-home .home-progress {
+  padding-top: 26px;
+}
+
+.page-home .home-progress-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-2);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 6%, var(--surface)),
+    var(--surface)
+  );
+}
+
+.page-home .home-progress-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-home .home-progress-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.14em;
+}
+
+.page-home .home-progress-percent {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-home .home-progress-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 7px;
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-home .home-progress-amount strong {
+  color: var(--text);
+  font-size: var(--text-2xl);
+  font-weight: var(--w-semibold);
+  letter-spacing: -0.01em;
+}
+
+.page-home .home-progress-slash {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.page-home .home-progress-track {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 6%, var(--surface));
+}
+
+.page-home .home-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--accent) 72%, transparent),
+    var(--accent)
+  );
+  transition: width 520ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.page-home .home-progress[data-complete="true"] .home-progress-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ok) 72%, transparent),
+    var(--ok)
+  );
+}
+
+.page-home .home-progress[data-complete="true"] .home-progress-percent {
+  color: var(--ok);
+}
+
+.page-home .home-progress-purpose {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-home .home-progress-fill {
+    transition: none;
+  }
+}
+
 .page-home .section-head {
   margin-bottom: 10px;
 }
@@ -417,6 +526,18 @@
 
   .page-home .home-intro h1 {
     font-size: 2.5rem;
+  }
+
+  .page-home .home-progress {
+    padding-top: 20px;
+  }
+
+  .page-home .home-progress-card {
+    padding: 14px 16px;
+  }
+
+  .page-home .home-progress-amount strong {
+    font-size: var(--text-xl);
   }
 
   .page-home .home-feature-title {

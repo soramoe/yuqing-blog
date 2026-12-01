@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import "../styles/home.css";
 import GalleryLightbox from "../components/GalleryLightbox.astro";
+import ProgressGoal from "../components/ProgressGoal.astro";
 import {
   formatDate,
   getPostPublishedAt,
@@ -45,6 +46,8 @@ const homeGalleryImages = galleryImages.slice(0, 4).map((image) => {
     <h1>{SITE.name}<span class="brand-dot">.</span></h1>
     <p>{SITE.description}</p>
   </header>
+
+  <ProgressGoal />
 
   <section class="container home-feed" aria-labelledby="latest-title">
     <div class="section-head">

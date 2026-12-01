@@ -1,0 +1,88 @@
+<section
+  class="container home-progress"
+  data-home-progress
+  hidden
+  aria-label="贡献进度"
+>
+  <div class="home-progress-card">
+    <div class="home-progress-top">
+      <span class="home-progress-label">贡献进度</span>
+      <span class="home-progress-percent" data-progress-percent>0%</span>
+    </div>
+    <p class="home-progress-amount">
+      <strong data-progress-current></strong>
+      <span class="home-progress-slash">/</span>
+      <span data-progress-target></span>
+    </p>
+    <div
+      class="home-progress-track"
+      role="progressbar"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+      aria-label="已达成进度"
+      data-progress-track
+    >
+      <span class="home-progress-fill" data-progress-fill></span>
+    </div>
+    <p class="home-progress-purpose" data-progress-purpose></p>
+  </div>
+</section>
+
+<script>
+  interface ProgressPayload {
+    visible?: boolean;
+    currency?: string;
+    targetCents?: number;
+    currentCents?: number;
+    purpose?: string;
+  }
+
+  const section = document.querySelector<HTMLElement>("[data-home-progress]");
+
+  if (section) {
+    const currentEl = document.querySelector<HTMLElement>(
+      "[data-progress-current]",
+    );
+    const targetEl = document.querySelector<HTMLElement>("[data-progress-target]");
+    const percentEl = document.querySelector<HTMLElement>(
+      "[data-progress-percent]",
+    );
+    const fill = document.querySelector<HTMLElement>("[data-progress-fill]");
+    const track = document.querySelector<HTMLElement>("[data-progress-track]");
+    const purposeEl = document.querySelector<HTMLElement>(
+      "[data-progress-purpose]",
+    );
+
+    fetch("/api/progress", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload: ProgressPayload | null) => {
+        if (!payload?.visible) return;
+        const target = Math.max(0, Number(payload.targetCents ?? 0));
+        const current = Math.max(0, Number(payload.currentCents ?? 0));
+        const symbol = payload.currency || "¥";
+        const money = (cents: number) =>
+          `${symbol}${(cents / 100).toLocaleString("zh-CN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}`;
+
+        const percent = target > 0 ? Math.min(100, (current / target) * 100) : 0;
+        if (currentEl) currentEl.textContent = money(current);
+        if (targetEl) targetEl.textContent = money(target);
+        if (percentEl) percentEl.textContent = `${Number(percent.toFixed(1))}%`;
+        if (fill) fill.style.width = `${percent}%`;
+        if (track) track.setAttribute("aria-valuenow", String(Math.round(percent)));
+        if (purposeEl) {
+          purposeEl.textContent = payload.purpose ?? "";
+          purposeEl.hidden = !payload.purpose;
+        }
+        section.dataset.complete = current >= target ? "true" : "false";
+        section.hidden = false;
+      })
+      .catch(() => undefined);
+  }
+</script>
