@@ -12,6 +12,8 @@ import {
 } from "../../../src/lib/image-settings";
 import {
   isProviderConfigured,
+  MAX_INIT_IMAGES,
+  providerMaxInitImages,
   providerPrefersEnglish,
   providerSupportsInitImage,
   providerUsesCloudApi,
@@ -37,22 +39,54 @@ const json = (body: unknown, status = 200) =>
 const safeText = (value: unknown, maximum: number) =>
   typeof value === "string" ? value.trim().slice(0, maximum) : "";
 
-// 参考图走 JSON body 传 data URL：页面限制 8MB 原图，base64 后约 10.7MB 字符
+// 参考图走 JSON body 传 data URL：页面限制每张 8MB 原图，base64 后约 10.7MB 字符
 const MAX_INIT_IMAGE_CHARS = 12_000_000;
 const INIT_IMAGE_PATTERN = /^data:image\/(png|jpeg|webp);base64,/i;
 
-const parseInitImage = (value: unknown) => {
-  if (value === undefined || value === null || value === "") return "";
-  if (typeof value !== "string") return null;
-  const raw = value.trim();
-  if (
-    raw.length < 64 ||
-    raw.length > MAX_INIT_IMAGE_CHARS ||
-    !INIT_IMAGE_PATTERN.test(raw)
+/**
+ * 解析参考图槽位：新字段 init_images 是允许 null 占位的数组（下标 0 = `@图1`），
+ * 旧字段 init_image 按单张兼容。返回 null 表示格式非法，空数组表示没传。
+ */
+const parseInitImages = (
+  input: Record<string, unknown>,
+): (string | null)[] | null => {
+  let list: unknown[];
+  if (input.init_images !== undefined && input.init_images !== null) {
+    if (!Array.isArray(input.init_images)) return null;
+    list = input.init_images;
+  } else if (
+    input.init_image !== undefined &&
+    input.init_image !== null &&
+    input.init_image !== ""
   ) {
-    return null;
+    list = [input.init_image];
+  } else {
+    return [];
   }
-  return raw;
+  if (list.length > MAX_INIT_IMAGES) return null;
+  const slots: (string | null)[] = [];
+  let total = 0;
+  for (const item of list) {
+    if (item === undefined || item === null || item === "") {
+      slots.push(null);
+      continue;
+    }
+    if (typeof item !== "string") return null;
+    const raw = item.trim();
+    if (
+      raw.length < 64 ||
+      raw.length > MAX_INIT_IMAGE_CHARS ||
+      !INIT_IMAGE_PATTERN.test(raw)
+    ) {
+      return null;
+    }
+    total += raw.length;
+    if (total > MAX_INIT_IMAGE_CHARS * MAX_INIT_IMAGES) return null;
+    slots.push(raw);
+  }
+  // 去掉尾部空槽位；中间的空槽位保留，保证 `@图N` 的编号不串位
+  while (slots.length && !slots[slots.length - 1]) slots.pop();
+  return slots;
 };
 
 // 配置 + 模型列表：供生图页渲染模型下拉框（当前仅火山方舟 / 智谱 GLM）
@@ -91,6 +125,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
         // 单个模型的冷却截止时间：页面据此显示「当前模型冷却约 N 分钟」
         cooldownUntil: p.cooldownUntil ?? null,
         supportsInitImage: providerSupportsInitImage(p.adapter),
+        maxInitImages: providerMaxInitImages(p.adapter),
         prefersEnglish: providerPrefersEnglish(p.adapter),
         cloud: providerUsesCloudApi(p.adapter),
       };
@@ -181,7 +216,7 @@ export const onRequestPost: PagesFunction<Env> = async ({
   const ratio = isImageAspectRatio(input.aspectRatio)
     ? input.aspectRatio
     : "1:1";
-  const initImage = parseInitImage(input.init_image);
+  const initSlots = parseInitImages(input);
 
   if (!/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) {
     return json({ error: "生图请求标识无效。" }, 400);
@@ -189,7 +224,7 @@ export const onRequestPost: PagesFunction<Env> = async ({
   if (prompt.length < 6) {
     return json({ error: "主体描述至少 6 个字。" }, 400);
   }
-  if (initImage === null) {
+  if (initSlots === null) {
     return json(
       { error: "参考图格式无效（仅支持 8MB 以内的 PNG/JPG/WebP）。" },
       400,
@@ -218,12 +253,23 @@ export const onRequestPost: PagesFunction<Env> = async ({
   }
 
   // 参考图只发给支持 img2img 的适配器；其余模型按纯文生图处理并在结果里提示
-  const initSupported = !chosenAdapter || providerSupportsInitImage(chosenAdapter);
-  const effectiveInitImage = initSupported ? initImage : "";
-  const initNote =
-    initImage && !initSupported
-      ? "参考图已忽略：当前模型不支持图生图。"
-      : "";
+  const initSupported =
+    !chosenAdapter || providerSupportsInitImage(chosenAdapter);
+  const maxInitImages = chosenAdapter
+    ? providerMaxInitImages(chosenAdapter)
+    : MAX_INIT_IMAGES;
+  const uploadedCount = initSlots.filter(Boolean).length;
+  // 不支持参考图的适配器一张都不发；支持的按各自上限截断
+  const effectiveInitSlots = initSupported
+    ? initSlots.slice(0, maxInitImages || MAX_INIT_IMAGES)
+    : [];
+  const effectiveCount = effectiveInitSlots.filter(Boolean).length;
+  const initNotes: string[] = [];
+  if (uploadedCount && !initSupported) {
+    initNotes.push("参考图已忽略：当前模型不支持图生图。");
+  } else if (maxInitImages > 0 && uploadedCount > maxInitImages) {
+    initNotes.push(`当前模型最多接收 ${maxInitImages} 张参考图，多出的已忽略。`);
+  }
 
   // 火山方舟 Seedream / 智谱 GLM 原生理解中文，有英文提示词就带上（适配器自行决定用不用），
   // 未带时由 image-service 在「英文优先的适配器」上兜底翻译。
@@ -235,7 +281,7 @@ export const onRequestPost: PagesFunction<Env> = async ({
       providerId: model || undefined,
       prompt,
       englishPrompt: englishPrompt || undefined,
-      initImage: effectiveInitImage || undefined,
+      initImages: effectiveInitSlots.length ? effectiveInitSlots : undefined,
       negativePrompt,
       quality,
       aspectRatio: ratio,
@@ -243,8 +289,8 @@ export const onRequestPost: PagesFunction<Env> = async ({
     });
     // 未指定模型时由路由器选模型：若最终选到不支持图生图的适配器，同样给出提示
     const note = [
-      initNote,
-      effectiveInitImage &&
+      ...initNotes,
+      effectiveCount &&
       result.adapter &&
       !providerSupportsInitImage(result.adapter)
         ? "参考图已忽略：当前模型不支持图生图。"

@@ -128,7 +128,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
                   rows="4"
                   maxlength="800"
                   required
-                  placeholder="描述你想生成或修改的画面；可在下方上传素材并用 @图1、@图2 引用。"></textarea>
+                  placeholder="描述你想生成或修改的画面；上传参考图后可用 @图1、@图2 指定引用哪一张。"></textarea>
               </label>
               <p id="send-lang" class="ai-send-lang" hidden></p>
               <div class="ai-translate" id="translate-block">
@@ -199,28 +199,52 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             <section class="aw-block">
               <div class="aw-block-head">
                 <span>参考素材</span>
-                <span class="aw-counter">最多 1 张 · ≤ 8 MB</span>
+                <span class="aw-counter">最多 2 张 · 每张 ≤ 8 MB</span>
               </div>
-              <label id="ref-field" class="ai-field">
-                <input
-                  id="ref-image"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  hidden />
-                <span
-                  id="ref-drop"
-                  class="ai-ref-drop"
-                  tabindex="0"
-                  role="button">上传参考图片</span>
-                <span id="ref-preview" class="ai-ref-preview" hidden>
-                  <img data-ref-thumb alt="参考图预览" />
-                  <button type="button" data-ref-clear class="ai-link-btn">
-                    移除
+              <div id="ref-slots" class="ai-ref-grid">
+                <div class="ai-ref-slot" data-ref-slot="0">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    data-ref-input="0"
+                    hidden />
+                  <button type="button" class="ai-ref-drop" data-ref-drop="0">
+                    <span class="ai-ref-drop-title">图1</span>
+                    <span class="ai-ref-drop-sub">点击或拖入图片</span>
                   </button>
-                </span>
-              </label>
+                  <span class="ai-ref-preview" data-ref-preview="0" hidden>
+                    <img data-ref-thumb alt="参考图 1 预览" />
+                    <span class="ai-ref-preview-foot">
+                      <span class="ai-ref-preview-tag">图1</span>
+                      <button type="button" data-ref-clear="0" class="ai-link-btn">
+                        移除
+                      </button>
+                    </span>
+                  </span>
+                </div>
+                <div class="ai-ref-slot" data-ref-slot="1">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    data-ref-input="1"
+                    hidden />
+                  <button type="button" class="ai-ref-drop" data-ref-drop="1">
+                    <span class="ai-ref-drop-title">图2</span>
+                    <span class="ai-ref-drop-sub">点击或拖入图片</span>
+                  </button>
+                  <span class="ai-ref-preview" data-ref-preview="1" hidden>
+                    <img data-ref-thumb alt="参考图 2 预览" />
+                    <span class="ai-ref-preview-foot">
+                      <span class="ai-ref-preview-tag">图2</span>
+                      <button type="button" data-ref-clear="1" class="ai-link-btn">
+                        移除
+                      </button>
+                    </span>
+                  </span>
+                </div>
+              </div>
               <p class="ai-field-hint">
-                在架的 gpt-image 模型支持图生图：上传参考图后会基于它重绘，并尽量保留主体与构图；遇到不支持的模型会自动回退文生图并提示。支持 PNG / JPG / WebP，不超过 8MB。
+                在架的 gpt-image / Seedream 模型支持图生图：最多 2 张参考图，按位次记为图1、图2，提示词里写 @图1、@图2 即可指定引用。遇到不支持的模型会自动回退文生图并提示。支持 PNG / JPG / WebP，每张不超过 8MB。
               </p>
               <label class="ai-gallery-check">
                 <input id="gallery-check" type="checkbox" />
@@ -1034,9 +1058,20 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   /* ---------- 参考图 ---------- */
+  .ai-ref-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .ai-ref-slot {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
   .ai-ref-drop {
     display: grid;
-    min-height: 70px;
+    width: 100%;
+    min-height: 78px;
     place-items: center;
     align-content: center;
     gap: 4px;
@@ -1045,7 +1080,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     border-radius: var(--aw-radius);
     background: color-mix(in srgb, var(--aw-accent) 5%, transparent);
     color: var(--aw-muted);
-    font-size: var(--text-2xs);
+    font: inherit;
     line-height: 1.6;
     text-align: center;
     cursor: pointer;
@@ -1059,21 +1094,45 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     line-height: 1;
   }
   .ai-ref-drop:hover,
-  .ai-ref-drop:focus-visible {
+  .ai-ref-drop:focus-visible,
+  .ai-ref-slot[data-drag="true"] .ai-ref-drop {
     border-color: var(--aw-accent);
     color: var(--aw-text);
   }
+  .ai-ref-drop-title {
+    color: var(--aw-text);
+    font-size: var(--text-xs);
+    font-weight: 600;
+  }
+  .ai-ref-drop-sub {
+    font-size: var(--text-2xs);
+  }
   .ai-ref-preview {
-    display: flex;
-    align-items: center;
-    gap: 10px;
+    display: grid;
+    gap: 6px;
+    min-width: 0;
   }
   .ai-ref-preview img {
-    width: 60px;
-    height: 60px;
+    width: 100%;
+    height: 78px;
     border: 1px solid var(--aw-line-2);
     border-radius: var(--aw-radius);
     object-fit: cover;
+  }
+  .ai-ref-preview-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ai-ref-preview-tag {
+    color: var(--aw-muted);
+    font-size: var(--text-2xs);
+  }
+  @media (max-width: 420px) {
+    .ai-ref-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .ai-gallery-check {
     display: flex;
@@ -1783,6 +1842,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     status: "ready" | "cooldown" | "offline" | "unconfigured" | "error";
     cooldownUntil?: number | null;
     supportsInitImage?: boolean;
+    /** 单个模型能接收的参考图上限，0 表示不支持 */
+    maxInitImages?: number;
     prefersEnglish?: boolean;
     cloud?: boolean;
   }
@@ -1830,12 +1891,24 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   const qualitySelect = $("quality") as HTMLSelectElement;
   const batchSelect = $("batch") as HTMLSelectElement;
   const ratioSelect = $("ratio") as HTMLSelectElement;
-  const refInput = $("ref-image") as HTMLInputElement;
-  const refField = $("ref-field") as HTMLElement;
-  const refDrop = $("ref-drop") as HTMLElement;
-  const refPreview = $("ref-preview") as HTMLElement;
-  const refThumb = refPreview.querySelector("img") as HTMLImageElement;
-  const refClear = refPreview.querySelector("[data-ref-clear]") as HTMLButtonElement;
+  const refSlots = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-ref-slot]"),
+  );
+  const refInputs = refSlots.map(
+    (slot) => slot.querySelector("[data-ref-input]") as HTMLInputElement,
+  );
+  const refDrops = refSlots.map(
+    (slot) => slot.querySelector("[data-ref-drop]") as HTMLButtonElement,
+  );
+  const refPreviews = refSlots.map(
+    (slot) => slot.querySelector("[data-ref-preview]") as HTMLElement,
+  );
+  const refThumbs = refSlots.map(
+    (slot) => slot.querySelector("[data-ref-thumb]") as HTMLImageElement,
+  );
+  const refClears = refSlots.map(
+    (slot) => slot.querySelector("[data-ref-clear]") as HTMLButtonElement,
+  );
   const galleryCheck = $("gallery-check") as HTMLInputElement;
   const translateBtn = $("translate-btn") as HTMLButtonElement;
   const translateBlock = $("translate-block") as HTMLElement;
@@ -1875,7 +1948,9 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let serviceEnabled = true;
   // 游客模式：页面照常展示（可看模型与参数），生成 / 翻译时才要求登录
   let guest = false;
-  let refDataUrl: string | null = null;
+  /** 每个参考槽位一张 data URL；null 表示空位。下标 0 对应提示词里的 `@图1` */
+  const refImages: (string | null)[] = refSlots.map(() => null);
+  const MAX_REF_BYTES = 8 * 1024 * 1024;
   let generating = false;
   let genTimer: number | undefined;
   let slots: BatchSlot[] = [];
@@ -2013,7 +2088,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     modelHint.textContent = current
       ? `当前模型 ${current.model}` +
         (current.cloud ? " · 云端 API" : "") +
-        (current.supportsInitImage ? " · 支持参考图" : " · 不支持参考图（将忽略）") +
+        (current.supportsInitImage
+          ? current.maxInitImages && current.maxInitImages > 1
+            ? ` · 支持参考图（最多 ${current.maxInitImages} 张）`
+            : " · 支持参考图（1 张）"
+          : " · 不支持参考图（将忽略）") +
         (current.prefersEnglish ? " · 英文提示词优先" : "") +
         (current.status === "cooldown" ? " · 冷却中，稍后可生成" : "") +
         (current.status === "error" ? " · 接口异常，建议先换模型" : "")
@@ -2334,57 +2413,68 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   }
 
   // ---------- 参考图 ----------
-  function setRefImage(dataUrl: string | null) {
-    refDataUrl = dataUrl;
+  function setRefImage(index: number, dataUrl: string | null) {
+    if (!refSlots[index]) return;
+    refImages[index] = dataUrl;
     if (dataUrl) {
-      refThumb.src = dataUrl;
-      refPreview.hidden = false;
-      refDrop.hidden = true;
+      refThumbs[index].src = dataUrl;
+      refPreviews[index].hidden = false;
+      refDrops[index].hidden = true;
     } else {
-      refPreview.hidden = true;
-      refDrop.hidden = false;
-      refInput.value = "";
+      refPreviews[index].hidden = true;
+      refDrops[index].hidden = false;
+      refInputs[index].value = "";
     }
   }
 
-  refInput.addEventListener("change", () => {
-    const file = refInput.files?.[0];
+  function loadRefFile(index: number, file: File | null | undefined) {
     if (!file) return;
-    if (file.size > 8 * 1024 * 1024) {
-      setStatus("参考图过大，请压缩到 8MB 以内。");
-      refInput.value = "";
+    if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) {
+      setStatus("参考图仅支持 PNG / JPG / WebP。");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => setRefImage(String(reader.result));
-    reader.readAsDataURL(file);
-  });
-
-  refClear.addEventListener("click", () => setRefImage(null));
-
-  ["dragover", "dragenter"].forEach((name) =>
-    refDrop.addEventListener(name, (e) => {
-      e.preventDefault();
-      refDrop.style.borderColor = "var(--accent)";
-    }),
-  );
-  ["dragleave", "drop"].forEach((name) =>
-    refDrop.addEventListener(name, (e) => {
-      e.preventDefault();
-      refDrop.style.borderColor = "";
-    }),
-  );
-  refDrop.addEventListener("drop", (e) => {
-    const file = e.dataTransfer?.files?.[0];
-    if (!file || !/^image\//.test(file.type)) return;
-    if (file.size > 8 * 1024 * 1024) {
+    if (file.size > MAX_REF_BYTES) {
       setStatus("参考图过大，请压缩到 8MB 以内。");
       return;
     }
     const reader = new FileReader();
-    reader.onload = () => setRefImage(String(reader.result));
+    reader.onload = () => setRefImage(index, String(reader.result));
     reader.readAsDataURL(file);
+  }
+
+  refSlots.forEach((slot, index) => {
+    refDrops[index].addEventListener("click", () => refInputs[index].click());
+    refInputs[index].addEventListener("change", () =>
+      loadRefFile(index, refInputs[index].files?.[0]),
+    );
+    refClears[index].addEventListener("click", (event) => {
+      // 预览里的移除按钮在槽位内，别让点击冒泡回放
+      event.preventDefault();
+      setRefImage(index, null);
+    });
+    ["dragover", "dragenter"].forEach((name) =>
+      slot.addEventListener(name, (e) => {
+        e.preventDefault();
+        slot.dataset.drag = "true";
+      }),
+    );
+    ["dragleave", "drop"].forEach((name) =>
+      slot.addEventListener(name, (e) => {
+        e.preventDefault();
+        delete slot.dataset.drag;
+      }),
+    );
+    slot.addEventListener("drop", (e) => {
+      loadRefFile(index, e.dataTransfer?.files?.[0]);
+    });
   });
+
+  /** 提交用：保留位次，去掉尾部空槽；中间空槽存成 null，@图N 才不会错位 */
+  function refsForSubmit(): (string | null)[] {
+    const list = [...refImages];
+    while (list.length && !list[list.length - 1]) list.pop();
+    return list;
+  }
 
   // ---------- 提示词翻译 ----------
   const currentModel = () => models.find((m) => m.id === selectedModelId);
@@ -2637,6 +2727,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
     selectSlot(0);
 
+    // 参考图按槽位位次发送：中间空槽用 null 占位，服务端据此对齐 @图N
+    const refPayload = refsForSubmit();
     const tasks = slots.map((slot) =>
       fetch("/api/ai-image/generate", {
         method: "POST",
@@ -2649,7 +2741,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
           english_prompt: english || undefined,
           quality: qualitySelect.value,
           aspectRatio: ratioSelect.value,
-          init_image: refDataUrl ?? undefined,
+          init_images: refPayload.length ? refPayload : undefined,
         }),
       })
         .then(async (response) => {

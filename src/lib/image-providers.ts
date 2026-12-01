@@ -34,8 +34,13 @@ export interface ImageGenerationRequest {
   /** 用户自选的模型（provider id）；指定时路由只调用该模型 */
   providerId?: string;
   prompt: string;
-  /** 参考图（data URL）；仅支持 img2img 的适配器（ark-images）使用 */
+  /** 参考图（data URL，旧字段，单张）；仅支持 img2img 的适配器使用 */
   initImage?: string;
+  /**
+   * 参考图槽位（data URL 或 null 占位）；下标 0 对应提示词里的 `@图1`。
+   * 优先于 initImage；空槽位保留位次，适配器只发送非空项。
+   */
+  initImages?: (string | null)[];
   englishPrompt?: string;
   negativePrompt: string;
   /** 未指定尺寸（auto）时为 undefined，适配器按各自默认处理 */
@@ -173,6 +178,83 @@ const imagesEndpoint = (baseUrl: string | undefined, fallbackBase: string) => {
 const IMG2IMG_ADAPTERS = new Set(["ark-images", "openai-images"]);
 export const providerSupportsInitImage = (adapter: string) =>
   IMG2IMG_ADAPTERS.has(adapter);
+
+/**
+ * 各适配器单次能接收的参考图上限。
+ * Seedream 5.x 的 image 是 Base64[]，GPT 图像系 images/edits 支持多张输入；
+ * 页面按 MAX_INIT_IMAGES 开槽位，服务端按适配器上限截断。
+ */
+const INIT_IMAGE_LIMITS: Record<string, number> = {
+  "ark-images": 2,
+  "openai-images": 2,
+};
+export const MAX_INIT_IMAGES = Math.max(
+  1,
+  ...Object.values(INIT_IMAGE_LIMITS),
+);
+export const providerMaxInitImages = (adapter: string) =>
+  IMG2IMG_ADAPTERS.has(adapter) ? (INIT_IMAGE_LIMITS[adapter] ?? 1) : 0;
+
+/**
+ * 参考图槽位（带空位）：`@图N` 的 N 就是这里的 1 起槽位号。
+ * 新字段 initImages 是允许 null 的数组；旧字段 initImage 按单张槽位兼容。
+ */
+export function initImageSlots(
+  request: ImageGenerationRequest,
+): (string | null)[] {
+  const list = request.initImages;
+  if (Array.isArray(list) && list.length) {
+    const slots = list
+      .slice(0, MAX_INIT_IMAGES)
+      .map((item) => (typeof item === "string" ? item.trim() || null : null));
+    while (slots.length && !slots[slots.length - 1]) slots.pop();
+    return slots;
+  }
+  const single = request.initImage?.trim();
+  return single ? [single] : [];
+}
+
+/** 实际要发给供应商的参考图，按槽位顺序压缩掉空位 */
+export const attachedInitImages = (
+  request: ImageGenerationRequest,
+): string[] =>
+  initImageSlots(request).filter((item): item is string => Boolean(item));
+
+// @图1 / 图1 / @image 2 / image 2 —— 兼容翻译后丢掉 @ 的情况，数字限 1~2 槽位
+const REFERENCE_TOKEN = /@?\s*(?:图|image)\s*([12])(?![0-9])/gi;
+
+/**
+ * 把提示词里的 `@图N`（也接受翻译后丢了 @ 的 `图N` / `image N`）换成模型能对应的
+ * 指代（中文「图N」/ 英文「image N」），并补一行编号说明，避免多张参考图时模型分不清主次。
+ * - 没有任何参考图：原样返回；
+ * - 没有 `@` 记号且只有 1 张：原样返回（保持既有单图行为）；
+ * - 有记号，或带 2 张：替换记号并加说明。
+ */
+export function applyReferencePrompt(
+  prompt: string,
+  slots: (string | null)[],
+  lang: "zh" | "en",
+): string {
+  const attachedSlots = slots
+    .map((item, index) => (item ? index + 1 : 0))
+    .filter((value) => value > 0);
+  if (!attachedSlots.length) return prompt;
+  let usedToken = false;
+  const replaced = prompt.replace(REFERENCE_TOKEN, (_match, num: string) => {
+    usedToken = true;
+    return lang === "en" ? `image ${num}` : `图${num}`;
+  });
+  if (!usedToken && attachedSlots.length < 2) return prompt;
+  const legend =
+    lang === "en"
+      ? `Reference images: ${attachedSlots
+          .map((slot, order) => `image ${slot} = attachment ${order + 1}`)
+          .join(", ")}.`
+      : `参考图说明：${attachedSlots
+          .map((slot, order) => `图${slot}=第${order + 1}张参考图`)
+          .join("，")}。`;
+  return `${legend}\n${replaced}`;
+}
 
 /** 走云端 API 的适配器（Workers AI 走绑定，不算）；用于模型列表的「云端」标签 */
 export const providerUsesCloudApi = (adapter: string) =>
@@ -568,8 +650,8 @@ async function generateWithOpenAiImages(
     provider.baseUrl?.trim() ||
     env.IMAGE_SILICONFLOW_BASE_URL?.trim() ||
     "https://api.siliconflow.cn/v1";
-  // GPT 图像系走官方 edits 语义：multipart 上原图 + prompt，能真正保留主体
-  if (request.initImage) {
+  // GPT 图像系走官方 edits 语义：multipart 上传原图 + prompt，能真正保留主体
+  if (attachedInitImages(request).length) {
     return generateWithOpenAiEdits(apiKey, baseUrl, provider, request);
   }
   const endpoint = baseUrl.endsWith("/images/generations")
@@ -645,7 +727,7 @@ async function generateWithOpenAiImages(
 /**
  * OpenAI 兼容的图片编辑（images/edits）。
  * GPT 图像模型用它做图生图/标注重绘：multipart 上传原图，prompt 负责描述修改。
- * 只有带 initImage 时才会走到这里。
+ * 只有带参考图（initImages / initImage）时才会走到这里。
  */
 async function generateWithOpenAiEdits(
   apiKey: string,
@@ -654,6 +736,8 @@ async function generateWithOpenAiEdits(
   request: ImageGenerationRequest,
 ) {
   const endpoint = openAiEditsEndpoint(baseUrl);
+  const slots = initImageSlots(request);
+  const attached = attachedInitImages(request);
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
   const width = Math.max(256, Math.round(request.width ?? fallbackSize));
   const height = Math.max(256, Math.round(request.height ?? fallbackSize));
@@ -661,13 +745,22 @@ async function generateWithOpenAiEdits(
   const ratio = width / height;
   const [editWidth, editHeight] =
     ratio > 1.15 ? [1536, 1024] : ratio < 0.87 ? [1024, 1536] : [1024, 1024];
+  const english = request.englishPrompt?.trim();
+  const promptText = english || request.prompt;
   const form = new FormData();
   form.append("model", provider.model);
   form.append(
     "prompt",
-    request.englishPrompt?.trim() || request.prompt,
+    // 只有生图页的槽位式参考图才处理 @图N；标注重绘走 initImage，模板原样发送
+    request.initImages
+      ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
+      : promptText,
   );
-  form.append("image", dataUrlBlob(request.initImage ?? ""), "source.png");
+  // 官方 multipart 约定：单张用 image，多张用 image[] 重复字段
+  const imageField = attached.length > 1 ? "image[]" : "image";
+  attached.forEach((dataUrl, index) => {
+    form.append(imageField, dataUrlBlob(dataUrl), `source-${index + 1}.png`);
+  });
   form.append("n", "1");
   form.append("size", `${editWidth}x${editHeight}`);
   form.append("response_format", "b64_json");
@@ -775,6 +868,10 @@ async function generateWithArk(
   );
   // auto 比例不传宽高：1K 用 1024²，2K 用 1536²，保证清晰度选择真实生效
   const fallbackSize = request.quality === "hd" ? 1536 : 1024;
+  const slots = initImageSlots(request);
+  const attached = attachedInitImages(request);
+  const english = request.englishPrompt?.trim();
+  const promptText = english || request.prompt;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
@@ -790,10 +887,12 @@ async function generateWithArk(
         model: provider.model,
         // Seedream 原生理解中文，默认发原文（比翻译更贴描述）；
         // 但用户在英文框里填了英文就按英文发——显式意图优先于默认策略
-        prompt: request.englishPrompt?.trim() || request.prompt,
-        // Seedream 5.x 支持参考图（Base64[]），按官方"单图生图/图像编辑"语义重绘
-        ...(request.initImage
-          ? { image: [stripDataUrl(request.initImage)] }
+        prompt: request.initImages
+          ? applyReferencePrompt(promptText, slots, english ? "en" : "zh")
+          : promptText,
+        // Seedream 5.x 支持参考图（Base64[]），按槽位顺序发全部已上传的图
+        ...(attached.length
+          ? { image: attached.map(stripDataUrl) }
           : {}),
         response_format: "b64_json",
         size: seedreamSize(

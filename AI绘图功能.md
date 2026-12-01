@@ -135,9 +135,13 @@ POST /api/ai-image/generate
   "english_prompt": "可选，英文框内容优先",
   "quality": "standard | hd",
   "aspectRatio": "1:1|4:5|16:9|9:16|4:3|3:4|21:9|auto",
-  "init_image": "可选 data:image/png;base64,...（≤ 12M 字符）"
+  "init_images": ["data:image/png;base64,...", null]
 }
 ```
+
+`init_images` 是参考图槽位数组（最多 2 张）：下标 0 对应提示词里的 `@图1`，
+下标 1 对应 `@图2`；中间空槽用 `null` 占位，尾部空槽可省略。旧字段
+`init_image`（单张字符串）仍兼容，标注重绘 `/api/ai-image/edit` 就走它。
 
 响应 `201`：
 
@@ -170,8 +174,14 @@ POST /api/ai-image/generate
 5. 写 R2，写 `image_asset`，job 置 `succeeded`；
 6. 任一步失败：refund 积分，job 置 `failed`，错误写 `error_message`。
 
-参考图只发给 `providerSupportsInitImage(adapter)` 为真的适配器；
-其他适配器回退纯文生图并在 `note` 说明「参考图已忽略」。
+参考图只发给 `providerSupportsInitImage(adapter)` 为真的适配器，并按
+`providerMaxInitImages(adapter)` 截断（当前 ark-images / openai-images 各 2 张）；
+其他适配器回退纯文生图并在 `note` 说明「参考图已忽略」。提示词里的 `@图N`
+由 `applyReferencePrompt`（`src/lib/image-providers.ts`）替换成对应语言的指代并
+补一行「图1=第1张参考图」式说明；没有 `@` 记号且只有 1 张时保持原文不变。
+只有槽位字段 `init_images` 会触发替换，标注重绘的 `init_image` 模板原样发送。
+ark 把参考图按槽位顺序作为 `image: Base64[]` 发送；openai 适配器走
+`images/edits` multipart，单张用 `image`、多张用重复的 `image[]`。
 
 ### 3.3 模型与开关
 
@@ -360,6 +370,12 @@ npx wrangler pages functions build --outdir .wrangler/fnbuild   # Functions 编�
    改常量，前端会从接口的 `total/pageSize` 自适应。
 10. **迁移命名**：`migrations/` 下按四位序号递增，当前最新 `0047`；
     新增迁移不要再改 0047。
+11. **参考图槽位是位次敏感的**：`@图1` / `@图2` 绑定的是上传槽位，不是
+    「第几张非空图」，所以前端用 `null` 占位、服务端保留空槽，不要把数组压紧。
+    新增支持参考图的适配器要同时改 `IMG2IMG_ADAPTERS` 与 `INIT_IMAGE_LIMITS`
+    （`src/lib/image-providers.ts`），否则会按「不支持」忽略参考图。
+12. **翻译/改写要保号**：`@图1`、`@图2` 是给服务端用的编号，翻译与按模型改写
+    的 system prompt 已要求原样保留；改提示词模板时别删这两条。
 
 ---
 

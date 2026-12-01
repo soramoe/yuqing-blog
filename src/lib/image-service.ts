@@ -29,8 +29,10 @@ export interface CreateImageJobInput {
   sourceJobId?: string;
   editMode?: string;
   annotationText?: string;
-  /** 参考图（data URL），仅支持 img2img 的适配器使用 */
+  /** 参考图（data URL，旧字段，单张），仅支持 img2img 的适配器使用 */
   initImage?: string;
+  /** 参考图槽位（可为 null 占位，下标 0 对应 `@图1`）；优先于 initImage */
+  initImages?: (string | null)[];
   englishPrompt?: string;
   negativePrompt?: string;
   quality: ImageQuality;
@@ -630,6 +632,7 @@ export async function createAndRunImageJob(
       prompt: input.providerPrompt?.trim() || prompt,
       englishPrompt: englishPrompt ?? undefined,
       initImage: input.initImage?.trim() || undefined,
+      initImages: input.initImages?.length ? input.initImages : undefined,
       negativePrompt,
       width: width || undefined,
       height: height || undefined,
