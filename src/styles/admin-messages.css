@@ -350,7 +350,14 @@
 /* ---------- 弹层 ---------- */
 
 .am-dialog {
+  /* Tailwind preflight 把所有元素 margin 归零，会顶掉 dialog 默认的居中 */
+  position: fixed;
+  inset: 0;
   width: min(620px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(86vh, 800px);
+  margin: auto;
+  overflow: auto;
   padding: 0;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--r-2);
