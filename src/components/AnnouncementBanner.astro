@@ -99,10 +99,26 @@
       );
     };
 
+    // 正文被折行截断时才给出展开按钮；展开状态下保留按钮以便收起
+    const syncExpandButton = () => {
+      if (!body || banner.hidden) return;
+      if (banner.classList.contains("is-expanded")) return;
+      const overflowing = body.scrollHeight > body.clientHeight + 1;
+      banner.dataset.canExpand = overflowing ? "true" : "false";
+    };
+
     const hideBanner = () => {
       banner.hidden = true;
       document.body.classList.remove("has-announcement");
       document.body.style.setProperty("--announcement-height", "0px");
+    };
+
+    const collapse = () => {
+      banner.classList.remove("is-expanded");
+      if (expand) {
+        expand.setAttribute("aria-expanded", "false");
+        expand.setAttribute("aria-label", "展开公告内容");
+      }
     };
 
     const render = () => {
@@ -112,11 +128,7 @@
         return;
       }
       document.body.classList.add("has-announcement");
-      banner.classList.remove("is-expanded");
-      if (expand) {
-        expand.setAttribute("aria-expanded", "false");
-        expand.setAttribute("aria-label", "展开公告内容");
-      }
+      collapse();
       banner.dataset.type = announcement.type;
       if (label) label.textContent = labels[announcement.type] ?? "公告";
       if (title) title.textContent = announcement.title;
@@ -136,7 +148,10 @@
         }
       }
       banner.hidden = false;
-      requestAnimationFrame(syncHeight);
+      requestAnimationFrame(() => {
+        syncExpandButton();
+        syncHeight();
+      });
     };
 
     const switchAnnouncement = (offset: number) => {
@@ -156,6 +171,8 @@
         "aria-label",
         expanded ? "收起公告内容" : "展开公告内容",
       );
+      // 收起后按当前宽度重新判断是否还需要按钮
+      requestAnimationFrame(syncExpandButton);
     });
     close?.addEventListener("click", () => {
       const announcement = announcements[activeIndex];
@@ -169,6 +186,11 @@
       render();
     });
     new ResizeObserver(syncHeight).observe(banner);
+    let resizeFrame = 0;
+    window.addEventListener("resize", () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(syncExpandButton);
+    });
 
     fetch(
       `/api/announcements?path=${encodeURIComponent(window.location.pathname)}`,
@@ -233,6 +255,7 @@
     font-size: var(--text-xs);
     font-weight: 700;
     letter-spacing: 0.08em;
+    white-space: nowrap;
   }
 
   .site-announcement-copy {
@@ -246,11 +269,41 @@
   }
 
   .site-announcement-copy strong {
+    max-width: 100%;
+    overflow: hidden;
     color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
+  /* 默认最多两行，超出的内容由展开按钮 / 全部公告承接 */
   .site-announcement-copy span {
+    display: -webkit-box;
+    flex: 1 1 14rem;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
     color: var(--muted);
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  .site-announcement.is-expanded .site-announcement-inner {
+    align-items: start;
+  }
+
+  .site-announcement.is-expanded .site-announcement-copy span {
+    max-height: min(40vh, 18rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+  }
+
+  .site-announcement.is-expanded .site-announcement-tools {
+    align-self: start;
   }
 
   .site-announcement-copy a,
@@ -288,6 +341,7 @@
     color: var(--muted);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
     text-align: center;
   }
 
@@ -317,6 +371,17 @@
 
   .site-announcement-tools .site-announcement-expand {
     display: none;
+    transition: transform 160ms ease;
+  }
+
+  .site-announcement[data-can-expand="true"]
+    .site-announcement-tools
+    .site-announcement-expand {
+    display: grid;
+  }
+
+  .site-announcement.is-expanded .site-announcement-expand {
+    transform: rotate(180deg);
   }
 
   .site-announcement-tools .site-announcement-close {
@@ -332,88 +397,71 @@
       top: 120px;
     }
 
+    /* 窄屏把操作按钮挪到第二行，正文独占上一行，避免被按钮挤成十几个字 */
     .site-announcement-inner {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      gap: 0.4rem;
-      min-height: 2.45rem;
-      padding-block: 0.3rem;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: 0.35rem 0.4rem;
+      min-height: 0;
+      padding-block: 0.45rem 0.3rem;
+    }
+
+    .site-announcement-label {
+      align-self: start;
+      margin-top: 0.1rem;
+      font-size: var(--text-2xs);
     }
 
     .site-announcement-copy {
       display: grid;
       gap: 0;
       font-size: var(--text-xs);
-      line-height: 1.35;
+      line-height: 1.4;
     }
 
-    .site-announcement-copy strong,
-    .site-announcement-copy span {
+    .site-announcement-copy strong {
       display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      font-size: var(--text-xs);
     }
 
     .site-announcement-copy a {
       display: none;
     }
 
-    .site-announcement-copy span {
-      font-size: var(--text-xs);
+    .site-announcement.is-expanded .site-announcement-copy a {
+      display: inline;
+      margin-top: 0.15rem;
     }
 
     .site-announcement-tools {
-      grid-column: auto;
-      gap: 0;
+      grid-column: 1 / -1;
+      justify-content: flex-end;
+      gap: 0.15rem;
     }
 
     .site-announcement-pager {
       gap: 0;
-      padding-inline: 0;
+      padding-inline: 0.15rem;
       border-inline: 0;
     }
 
     .site-announcement-pager > span {
-      min-width: 1.8rem;
-      font-size: var(--text-xs);
+      min-width: 2.2rem;
+      font-size: var(--text-2xs);
     }
 
     .site-announcement-tools button {
-      width: 1.55rem;
-      height: 1.55rem;
-      font-size: var(--text-sm);
+      width: 2rem;
+      height: 2rem;
+      font-size: var(--text-base);
     }
 
     .site-announcement-all {
-      padding-inline: 0.15rem;
-      font-size: var(--text-xs);
+      padding-inline: 0.2rem;
+      font-size: var(--text-2xs);
     }
 
     .site-announcement-tools .site-announcement-expand {
-      display: grid;
       font-size: var(--text-sm);
-      transition: transform 160ms ease;
-    }
-
-    .site-announcement.is-expanded .site-announcement-expand {
-      transform: rotate(180deg);
-    }
-
-    .site-announcement.is-expanded .site-announcement-inner {
-      align-items: start;
-    }
-
-    .site-announcement.is-expanded .site-announcement-copy span {
-      display: -webkit-box;
-      overflow: hidden;
-      white-space: normal;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-    }
-
-    .site-announcement.is-expanded .site-announcement-copy a {
-      display: inline;
-      margin-top: 0.15rem;
     }
   }
 

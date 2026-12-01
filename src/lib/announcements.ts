@@ -36,23 +36,32 @@ export function normalizeAnnouncementPath(value: string) {
   return path.endsWith("/") ? path : `${path}/`;
 }
 
+/**
+ * 把浏览器给出的路径统一成「始终以 / 结尾」的形式，
+ * 这样 /ai-image、/ai-image/、/ai-image/x 才能落在同一个匹配口径上。
+ */
+export function normalizeCurrentPath(value: string) {
+  const raw = value.trim().split(/[?#]/, 1)[0];
+  if (!raw.startsWith("/") || raw.startsWith("//")) return "/";
+  const trimmed = raw.replace(/\/+$/, "");
+  return trimmed === "" ? "/" : `${trimmed}/`;
+}
+
 export function announcementMatchesPath(
   announcement: Announcement,
   currentPath: string,
 ) {
+  const path = normalizeCurrentPath(currentPath);
   if (announcement.targetPath) {
-    return (
-      currentPath === announcement.targetPath ||
-      (announcement.targetPath.endsWith("/") &&
-        currentPath.startsWith(announcement.targetPath))
-    );
+    const target = normalizeCurrentPath(announcement.targetPath);
+    return path === target || path.startsWith(target);
   }
   if (announcement.placement === "site") return true;
   if (announcement.placement === "points") {
-    return currentPath.startsWith("/points/");
+    return path.startsWith("/points/");
   }
   if (announcement.placement === "shop") {
-    return currentPath.startsWith("/shop/");
+    return path.startsWith("/shop/");
   }
   return false;
 }

@@ -991,10 +991,22 @@ import "../../styles/admin-shop.css";
     const title = document.createElement("strong");
     title.textContent = announcement.title;
     const badge = document.createElement("span");
+    // active 只是开关，真正会不会出现在页面上还要看时间窗
+    const now = Date.now();
+    const notStarted =
+      Boolean(announcement.startsAt) && announcement.startsAt! > now;
+    const expired = Boolean(announcement.endsAt) && announcement.endsAt! <= now;
+    const live = announcement.active && !notStarted && !expired;
     badge.className = `admin-operation-state ${
-      announcement.active ? "is-active" : "is-muted"
+      live ? "is-active" : "is-muted"
     }`;
-    badge.textContent = announcement.active ? "显示中" : "已停用";
+    badge.textContent = !announcement.active
+      ? "已停用"
+      : notStarted
+        ? "待开始"
+        : expired
+          ? "已过期"
+          : "显示中";
     heading.append(title, badge);
     const body = document.createElement("p");
     body.textContent = announcement.body;

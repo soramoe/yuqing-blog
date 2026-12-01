@@ -337,7 +337,12 @@ import AdminNav from "../../components/AdminNav.astro";
   function updateTargetVisibility() {
     if (!form || !targetWrap) return;
     const select = form.elements.namedItem("placement") as HTMLSelectElement;
-    targetWrap.hidden = select.value !== "custom";
+    const custom = select.value === "custom";
+    targetWrap.hidden = !custom;
+    const input = form.elements.namedItem("targetPath") as
+      | HTMLInputElement
+      | null;
+    if (input) input.required = custom;
   }
   form
     ?.elements.namedItem("placement")
@@ -526,11 +531,24 @@ import AdminNav from "../../components/AdminNav.astro";
       payload.id = editingId;
     }
     if (submitBtn) submitBtn.disabled = true;
+    const wasEditing = Boolean(editingId);
     setFormStatus(editingId ? "正在保存修改…" : "正在发布…");
     try {
       await send("/api/admin/announcements", editingId ? "PATCH" : "POST", payload);
-      setFormStatus(editingId ? "修改已保存。" : "公告已发布。", "success");
       setFormMode("new");
+      // setFormMode 会清空提示，所以提示要放在它之后
+      const hints: string[] = [];
+      if (typeof payload.startsAt === "number" && payload.startsAt > Date.now()) {
+        hints.push("到开始时间后才会显示");
+      }
+      if (payload.placement === "custom") {
+        hints.push(`只在 ${String(payload.targetPath)} 页显示`);
+      }
+      const base = wasEditing ? "修改已保存。" : "公告已发布。";
+      setFormStatus(
+        hints.length ? `${base}（${hints.join("，")}）` : base,
+        "success",
+      );
     } catch (error) {
       setFormStatus(
         error instanceof Error ? error.message : "操作失败，请稍后重试。",

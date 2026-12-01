@@ -5,7 +5,10 @@ import type {
   AnnouncementPlacement,
   AnnouncementType,
 } from "../../src/lib/announcements";
-import { announcementMatchesPath } from "../../src/lib/announcements";
+import {
+  announcementMatchesPath,
+  normalizeCurrentPath,
+} from "../../src/lib/announcements";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -37,11 +40,7 @@ const mapAnnouncement = (row: AnnouncementRow): Announcement => ({
 export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
   const archive = url.searchParams.get("archive") === "1";
-  const requestedPath = url.searchParams.get("path") ?? "/";
-  const currentPath =
-    requestedPath.startsWith("/") && !requestedPath.startsWith("//")
-      ? requestedPath.split(/[?#]/, 1)[0]
-      : "/";
+  const currentPath = normalizeCurrentPath(url.searchParams.get("path") ?? "/");
   const now = Date.now();
   const result = await env.DB.prepare(
     `SELECT
@@ -53,15 +52,15 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
      FROM site_announcement
      WHERE ${
        archive
-         ? `active = 1 OR (ends_at IS NOT NULL AND ends_at <= ?)`
+         ? `1 = 1`
          : `active = 1
             AND (starts_at IS NULL OR starts_at <= ?)
             AND (ends_at IS NULL OR ends_at > ?)`
      }
-     ORDER BY priority DESC, created_at DESC
+     ORDER BY ${archive ? "created_at DESC" : "priority DESC, created_at DESC"}
      LIMIT 100`,
   )
-    .bind(...(archive ? [now] : [now, now]))
+    .bind(...(archive ? [] : [now, now]))
     .all<AnnouncementRow>();
 
   const announcements = result.results.map(mapAnnouncement);
@@ -70,8 +69,10 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       announcements: announcements.map<AnnouncementArchiveItem>(
         (announcement) => ({
           ...announcement,
+          // 已下线同样算「不再显示」，否则下线后这条公告会从当前和历史里一起消失
           expired: Boolean(
-            announcement.endsAt && announcement.endsAt <= now,
+            !announcement.active ||
+              (announcement.endsAt && announcement.endsAt <= now),
           ),
         }),
       ),
