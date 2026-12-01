@@ -1,0 +1,38 @@
+name: points-check
+
+# 签到发放规则的单元测试：区间随机、周末/节日叠加、调休上班覆盖、上限夹取。
+# 纯函数测试，不需要 D1 / R2，几秒钟跑完。
+
+on:
+  push:
+    paths:
+      - ".github/workflows/points-check.yml"
+      - "scripts/points-check.test.mjs"
+      - "src/lib/points.ts"
+  pull_request:
+    paths:
+      - "src/lib/points.ts"
+      - "scripts/points-check.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: points-check
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Node 22.18+ 起可以直接跑 .ts（类型剥离），这里用 24
+          node-version: "24"
+
+      - name: 跑签到规则测试
+        run: node --test scripts/points-check.test.mjs

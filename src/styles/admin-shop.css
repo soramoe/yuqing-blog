@@ -194,6 +194,57 @@
   color: var(--color-text-secondary);
 }
 
+/* 兑换码删除：单条按钮 + 本页批量 */
+.admin-shop-code-batch {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.admin-shop-code-batch-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.admin-shop-code-batch button,
+.admin-code-row-actions button {
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.admin-shop-code-batch button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.admin-shop-code-batch button:not(:disabled):hover,
+.admin-code-row-actions button.is-danger:hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.admin-code-select {
+  accent-color: var(--color-primary);
+  flex: none;
+}
+
+.admin-shop-code-history li > div:nth-of-type(1) {
+  flex: 1;
+  min-width: 0;
+}
+
 .admin-shop-code-history-head {
   display: flex;
   align-items: flex-end;
@@ -427,6 +478,14 @@
 
   .admin-shop-code-result > div {
     flex-wrap: wrap;
+  }
+
+  .admin-shop-code-history li {
+    flex-wrap: wrap;
+  }
+
+  .admin-code-row-actions {
+    margin-left: auto;
   }
 
   .admin-shop-orders li {

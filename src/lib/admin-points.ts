@@ -54,8 +54,20 @@ export interface AdminPointsResponse {
   recentActions: AdminPointAction[];
 }
 
-/** 积分管理页的全局配置，目前只有签到奖励 */
+/** 积分管理页的全局配置：签到随机区间 + 三项加成 */
 export interface AdminPointsSetting {
-  checkinReward: number;
+  checkinMin: number;
+  checkinMax: number;
+  bonusSaturday: number;
+  bonusSunday: number;
+  bonusHoliday: number;
   updatedAt: number;
+}
+
+/** 签到日历里的一天 */
+export interface AdminCheckinCalendarDay {
+  day: string;
+  kind: "holiday" | "workday";
+  label: string;
+  bonusOverride: number | null;
 }

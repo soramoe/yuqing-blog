@@ -8,7 +8,7 @@ import type {
 } from "../../../../src/lib/admin-points";
 
 /**
- * 后台兑换码库：按积分数 + 使用状态分页浏览历史兑换码。
+ * 后台兑换码库：按积分数 + 使用状态分页浏览历史兑换码，并支持单条/批量删除。
  *
  * 和 /api/admin/points 分开的原因：
  *   - 用户列表每次搜索都会重查，码库只在翻页/筛选时查，混在一起会拖慢两边；
@@ -41,15 +41,19 @@ const json = (body: unknown, status = 200) =>
     },
   });
 
-export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+const authorize = async (request: Request, env: Env) => {
   const auth = createAuth(env, new URL(request.url));
   const session = await auth.api.getSession({ headers: request.headers });
-  if (!session?.user) {
-    return json({ error: "请先登录。" }, 401);
-  }
+  if (!session?.user) return { error: json({ error: "请先登录。" }, 401) };
   if (!isCommentAdmin(env.COMMENT_ADMIN_USER_IDS, session.user.id)) {
-    return json({ error: "你没有积分管理权限。" }, 403);
+    return { error: json({ error: "你没有积分管理权限。" }, 403) };
   }
+  return { userId: session.user.id };
+};
+
+export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+  const access = await authorize(request, env);
+  if ("error" in access) return access.error;
 
   const url = new URL(request.url);
 
@@ -168,10 +172,70 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   return json(response);
 };
 
+/** DELETE 的 id 上限：够删一批，又不至于让单条 SQL 绑参过多 */
+const MAX_DELETE = 500;
+/** D1 单条语句的绑定参数上限是 100，留一点余量分块删 */
+const DELETE_CHUNK = 90;
+
+/**
+ * 删除兑换码，支持单条（id）和批量（ids）。
+ *
+ * 已使用的码也可以删：用户的积分余额在 point_transaction 里，
+ * 不会受影响；但贡献进度是按 point_redemption_code 的已兑换金额现算的，
+ * 删掉已使用的码会让进度换算出来的金额变小，界面上要提示。
+ */
+export const onRequestDelete: PagesFunction<Env> = async ({ request, env }) => {
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== new URL(request.url).origin) {
+    return json({ error: "请求来源不受信任。" }, 403);
+  }
+  const access = await authorize(request, env);
+  if ("error" in access) return access.error;
+
+  let input: unknown;
+  try {
+    input = await request.json();
+  } catch {
+    return json({ error: "请求内容格式无效。" }, 400);
+  }
+
+  const record = (input ?? {}) as { id?: unknown; ids?: unknown };
+  const raw = Array.isArray(record.ids) ? record.ids : [record.id];
+  const ids = [
+    ...new Set(
+      raw
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!ids.length) {
+    return json({ error: "请选择要删除的兑换码。" }, 400);
+  }
+  if (ids.length > MAX_DELETE) {
+    return json({ error: `一次最多删除 ${MAX_DELETE} 条兑换码。` }, 400);
+  }
+
+  let deleted = 0;
+  for (let index = 0; index < ids.length; index += DELETE_CHUNK) {
+    const chunk = ids.slice(index, index + DELETE_CHUNK);
+    const result = await env.DB.prepare(
+      `DELETE FROM point_redemption_code
+       WHERE id IN (${chunk.map(() => "?").join(", ")})`,
+    )
+      .bind(...chunk)
+      .run();
+    deleted += Number(result.meta.changes ?? 0);
+  }
+
+  return json({ ok: true, deleted });
+};
+
 export const onRequest: PagesFunction<Env> = (context) => {
   if (context.request.method === "GET") return onRequestGet(context);
+  if (context.request.method === "DELETE") return onRequestDelete(context);
   return new Response("Method Not Allowed", {
     status: 405,
-    headers: { Allow: "GET" },
+    headers: { Allow: "GET, DELETE" },
   });
 };

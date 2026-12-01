@@ -112,28 +112,164 @@ import "../../styles/admin-shop.css";
             <p class="eyebrow">DAILY CHECK-IN</p>
             <h2 id="checkin-title">每日签到</h2>
             <p class="admin-operations-copy">
-              用户每天在「签到与积分」页签到一次获得的积分。保存立即生效，无需部署；
-              只影响之后的签到，已经发出去的积分和流水不会被重算。
+              签到发放「区间随机 + 周末/节日加成」：随机值落在下限与上限之间
+              （含两端），周六、周日与节日各自再加固定值，撞在一起时叠加。
+              保存立即生效，无需部署；只影响之后的签到，已发出去的不会被重算。
             </p>
           </div>
           <span data-checkin-state></span>
         </div>
 
-        <form class="admin-operation-form" data-checkin-form>
+        <form class="admin-operation-form admin-checkin-form" data-checkin-form>
           <label>
-            <span>每次签到发放积分</span>
+            <span>随机下限</span>
             <input
               type="number"
               min="0"
               max="100000"
               step="1"
               inputmode="numeric"
-              placeholder="例如 5"
-              data-checkin-reward
+              data-checkin-min
               required
             />
           </label>
+          <label>
+            <span>随机上限</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-checkin-max
+              required
+            />
+          </label>
+          <label>
+            <span>周六额外 +</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-checkin-sat
+              value="0"
+            />
+          </label>
+          <label>
+            <span>周日额外 +</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-checkin-sun
+              value="0"
+            />
+          </label>
+          <label>
+            <span>节日额外 +</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-checkin-hol
+              value="0"
+            />
+          </label>
           <button type="submit" data-checkin-submit>保存签到设置</button>
+        </form>
+      </section>
+
+      <section class="admin-operations-panel" aria-labelledby="calendar-title">
+        <div class="admin-points-section-heading">
+          <div>
+            <p class="eyebrow">CHECK-IN CALENDAR</p>
+            <h2 id="calendar-title">签到日历</h2>
+            <p class="admin-operations-copy">
+              标「假期」的日期额外给节日积分；标「调休上班」的周六、周日不给周末加成。
+              留空额外积分就沿用上面的全局节日值。点一天改一天，也可以按范围批量录。
+            </p>
+          </div>
+          <span data-cal-state></span>
+        </div>
+
+        <div class="admin-cal-toolbar">
+          <button type="button" data-cal-prev aria-label="上个月">←</button>
+          <strong data-cal-month></strong>
+          <button type="button" data-cal-next aria-label="下个月">→</button>
+        </div>
+
+        <div class="admin-cal-grid" data-cal-grid role="grid" aria-label="签到日历"></div>
+
+        <form class="admin-operation-form admin-cal-form" data-cal-form hidden>
+          <p class="admin-cal-form-day" data-cal-day></p>
+          <label>
+            <span>类型</span>
+            <select data-cal-kind>
+              <option value="holiday">假期（给节日加成）</option>
+              <option value="workday">调休上班（不给周末加成）</option>
+            </select>
+          </label>
+          <label>
+            <span>额外积分（留空用全局）</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-cal-bonus
+            />
+          </label>
+          <label>
+            <span>备注</span>
+            <input type="text" maxlength="40" data-cal-label placeholder="例如 春节" />
+          </label>
+          <div class="admin-cal-form-actions">
+            <button type="submit" data-cal-submit>保存这一天</button>
+            <button type="button" data-cal-clear>清除</button>
+            <button type="button" data-cal-close>收起</button>
+          </div>
+        </form>
+
+        <form class="admin-operation-form admin-cal-batch" data-cal-batch>
+          <p class="admin-cal-form-day">批量录入一段（覆盖已存在的同日期）</p>
+          <label>
+            <span>开始</span>
+            <input type="date" data-cal-from required />
+          </label>
+          <label>
+            <span>结束</span>
+            <input type="date" data-cal-to required />
+          </label>
+          <label>
+            <span>类型</span>
+            <select data-cal-batch-kind>
+              <option value="holiday">假期</option>
+              <option value="workday">调休上班</option>
+            </select>
+          </label>
+          <label>
+            <span>额外积分（留空用全局）</span>
+            <input
+              type="number"
+              min="0"
+              max="100000"
+              step="1"
+              inputmode="numeric"
+              data-cal-batch-bonus
+            />
+          </label>
+          <label>
+            <span>备注</span>
+            <input type="text" maxlength="40" data-cal-batch-label placeholder="例如 国庆" />
+          </label>
+          <button type="submit" data-cal-batch-submit>批量写入</button>
         </form>
       </section>
 
@@ -265,6 +401,15 @@ import "../../styles/admin-shop.css";
             </button>
           </div>
           <p class="admin-shop-code-summary" data-code-summary aria-live="polite"></p>
+          <div class="admin-shop-code-batch" data-code-batch>
+            <label class="admin-shop-code-batch-all">
+              <input type="checkbox" data-code-select-all />
+              <span>全选本页</span>
+            </label>
+            <button type="button" data-code-batch-delete disabled>
+              删除选中<span data-code-batch-count>（0）</span>
+            </button>
+          </div>
           <ol data-code-history></ol>
           <div class="admin-shop-code-pager" data-code-pager hidden>
             <button type="button" data-code-page-prev>上一页</button>
@@ -475,122 +620,6 @@ import "../../styles/admin-shop.css";
         <div class="admin-progress-preview" data-progress-preview></div>
       </section>
 
-      <section class="admin-operations-panel" aria-labelledby="announcements-title">
-        <div class="admin-points-section-heading">
-          <div>
-            <p class="eyebrow">SITE ANNOUNCEMENTS</p>
-            <h2 id="announcements-title">站点公告</h2>
-            <p class="admin-operations-copy">
-              公告到时间后自动隐藏；用户关闭某个公告后，本机不会再次显示。
-            </p>
-          </div>
-        </div>
-
-        <form class="admin-operation-form admin-announcement-form" data-announcement-form>
-          <label>
-            <span>公告标题</span>
-            <input
-              type="text"
-              minlength="2"
-              maxlength="80"
-              placeholder="例如：积分充值说明"
-              data-announcement-title-input
-              required
-            />
-          </label>
-          <label class="admin-operation-wide">
-            <span>公告内容</span>
-            <textarea
-              rows="3"
-              minlength="2"
-              maxlength="500"
-              placeholder="用简短文字说明当前状态或活动内容"
-              data-announcement-body
-              required
-            ></textarea>
-          </label>
-          <label>
-            <span>类型</span>
-            <select data-announcement-type>
-              <option value="info">普通公告</option>
-              <option value="success">活动</option>
-              <option value="warning">提醒</option>
-              <option value="maintenance">维护</option>
-            </select>
-          </label>
-          <label>
-            <span>显示位置</span>
-            <select data-announcement-placement>
-              <option value="site">全站</option>
-              <option value="points">积分页</option>
-              <option value="shop">兑换页</option>
-              <option value="custom">指定页面</option>
-            </select>
-          </label>
-          <label data-announcement-path-wrap hidden>
-            <span>站内路径</span>
-            <input
-              type="text"
-              maxlength="200"
-              list="announcement-page-locations"
-              placeholder="/stories/"
-              data-announcement-path
-            />
-          </label>
-          <label>
-            <span>优先级（0–100）</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              step="1"
-              inputmode="numeric"
-              value="0"
-              data-announcement-priority
-            />
-          </label>
-          <label>
-            <span>链接地址（可选）</span>
-            <input
-              type="text"
-              maxlength="500"
-              placeholder="/shop/ 或 https://…"
-              data-announcement-link-url
-            />
-          </label>
-          <label>
-            <span>链接文字（可选）</span>
-            <input
-              type="text"
-              maxlength="40"
-              placeholder="查看详情"
-              data-announcement-link-text
-            />
-          </label>
-          <label>
-            <span>开始时间</span>
-            <input type="datetime-local" data-announcement-starts />
-          </label>
-          <label>
-            <span>结束时间</span>
-            <input type="datetime-local" data-announcement-ends />
-          </label>
-          <button type="submit">发布公告</button>
-        </form>
-        <datalist id="announcement-page-locations">
-          <option value="/"></option>
-          <option value="/account/"></option>
-          <option value="/blog/"></option>
-          <option value="/gallery/"></option>
-          <option value="/stories/"></option>
-          <option value="/games/"></option>
-          <option value="/shop/"></option>
-          <option value="/points/"></option>
-        </datalist>
-
-        <div class="admin-operation-list" data-announcement-list></div>
-      </section>
-
       <section class="admin-point-actions" aria-labelledby="recent-actions-title">
         <div class="admin-points-section-heading">
           <div>
@@ -607,6 +636,7 @@ import "../../styles/admin-shop.css";
 <script>
   import { authClient } from "../../lib/auth-client";
   import type {
+    AdminCheckinCalendarDay,
     AdminCodeFacet,
     AdminCodeSummary,
     AdminPointAction,
@@ -617,11 +647,7 @@ import "../../styles/admin-shop.css";
     AdminRedemptionCodesResponse,
   } from "../../lib/admin-points";
   import type { CampaignCode } from "../../lib/campaign-codes";
-  import type {
-    Announcement,
-    AnnouncementPlacement,
-    AnnouncementType,
-  } from "../../lib/announcements";
+  import { chinaDateKey, shiftDateKey } from "../../lib/points";
 
   class AdminRequestError extends Error {
     constructor(
@@ -718,6 +744,15 @@ import "../../styles/admin-shop.css";
   const codeHistory = document.querySelector<HTMLElement>(
     "[data-code-history]",
   );
+  const codeSelectAll = document.querySelector<HTMLInputElement>(
+    "[data-code-select-all]",
+  );
+  const codeBatchDelete = document.querySelector<HTMLButtonElement>(
+    "[data-code-batch-delete]",
+  );
+  const codeBatchCount = document.querySelector<HTMLElement>(
+    "[data-code-batch-count]",
+  );
   const codeAmountFilter = document.querySelector<HTMLSelectElement>(
     "[data-code-filter-amount]",
   );
@@ -758,45 +793,6 @@ import "../../styles/admin-shop.css";
   );
   const campaignList = document.querySelector<HTMLElement>(
     "[data-campaign-list]",
-  );
-  const announcementForm = document.querySelector<HTMLFormElement>(
-    "[data-announcement-form]",
-  );
-  const announcementTitle = document.querySelector<HTMLInputElement>(
-    "[data-announcement-title-input]",
-  );
-  const announcementBody = document.querySelector<HTMLTextAreaElement>(
-    "[data-announcement-body]",
-  );
-  const announcementType = document.querySelector<HTMLSelectElement>(
-    "[data-announcement-type]",
-  );
-  const announcementPlacement = document.querySelector<HTMLSelectElement>(
-    "[data-announcement-placement]",
-  );
-  const announcementPathWrap = document.querySelector<HTMLElement>(
-    "[data-announcement-path-wrap]",
-  );
-  const announcementPath = document.querySelector<HTMLInputElement>(
-    "[data-announcement-path]",
-  );
-  const announcementPriority = document.querySelector<HTMLInputElement>(
-    "[data-announcement-priority]",
-  );
-  const announcementLinkUrl = document.querySelector<HTMLInputElement>(
-    "[data-announcement-link-url]",
-  );
-  const announcementLinkText = document.querySelector<HTMLInputElement>(
-    "[data-announcement-link-text]",
-  );
-  const announcementStarts = document.querySelector<HTMLInputElement>(
-    "[data-announcement-starts]",
-  );
-  const announcementEnds = document.querySelector<HTMLInputElement>(
-    "[data-announcement-ends]",
-  );
-  const announcementList = document.querySelector<HTMLElement>(
-    "[data-announcement-list]",
   );
   const progressForm = document.querySelector<HTMLFormElement>(
     "[data-progress-form]",
@@ -858,9 +854,11 @@ import "../../styles/admin-shop.css";
   const checkinForm = document.querySelector<HTMLFormElement>(
     "[data-checkin-form]",
   );
-  const checkinReward = document.querySelector<HTMLInputElement>(
-    "[data-checkin-reward]",
-  );
+  const checkinMin = document.querySelector<HTMLInputElement>("[data-checkin-min]");
+  const checkinMax = document.querySelector<HTMLInputElement>("[data-checkin-max]");
+  const checkinSat = document.querySelector<HTMLInputElement>("[data-checkin-sat]");
+  const checkinSun = document.querySelector<HTMLInputElement>("[data-checkin-sun]");
+  const checkinHol = document.querySelector<HTMLInputElement>("[data-checkin-hol]");
   const checkinSubmit = document.querySelector<HTMLButtonElement>(
     "[data-checkin-submit]",
   );
@@ -868,10 +866,43 @@ import "../../styles/admin-shop.css";
     "[data-checkin-state]",
   );
 
+  const calState = document.querySelector<HTMLElement>("[data-cal-state]");
+  const calGrid = document.querySelector<HTMLElement>("[data-cal-grid]");
+  const calMonth = document.querySelector<HTMLElement>("[data-cal-month]");
+  const calPrev = document.querySelector<HTMLButtonElement>("[data-cal-prev]");
+  const calNext = document.querySelector<HTMLButtonElement>("[data-cal-next]");
+  const calForm = document.querySelector<HTMLFormElement>("[data-cal-form]");
+  const calDayLabel = document.querySelector<HTMLElement>("[data-cal-day]");
+  const calKind = document.querySelector<HTMLSelectElement>("[data-cal-kind]");
+  const calBonus = document.querySelector<HTMLInputElement>("[data-cal-bonus]");
+  const calLabel = document.querySelector<HTMLInputElement>("[data-cal-label]");
+  const calSubmit = document.querySelector<HTMLButtonElement>("[data-cal-submit]");
+  const calClear = document.querySelector<HTMLButtonElement>("[data-cal-clear]");
+  const calClose = document.querySelector<HTMLButtonElement>("[data-cal-close]");
+  const calBatch = document.querySelector<HTMLFormElement>("[data-cal-batch]");
+  const calFrom = document.querySelector<HTMLInputElement>("[data-cal-from]");
+  const calTo = document.querySelector<HTMLInputElement>("[data-cal-to]");
+  const calBatchKind =
+    document.querySelector<HTMLSelectElement>("[data-cal-batch-kind]");
+  const calBatchBonus = document.querySelector<HTMLInputElement>(
+    "[data-cal-batch-bonus]",
+  );
+  const calBatchLabel = document.querySelector<HTMLInputElement>(
+    "[data-cal-batch-label]",
+  );
+  const calBatchSubmit = document.querySelector<HTMLButtonElement>(
+    "[data-cal-batch-submit]",
+  );
+
+  /** 签到日历：当前显示的年月与已加载的覆盖 */
+  const todayKey = chinaDateKey();
+  let calCursor = todayKey.slice(0, 7);
+  let calEntries = new Map<string, AdminCheckinCalendarDay>();
+  let calSelectedDay: string | null = null;
+
   let selectedUser: AdminPointUser | null = null;
   const usersById = new Map<string, AdminPointUser>();
   let campaignCodes: CampaignCode[] = [];
-  let announcements: Announcement[] = [];
   let latestCodes: string[] = [];
 
   interface ProgressAdminData {
@@ -905,6 +936,9 @@ import "../../styles/admin-shop.css";
   let codePage = 1;
   let codePages = 1;
   let codeRequestId = 0;
+  /** 当前页渲染出来的码，勾选和整页删除都按它算 */
+  let visibleCodes: AdminRedemptionCode[] = [];
+  const selectedCodeIds = new Set<string>();
 
   const setStatus = (
     message = "",
@@ -1004,6 +1038,22 @@ import "../../styles/admin-shop.css";
     if (codePageNext) codePageNext.disabled = payload.page >= payload.pages;
   };
 
+  const syncCodeSelection = () => {
+    if (codeBatchCount) {
+      codeBatchCount.textContent = `（${selectedCodeIds.size}）`;
+    }
+    if (codeBatchDelete) codeBatchDelete.disabled = selectedCodeIds.size === 0;
+    if (codeSelectAll) {
+      const total = visibleCodes.length;
+      const selected = visibleCodes.filter((code) =>
+        selectedCodeIds.has(code.id),
+      ).length;
+      codeSelectAll.disabled = total === 0;
+      codeSelectAll.checked = total > 0 && selected === total;
+      codeSelectAll.indeterminate = selected > 0 && selected < total;
+    }
+  };
+
   const renderCodes = (codes: AdminRedemptionCode[]) => {
     if (!codeHistory) return;
     codeHistory.replaceChildren();
@@ -1018,11 +1068,19 @@ import "../../styles/admin-shop.css";
           ? `${scope}还没有兑换码。`
           : `${scope}还没有${codeStatusLabel()}的兑换码。`;
       codeHistory.append(empty);
+      syncCodeSelection();
       return;
     }
     const now = Date.now();
     for (const code of codes) {
       const row = document.createElement("li");
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.className = "admin-code-select";
+      check.value = code.id;
+      check.dataset.codeSelect = code.id;
+      check.checked = selectedCodeIds.has(code.id);
+      check.setAttribute("aria-label", `选择兑换码 ${code.codeHint}`);
       const main = document.createElement("div");
       const amount = document.createElement("strong");
       const meta = document.createElement("span");
@@ -1039,14 +1097,25 @@ import "../../styles/admin-shop.css";
         state.textContent = "未使用";
         state.className = "";
       }
+      const actions = document.createElement("div");
+      actions.className = "admin-code-row-actions";
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "is-danger";
+      del.dataset.codeDelete = code.id;
+      del.textContent = "删除";
+      actions.append(del);
       main.append(amount, meta);
-      row.append(main, state);
+      row.append(check, main, state, actions);
       codeHistory.append(row);
     }
+    syncCodeSelection();
   };
 
   const loadCodes = async () => {
     const requestId = ++codeRequestId;
+    // 勾选按「本页」算，翻页或重新筛选后清空
+    selectedCodeIds.clear();
     const params = new URLSearchParams();
     if (codeFilterAmount) params.set("amount", codeFilterAmount);
     if (codeFilterStatus !== "all") params.set("status", codeFilterStatus);
@@ -1059,6 +1128,7 @@ import "../../styles/admin-shop.css";
 
     codePages = Math.max(1, payload.pages);
     codePage = Math.min(Math.max(1, payload.page), codePages);
+    visibleCodes = payload.codes;
     renderCodeAmountOptions(payload.facets);
     renderCodeSummary(payload.summary);
     renderCodes(payload.codes);
@@ -1168,6 +1238,44 @@ import "../../styles/admin-shop.css";
     return payload;
   };
 
+  /** 确认框：已使用的码会牵动贡献进度，先说清楚 */
+  const confirmCodeDeletion = (targets: AdminRedemptionCode[]) => {
+    if (!targets.length) return false;
+    const used = targets.filter((code) => code.redeemedAt);
+    const usedPoints = used.reduce((sum, code) => sum + code.amount, 0);
+    const head =
+      targets.length === 1
+        ? `确定删除兑换码「${targets[0].codeHint}」？`
+        : `确定删除选中的 ${targets.length} 个兑换码？`;
+    const warn = used.length
+      ? `\n其中 ${used.length} 个已被兑换，删除后贡献进度会少算 ${usedPoints} 积分；用户已到账的余额不受影响。`
+      : "";
+    return window.confirm(`${head}${warn}\n删除后不可恢复。`);
+  };
+
+  const deleteCodes = async (targets: AdminRedemptionCode[]) => {
+    if (!targets.length) return;
+    const ids = targets.map((code) => code.id);
+    if (codeBatchDelete) codeBatchDelete.disabled = true;
+    setStatus(`正在删除 ${ids.length} 个兑换码…`);
+    try {
+      const payload = await operationRequest<{ ok: true; deleted: number }>(
+        "/api/admin/points/codes",
+        { method: "DELETE", body: JSON.stringify({ ids }) },
+      );
+      // 整页都删掉了就退回上一页，别停在空白页
+      if (ids.length >= visibleCodes.length && codePage > 1) codePage -= 1;
+      await loadCodes();
+      setStatus(`已删除 ${payload.deleted} 个兑换码。`, "success");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "兑换码删除失败。",
+        "error",
+      );
+      syncCodeSelection();
+    }
+  };
+
   const campaignState = (code: CampaignCode) => {
     const now = Date.now();
     if (!code.active) return { label: "已停用", className: "is-muted" };
@@ -1237,77 +1345,6 @@ import "../../styles/admin-shop.css";
     return card;
   };
 
-  const renderAnnouncement = (announcement: Announcement) => {
-    const card = document.createElement("article");
-    card.className = "admin-operation-item";
-    const main = document.createElement("div");
-    main.className = "admin-operation-item-main";
-    const heading = document.createElement("div");
-    heading.className = "admin-operation-item-heading";
-    const title = document.createElement("strong");
-    title.textContent = announcement.title;
-    const badge = document.createElement("span");
-    // active 只是开关，真正会不会出现在页面上还要看时间窗
-    const now = Date.now();
-    const notStarted =
-      Boolean(announcement.startsAt) && announcement.startsAt! > now;
-    const expired = Boolean(announcement.endsAt) && announcement.endsAt! <= now;
-    const live = announcement.active && !notStarted && !expired;
-    badge.className = `admin-operation-state ${
-      live ? "is-active" : "is-muted"
-    }`;
-    badge.textContent = !announcement.active
-      ? "已停用"
-      : notStarted
-        ? "待开始"
-        : expired
-          ? "已过期"
-          : "显示中";
-    heading.append(title, badge);
-    const body = document.createElement("p");
-    body.textContent = announcement.body;
-    const meta = document.createElement("small");
-    const placements: Record<AnnouncementPlacement, string> = {
-      site: "全站",
-      points: "积分页",
-      shop: "兑换页",
-      custom: "指定页面",
-    };
-    const types: Record<AnnouncementType, string> = {
-      info: "普通",
-      success: "活动",
-      warning: "提醒",
-      maintenance: "维护",
-    };
-    const time = announcement.startsAt
-      ? `开始 ${formatDate(announcement.startsAt)}`
-      : "立即开始";
-    const end = announcement.endsAt
-      ? `结束 ${formatDate(announcement.endsAt)}`
-      : "长期有效";
-    const location =
-      announcement.targetPath ??
-      placements[announcement.placement];
-    meta.textContent = `${location} · ${types[announcement.type]} · 优先级 ${announcement.priority} · ${time} · ${end}`;
-    main.append(heading, body, meta);
-
-    const actions = document.createElement("div");
-    actions.className = "admin-operation-actions";
-    const toggle = document.createElement("button");
-    toggle.type = "button";
-    toggle.dataset.announcementToggle = announcement.id;
-    toggle.dataset.active = String(announcement.active);
-    toggle.textContent = announcement.active ? "停用" : "启用";
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.className = "is-danger";
-    remove.dataset.announcementDelete = announcement.id;
-    remove.textContent = "删除";
-    actions.append(toggle, remove);
-    card.append(main, actions);
-    return card;
-  };
-
   const renderOperations = () => {
     if (campaignList) {
       campaignList.replaceChildren();
@@ -1319,19 +1356,6 @@ import "../../styles/admin-shop.css";
       } else {
         campaignCodes.forEach((code) =>
           campaignList.append(renderCampaignCode(code)),
-        );
-      }
-    }
-    if (announcementList) {
-      announcementList.replaceChildren();
-      if (announcements.length === 0) {
-        const empty = document.createElement("p");
-        empty.className = "admin-points-empty";
-        empty.textContent = "还没有站点公告。";
-        announcementList.append(empty);
-      } else {
-        announcements.forEach((announcement) =>
-          announcementList.append(renderAnnouncement(announcement)),
         );
       }
     }
@@ -1578,16 +1602,10 @@ import "../../styles/admin-shop.css";
   });
 
   const loadOperations = async () => {
-    const [campaignPayload, announcementPayload] = await Promise.all([
-      operationRequest<{ campaignCodes: CampaignCode[] }>(
-        "/api/admin/points/campaign-codes",
-      ),
-      operationRequest<{ announcements: Announcement[] }>(
-        "/api/admin/announcements",
-      ),
-    ]);
-    campaignCodes = campaignPayload.campaignCodes;
-    announcements = announcementPayload.announcements;
+    const payload = await operationRequest<{ campaignCodes: CampaignCode[] }>(
+      "/api/admin/points/campaign-codes",
+    );
+    campaignCodes = payload.campaignCodes;
     renderOperations();
   };
 
@@ -1856,25 +1874,54 @@ import "../../styles/admin-shop.css";
     renderProgressPreview();
   };
 
+  const fillCheckinForm = (setting: AdminPointsSetting) => {
+    if (checkinMin) checkinMin.value = String(setting.checkinMin);
+    if (checkinMax) checkinMax.value = String(setting.checkinMax);
+    if (checkinSat) checkinSat.value = String(setting.bonusSaturday);
+    if (checkinSun) checkinSun.value = String(setting.bonusSunday);
+    if (checkinHol) checkinHol.value = String(setting.bonusHoliday);
+    if (checkinState) {
+      const parts = [
+        setting.bonusSaturday ? `周六 +${setting.bonusSaturday}` : "",
+        setting.bonusSunday ? `周日 +${setting.bonusSunday}` : "",
+        setting.bonusHoliday ? `节日 +${setting.bonusHoliday}` : "",
+      ].filter(Boolean);
+      checkinState.textContent =
+        `当前签到 ${setting.checkinMin}~${setting.checkinMax}` +
+        (parts.length ? `，另加 ${parts.join("、")}` : "，无加成");
+    }
+  };
+
   const loadCheckin = async () => {
     const data = await operationRequest<{ setting: AdminPointsSetting }>(
       "/api/admin/points/setting",
     );
-    if (checkinReward) {
-      checkinReward.value = String(data.setting.checkinReward);
+    fillCheckinForm(data.setting);
+  };
+
+  /** 读一个必填的数字输入，返回 null 表示不合法 */
+  const readNumberField = (input: HTMLInputElement | null, fallback = 0) => {
+    if (!input) return fallback;
+    const value = Math.trunc(Number(input.value || "0"));
+    if (!Number.isSafeInteger(value) || value < 0 || value > 100000) {
+      return null;
     }
-    if (checkinState) {
-      const reward = data.setting.checkinReward;
-      checkinState.textContent =
-        reward > 0 ? `当前每次签到 +${reward} 积分` : "当前签到不发积分";
-    }
+    return value;
   };
 
   checkinForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const value = Math.trunc(Number(checkinReward?.value ?? ""));
-    if (!Number.isSafeInteger(value) || value < 0 || value > 100000) {
-      setStatus("签到奖励必须是 0 到 100000 之间的整数。", "error");
+    const min = readNumberField(checkinMin, -1);
+    const max = readNumberField(checkinMax, -1);
+    const sat = readNumberField(checkinSat);
+    const sun = readNumberField(checkinSun);
+    const hol = readNumberField(checkinHol);
+    if (min === null || max === null || sat === null || sun === null || hol === null) {
+      setStatus("所有签到配置都必须是 0 到 100000 之间的整数。", "error");
+      return;
+    }
+    if (min > max) {
+      setStatus("随机下限不能大于上限。", "error");
       return;
     }
     if (checkinSubmit) checkinSubmit.disabled = true;
@@ -1884,16 +1931,17 @@ import "../../styles/admin-shop.css";
         "/api/admin/points/setting",
         {
           method: "PATCH",
-          body: JSON.stringify({ checkinReward: value }),
+          body: JSON.stringify({
+            checkinMin: min,
+            checkinMax: max,
+            bonusSaturday: sat,
+            bonusSunday: sun,
+            bonusHoliday: hol,
+          }),
         },
       );
       await loadCheckin();
-      setStatus(
-        value > 0
-          ? `签到设置已保存，之后每次签到发放 ${value} 积分。`
-          : "签到设置已保存，之后的签到不再发放积分。",
-        "success",
-      );
+      setStatus("签到设置已保存，之后的签到按新规则发放。", "success");
     } catch (error) {
       setStatus(
         error instanceof Error ? error.message : "签到设置保存失败。",
@@ -1901,6 +1949,201 @@ import "../../styles/admin-shop.css";
       );
     } finally {
       if (checkinSubmit) checkinSubmit.disabled = false;
+    }
+  });
+
+  /* ---------------- 签到日历 ---------------- */
+
+  const setCalState = (text: string) => {
+    if (calState) calState.textContent = text;
+  };
+
+  const monthRange = (cursor: string) => {
+    const from = `${cursor}-01`;
+    const next = new Date(`${from}T12:00:00Z`);
+    next.setUTCMonth(next.getUTCMonth() + 1);
+    const to = shiftDateKey(next.toISOString().slice(0, 10), -1);
+    return { from, to };
+  };
+
+  const shiftMonth = (offset: number) => {
+    const base = new Date(`${calCursor}-01T12:00:00Z`);
+    base.setUTCMonth(base.getUTCMonth() + offset);
+    calCursor = base.toISOString().slice(0, 7);
+  };
+
+  const closeCalForm = () => {
+    calSelectedDay = null;
+    if (calForm) calForm.hidden = true;
+  };
+
+  const openCalForm = (day: string) => {
+    calSelectedDay = day;
+    const entry = calEntries.get(day);
+    if (calDayLabel) calDayLabel.textContent = `${day}（${weekdayLabel(day)}）`;
+    if (calKind) calKind.value = entry?.kind ?? "holiday";
+    if (calBonus) {
+      calBonus.value =
+        entry?.bonusOverride === null || entry?.bonusOverride === undefined
+          ? ""
+          : String(entry.bonusOverride);
+    }
+    if (calLabel) calLabel.value = entry?.label ?? "";
+    if (calForm) calForm.hidden = false;
+    calBonus?.focus();
+  };
+
+  const weekdayLabel = (day: string) =>
+    ["周日", "周一", "周二", "周三", "周四", "周五", "周六"][
+      new Date(`${day}T12:00:00Z`).getUTCDay()
+    ];
+
+  const renderCalendar = () => {
+    if (!calGrid) return;
+    const { from, to } = monthRange(calCursor);
+    if (calMonth) calMonth.textContent = calCursor.replace("-", " 年 ") + " 月";
+    calGrid.replaceChildren();
+
+    for (let day = from; day <= to; day = shiftDateKey(day, 1)) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "admin-cal-day";
+      button.dataset.day = day;
+      const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
+      if (weekday === 0 || weekday === 6) button.classList.add("is-weekend");
+      if (day === todayKey) button.classList.add("is-today");
+
+      const entry = calEntries.get(day);
+      if (entry) {
+        button.classList.add(
+          entry.kind === "workday" ? "is-workday" : "is-holiday",
+        );
+      }
+
+      const num = document.createElement("b");
+      num.textContent = String(Number(day.slice(-2)));
+      button.append(num);
+
+      const note = document.createElement("small");
+      if (entry) {
+        note.textContent = entry.kind === "workday" ? "上班" : entry.label || "假";
+      } else if (weekday === 0 || weekday === 6) {
+        note.textContent = "周末";
+      }
+      if (note.textContent) button.append(note);
+
+      button.addEventListener("click", () => openCalForm(day));
+      calGrid.append(button);
+    }
+  };
+
+  const loadCalendar = async () => {
+    const { from, to } = monthRange(calCursor);
+    try {
+      const data = await operationRequest<{ days: AdminCheckinCalendarDay[] }>(
+        `/api/admin/points/calendar?from=${from}&to=${to}`,
+      );
+      calEntries = new Map(data.days.map((item) => [item.day, item]));
+      setCalState(
+        data.days.length ? `本月已标 ${data.days.length} 天` : "本月还没有特殊日期",
+      );
+    } catch (error) {
+      setCalState(error instanceof Error ? error.message : "日历加载失败");
+      calEntries = new Map();
+    }
+    renderCalendar();
+  };
+
+  calPrev?.addEventListener("click", () => {
+    shiftMonth(-1);
+    closeCalForm();
+    void loadCalendar();
+  });
+  calNext?.addEventListener("click", () => {
+    shiftMonth(1);
+    closeCalForm();
+    void loadCalendar();
+  });
+  calClose?.addEventListener("click", closeCalForm);
+
+  calForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!calSelectedDay) return;
+    const bonusValue = calBonus?.value.trim() ?? "";
+    if (calSubmit) calSubmit.disabled = true;
+    try {
+      await operationRequest(`/api/admin/points/calendar/${calSelectedDay}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          kind: calKind?.value === "workday" ? "workday" : "holiday",
+          bonusOverride: bonusValue === "" ? null : Math.trunc(Number(bonusValue)),
+          label: calLabel?.value.trim() ?? "",
+        }),
+      });
+      closeCalForm();
+      await loadCalendar();
+      setStatus(`${calSelectedDay} 的日历设置已保存。`, "success");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "这一天保存失败。",
+        "error",
+      );
+    } finally {
+      if (calSubmit) calSubmit.disabled = false;
+    }
+  });
+
+  calClear?.addEventListener("click", async () => {
+    if (!calSelectedDay) return;
+    try {
+      await operationRequest(`/api/admin/points/calendar/${calSelectedDay}`, {
+        method: "DELETE",
+      });
+      closeCalForm();
+      await loadCalendar();
+      setStatus(`${calSelectedDay} 已恢复成普通日。`, "success");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "清除失败。",
+        "error",
+      );
+    }
+  });
+
+  calBatch?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const from = calFrom?.value ?? "";
+    const to = calTo?.value ?? "";
+    if (!from || !to) {
+      setStatus("批量录入需要起止日期。", "error");
+      return;
+    }
+    const bonusValue = calBatchBonus?.value.trim() ?? "";
+    if (calBatchSubmit) calBatchSubmit.disabled = true;
+    try {
+      const result = await operationRequest<{ days: number }>(
+        "/api/admin/points/calendar",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            from,
+            to,
+            kind: calBatchKind?.value === "workday" ? "workday" : "holiday",
+            bonusOverride:
+              bonusValue === "" ? null : Math.trunc(Number(bonusValue)),
+            label: calBatchLabel?.value.trim() ?? "",
+          }),
+        },
+      );
+      setStatus(`已写入 ${result.days} 天。`, "success");
+      await loadCalendar();
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "批量写入失败。",
+        "error",
+      );
+    } finally {
+      if (calBatchSubmit) calBatchSubmit.disabled = false;
     }
   });
 
@@ -2214,6 +2457,49 @@ import "../../styles/admin-shop.css";
     runCodeQuery();
   });
 
+  codeHistory?.addEventListener("change", (event) => {
+    const box = (event.target as HTMLElement).closest<HTMLInputElement>(
+      "[data-code-select]",
+    );
+    const id = box?.dataset.codeSelect;
+    if (!box || !id) return;
+    if (box.checked) selectedCodeIds.add(id);
+    else selectedCodeIds.delete(id);
+    syncCodeSelection();
+  });
+
+  codeSelectAll?.addEventListener("change", () => {
+    const select = codeSelectAll.checked;
+    for (const code of visibleCodes) {
+      if (select) selectedCodeIds.add(code.id);
+      else selectedCodeIds.delete(code.id);
+    }
+    codeHistory
+      ?.querySelectorAll<HTMLInputElement>("[data-code-select]")
+      .forEach((box) => {
+        box.checked = select;
+      });
+    syncCodeSelection();
+  });
+
+  codeHistory?.addEventListener("click", (event) => {
+    const del = (event.target as HTMLElement).closest<HTMLButtonElement>(
+      "[data-code-delete]",
+    );
+    if (!del) return;
+    const target = visibleCodes.find(
+      (code) => code.id === del.dataset.codeDelete,
+    );
+    if (!target) return;
+    if (confirmCodeDeletion([target])) void deleteCodes([target]);
+  });
+
+  codeBatchDelete?.addEventListener("click", () => {
+    const targets = visibleCodes.filter((code) => selectedCodeIds.has(code.id));
+    if (!targets.length) return;
+    if (confirmCodeDeletion(targets)) void deleteCodes(targets);
+  });
+
   searchForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     void loadUsers().catch((error) =>
@@ -2314,75 +2600,6 @@ import "../../styles/admin-shop.css";
     }
   });
 
-  const syncAnnouncementLocation = () => {
-    const custom = announcementPlacement?.value === "custom";
-    if (announcementPathWrap) announcementPathWrap.hidden = !custom;
-    if (announcementPath) announcementPath.required = custom;
-  };
-  announcementPlacement?.addEventListener(
-    "change",
-    syncAnnouncementLocation,
-  );
-  syncAnnouncementLocation();
-
-  announcementForm?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (
-      !announcementTitle ||
-      !announcementBody ||
-      !announcementType ||
-      !announcementPlacement ||
-      !announcementPath ||
-      !announcementPriority ||
-      !announcementLinkUrl ||
-      !announcementLinkText
-    ) {
-      return;
-    }
-    const startsAt = parseDateTime(announcementStarts);
-    const endsAt = parseDateTime(announcementEnds);
-    if (startsAt && endsAt && endsAt <= startsAt) {
-      setStatus("公告结束时间必须晚于开始时间。", "error");
-      return;
-    }
-    const submit = announcementForm.querySelector<HTMLButtonElement>(
-      'button[type="submit"]',
-    );
-    if (submit) submit.disabled = true;
-    setStatus("正在发布公告…");
-    try {
-      const payload = await operationRequest<{
-        announcements: Announcement[];
-      }>("/api/admin/announcements", {
-        method: "POST",
-        body: JSON.stringify({
-          title: announcementTitle.value.trim(),
-          body: announcementBody.value.trim(),
-          type: announcementType.value,
-          placement: announcementPlacement.value,
-          targetPath: announcementPath.value.trim(),
-          priority: Number(announcementPriority.value || 0),
-          linkUrl: announcementLinkUrl.value.trim(),
-          linkText: announcementLinkText.value.trim(),
-          startsAt,
-          endsAt,
-        }),
-      });
-      announcements = payload.announcements;
-      renderOperations();
-      announcementForm.reset();
-      syncAnnouncementLocation();
-      setStatus("站点公告已发布。", "success");
-    } catch (error) {
-      setStatus(
-        error instanceof Error ? error.message : "公告发布失败。",
-        "error",
-      );
-    } finally {
-      if (submit) submit.disabled = false;
-    }
-  });
-
   campaignList?.addEventListener("click", async (event) => {
     const target = event.target as HTMLElement;
     const toggle = target.closest<HTMLButtonElement>("[data-campaign-toggle]");
@@ -2414,40 +2631,6 @@ import "../../styles/admin-shop.css";
     }
   });
 
-  announcementList?.addEventListener("click", async (event) => {
-    const target = event.target as HTMLElement;
-    const toggle = target.closest<HTMLButtonElement>(
-      "[data-announcement-toggle]",
-    );
-    const remove = target.closest<HTMLButtonElement>(
-      "[data-announcement-delete]",
-    );
-    if (!toggle && !remove) return;
-    const id =
-      toggle?.dataset.announcementToggle ?? remove?.dataset.announcementDelete;
-    if (!id) return;
-    if (remove && !window.confirm("确定永久删除这条公告吗？")) return;
-    setStatus(toggle ? "正在更新公告状态…" : "正在删除公告…");
-    try {
-      const payload = await operationRequest<{
-        announcements: Announcement[];
-      }>("/api/admin/announcements", {
-        method: toggle ? "PATCH" : "DELETE",
-        body: JSON.stringify(
-          toggle ? { id, active: toggle.dataset.active !== "true" } : { id },
-        ),
-      });
-      announcements = payload.announcements;
-      renderOperations();
-      setStatus(toggle ? "公告状态已更新。" : "公告已删除。", "success");
-    } catch (error) {
-      setStatus(
-        error instanceof Error ? error.message : "公告操作失败。",
-        "error",
-      );
-    }
-  });
-
   gateRetry?.addEventListener("click", () => window.location.reload());
 
   void authClient
@@ -2470,6 +2653,7 @@ import "../../styles/admin-shop.css";
           loadCodes(),
           loadProgress(),
           loadCheckin(),
+          loadCalendar(),
         ]);
         if (denied) denied.hidden = true;
         if (content) content.hidden = false;

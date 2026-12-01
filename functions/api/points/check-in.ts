@@ -1,7 +1,12 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../src/lib/auth";
 import { getPointsSummary } from "../../../src/lib/points-data";
-import { chinaDateKey, readPointsSetting } from "../../../src/lib/points";
+import {
+  chinaDateKey,
+  computeCheckinAward,
+  readCheckinCalendarRange,
+  readPointsSetting,
+} from "../../../src/lib/points";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -41,8 +46,24 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
-  // 奖励金额以后台配置为准；配置表不可用时 readPointsSetting 退回默认值
-  const { checkinReward } = await readPointsSetting(env.DB);
+  // 奖励：区间随机 + 周末/节日加成，规则集中在 computeCheckinAward。
+  // 随机只在这里摇一次，落库的是同一个数，预览与回放都不重摇。
+  const setting = await readPointsSetting(env.DB);
+  const calendar = await readCheckinCalendarRange(env.DB, today, today);
+  const award = computeCheckinAward({
+    setting,
+    dateKey: today,
+    entry: calendar.get(today) ?? null,
+  });
+
+  const detail = [
+    award.label,
+    award.weekend ? `周末 +${award.weekend}` : "",
+    award.holiday ? `节日 +${award.holiday}` : "",
+  ].filter(Boolean);
+  const description = detail.length
+    ? `每日签到（${detail.join(" · ")}）`
+    : "每日签到";
 
   const now = Date.now();
   const checkinId = crypto.randomUUID();
@@ -57,23 +78,36 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ).bind(userId, now),
       env.DB.prepare(
         `INSERT INTO daily_checkin
-          (id, user_id, checkin_date, points, transaction_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      ).bind(checkinId, userId, today, checkinReward, transactionId, now),
+          (id, user_id, checkin_date, points, base_points, weekend_bonus,
+           holiday_bonus, calendar_label, transaction_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        checkinId,
+        userId,
+        today,
+        award.total,
+        award.base,
+        award.weekend,
+        award.holiday,
+        award.label || null,
+        transactionId,
+        now,
+      ),
       env.DB.prepare(
         `UPDATE point_account
          SET balance = balance + ?, updated_at = ?
          WHERE user_id = ?`,
-      ).bind(checkinReward, now, userId),
+      ).bind(award.total, now, userId),
       env.DB.prepare(
         `INSERT INTO point_transaction
           (id, user_id, amount, type, description, reference_id, balance_after, created_at)
-         VALUES (?, ?, ?, 'checkin', '每日签到', ?,
+         VALUES (?, ?, ?, 'checkin', ?, ?,
            (SELECT balance FROM point_account WHERE user_id = ?), ?)`,
       ).bind(
         transactionId,
         userId,
-        checkinReward,
+        award.total,
+        description,
         referenceId,
         userId,
         now,
@@ -99,7 +133,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   return json(
     {
-      earned: checkinReward,
+      earned: award.total,
+      breakdown: {
+        base: award.base,
+        weekend: award.weekend,
+        holiday: award.holiday,
+        label: award.label,
+      },
       summary: await getPointsSummary(env.DB, userId),
     },
     201,

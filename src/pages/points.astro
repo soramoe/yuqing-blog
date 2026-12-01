@@ -44,6 +44,7 @@ import "../styles/points.css";
             今日签到可获得
             <strong data-checkin-reward>—</strong>
             积分
+            <span class="points-checkin-bonus" data-checkin-bonus></span>
           </p>
           <button type="button" data-checkin-button>签到</button>
         </div>
@@ -79,6 +80,7 @@ import "../styles/points.css";
   const earned = document.querySelector<HTMLElement>("[data-points-earned]");
   const streak = document.querySelector<HTMLElement>("[data-points-streak]");
   const reward = document.querySelector<HTMLElement>("[data-checkin-reward]");
+  const bonusEl = document.querySelector<HTMLElement>("[data-checkin-bonus]");
   const dateLabel = document.querySelector<HTMLElement>("[data-points-date]");
   const checkinState = document.querySelector<HTMLElement>(
     "[data-checkin-state]",
@@ -127,7 +129,14 @@ import "../styles/points.css";
     totalEarned: 156,
     streak: 6,
     checkedInToday: false,
-    checkinReward: 5,
+    checkinRange: { min: 1, max: 999 },
+    todayBonus: {
+      weekend: 0,
+      holiday: 0,
+      total: 0,
+      label: "",
+      isWorkday: false,
+    },
     transactions: previewTransactions,
   };
 
@@ -234,6 +243,14 @@ import "../styles/points.css";
       item.className = "points-week-day";
       item.classList.toggle("is-active", active);
       item.classList.toggle("is-today", offset === 0);
+      // 周末多一个标记；加成是全局配置，这一条只提示「这天有额外」
+      const weekdayIndex = new Date(
+        todayUtc + offset * 86_400_000,
+      ).getUTCDay();
+      item.classList.toggle(
+        "is-weekend",
+        weekdayIndex === 0 || weekdayIndex === 6,
+      );
       item.setAttribute(
         "aria-label",
         `${formatter.format(date)}，${active ? "已签到" : "未签到"}`,
@@ -249,11 +266,31 @@ import "../styles/points.css";
     }
   };
 
+  /** 把今天的加成拼成一句话，例如「（周末 +50 · 春节 +100）」 */
+  const bonusText = (summary: PointsSummary) => {
+    const bonus = summary.todayBonus;
+    const parts: string[] = [];
+    if (bonus.isWorkday) {
+      parts.push("调休上班，无周末加成");
+    } else {
+      if (bonus.weekend) parts.push(`周末 +${bonus.weekend}`);
+      if (bonus.holiday) {
+        parts.push(`${bonus.label || "节日"} +${bonus.holiday}`);
+      }
+    }
+    return parts.length ? `（${parts.join(" · ")}）` : "";
+  };
+
+  const rangeText = (summary: PointsSummary) =>
+    `${summary.checkinRange.min}~${summary.checkinRange.max}`;
+
   const renderSummary = (summary: PointsSummary) => {
     if (balance) balance.textContent = String(summary.balance);
     if (earned) earned.textContent = String(summary.totalEarned);
     if (streak) streak.textContent = String(summary.streak);
-    if (reward) reward.textContent = String(summary.checkinReward);
+    // 只显示区间：具体金额签到那一刻才生成
+    if (reward) reward.textContent = rangeText(summary);
+    if (bonusEl) bonusEl.textContent = bonusText(summary);
     if (dateLabel) {
       dateLabel.textContent = new Intl.DateTimeFormat("zh-CN", {
         timeZone: "Asia/Shanghai",
@@ -272,7 +309,7 @@ import "../styles/points.css";
       checkin.disabled = summary.checkedInToday;
       checkin.textContent = summary.checkedInToday
         ? "今日已签到"
-        : `签到 +${summary.checkinReward}`;
+        : `签到 +${rangeText(summary)}`;
     }
 
     renderWeek(summary);
@@ -331,20 +368,23 @@ import "../styles/points.css";
     if (!checkin) return;
 
     if (previewMode) {
-      previewSummary.balance += previewSummary.checkinReward;
-      previewSummary.totalEarned += previewSummary.checkinReward;
+      // 预览态没有后端，本地摇一个区间内的数，只为看排版
+      const { min, max } = previewSummary.checkinRange;
+      const amount = min + Math.floor(Math.random() * (max - min + 1));
+      previewSummary.balance += amount;
+      previewSummary.totalEarned += amount;
       previewSummary.streak += 1;
       previewSummary.checkedInToday = true;
       previewSummary.transactions.unshift({
         id: "preview-today",
-        amount: previewSummary.checkinReward,
+        amount,
         type: "checkin",
-        description: "每日签到",
+        description: `每日签到${bonusText(previewSummary)}`,
         balanceAfter: previewSummary.balance,
         createdAt: Date.now(),
       });
       renderSummary(previewSummary);
-      setStatus(`预览签到成功，获得 ${previewSummary.checkinReward} 积分。`);
+      setStatus(`预览签到成功，获得 ${amount} 积分。`);
       return;
     }
 
@@ -359,6 +399,12 @@ import "../styles/points.css";
       const payload = (await response.json()) as {
         error?: string;
         earned?: number;
+        breakdown?: {
+          base?: number;
+          weekend?: number;
+          holiday?: number;
+          label?: string;
+        };
         summary?: PointsSummary;
       };
       if (!response.ok) {
@@ -366,7 +412,17 @@ import "../styles/points.css";
         throw new Error(payload.error || "签到失败。");
       }
       if (payload.summary) renderSummary(payload.summary);
-      setStatus(`签到成功，获得 ${payload.earned ?? 5} 积分。`);
+      const extra = [
+        payload.breakdown?.weekend ? `周末 +${payload.breakdown.weekend}` : "",
+        payload.breakdown?.holiday
+          ? `${payload.breakdown.label || "节日"} +${payload.breakdown.holiday}`
+          : "",
+      ].filter(Boolean);
+      setStatus(
+        `签到成功，获得 ${payload.earned ?? 0} 积分` +
+          (extra.length ? `（${extra.join(" · ")}）` : "") +
+          "。",
+      );
     } catch (error) {
       setStatus(
         error instanceof Error ? error.message : "签到失败，请稍后重试。",

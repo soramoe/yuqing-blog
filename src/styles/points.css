@@ -485,3 +485,17 @@
     min-height: 40px;
   }
 }
+
+/* 周末/节日有额外积分时的小标记：未签到也让柱子带一点强调色 */
+.points-week-day.is-weekend:not(.is-active) i {
+  background: color-mix(in srgb, var(--color-primary) 35%, var(--color-border));
+}
+
+.points-week-day.is-weekend small {
+  color: var(--color-text);
+}
+
+.points-checkin-bonus {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}

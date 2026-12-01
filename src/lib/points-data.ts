@@ -1,6 +1,10 @@
 import {
   calculateCheckinStreak,
+  CHECKIN_AWARD_HARD_CAP,
+  checkinBonuses,
   chinaDateKey,
+  clampCheckinRange,
+  readCheckinCalendarRange,
   readPointsSetting,
   type PointTransactionItem,
   type PointsSummary,
@@ -28,7 +32,8 @@ export async function getPointsSummary(
   db: D1Database,
   userId: string,
 ): Promise<PointsSummary> {
-  const [balanceResult, transactionResult, checkinResult, setting] =
+  const today = chinaDateKey();
+  const [balanceResult, transactionResult, checkinResult, setting, calendar] =
     await Promise.all([
       db
         .prepare(
@@ -75,9 +80,9 @@ export async function getPointsSummary(
         .bind(userId)
         .all<CheckinRow>(),
       readPointsSetting(db),
+      readCheckinCalendarRange(db, today, today),
     ]);
 
-  const today = chinaDateKey();
   const checkinDates = checkinResult.results.map((row) => row.checkinDate);
   const transactions = transactionResult.results.map<PointTransactionItem>(
     (row) => ({
@@ -90,12 +95,20 @@ export async function getPointsSummary(
     }),
   );
 
+  const bonuses = checkinBonuses(setting, today, calendar.get(today) ?? null);
+  const range = clampCheckinRange(setting.checkinMin, setting.checkinMax);
+
   return {
     balance: Number(balanceResult?.balance ?? 0),
     totalEarned: Number(balanceResult?.totalEarned ?? 0),
     streak: calculateCheckinStreak(checkinDates, today),
     checkedInToday: checkinDates.includes(today),
-    checkinReward: setting.checkinReward,
+    // 只给区间，具体随机值签到那一刻才知道
+    checkinRange: {
+      min: Math.min(CHECKIN_AWARD_HARD_CAP, range.min + bonuses.total),
+      max: Math.min(CHECKIN_AWARD_HARD_CAP, range.max + bonuses.total),
+    },
+    todayBonus: bonuses,
     transactions,
   };
 }
