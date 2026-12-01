@@ -21,12 +21,35 @@ export interface AdminRedemptionCode {
   amount: number;
   batchId: string;
   createdAt: number;
+  expiresAt: number | null;
   redeemedAt: number | null;
   redeemedByName: string | null;
+}
+
+export interface AdminCodeFacet {
+  amount: number;
+  total: number;
+  unused: number;
+}
+
+export interface AdminCodeSummary {
+  total: number;
+  unused: number;
+  used: number;
+}
+
+/** 兑换码库一页。`summary` 是当前积分数下的状态统计，`total` 是当前筛选下的条数。 */
+export interface AdminRedemptionCodesResponse {
+  facets: AdminCodeFacet[];
+  summary: AdminCodeSummary;
+  total: number;
+  page: number;
+  perPage: number;
+  pages: number;
+  codes: AdminRedemptionCode[];
 }
 
 export interface AdminPointsResponse {
   users: AdminPointUser[];
   recentActions: AdminPointAction[];
-  codes: AdminRedemptionCode[];
 }

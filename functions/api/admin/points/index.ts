@@ -5,7 +5,6 @@ import type {
   AdminPointAction,
   AdminPointUser,
   AdminPointsResponse,
-  AdminRedemptionCode,
 } from "../../../../src/lib/admin-points";
 
 interface UserRow {
@@ -56,7 +55,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
   const term = `%${escapeLike(query)}%`;
   const userValues = query ? [term, term] : [];
 
-  const [usersResult, actionsResult, codeResult] = await Promise.all([
+  const [usersResult, actionsResult] = await Promise.all([
     env.DB.prepare(
       `SELECT
         u.id,
@@ -98,16 +97,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       ORDER BY t.created_at DESC, t.id DESC
       LIMIT 20`,
     ).all<ActionRow>(),
-    env.DB.prepare(
-      `SELECT
-         c.id, c.code_hint AS codeHint, c.amount, c.batch_id AS batchId,
-         c.created_at AS createdAt, c.redeemed_at AS redeemedAt,
-         u.name AS redeemedByName
-       FROM point_redemption_code c
-       LEFT JOIN user u ON u.id = c.redeemed_by_user_id
-       ORDER BY c.created_at DESC
-       LIMIT 40`,
-    ).all<AdminRedemptionCode>(),
   ]);
 
   const response: AdminPointsResponse = {
@@ -129,12 +118,6 @@ export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
       createdAt: Number(row.createdAt),
       targetName: row.targetName,
       operatorName: row.operatorName,
-    })),
-    codes: codeResult.results.map<AdminRedemptionCode>((code) => ({
-      ...code,
-      amount: Number(code.amount),
-      createdAt: Number(code.createdAt),
-      redeemedAt: code.redeemedAt ? Number(code.redeemedAt) : null,
     })),
   };
 

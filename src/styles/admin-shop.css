@@ -190,6 +190,120 @@
   color: var(--color-primary);
 }
 
+.admin-shop-code-history small.is-expired {
+  color: var(--color-text-secondary);
+}
+
+.admin-shop-code-history-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.admin-shop-code-history-head h3 {
+  margin: 0;
+}
+
+.admin-shop-code-note {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-amount-filter {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-amount-filter select {
+  min-width: 240px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-status {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.admin-shop-code-status button {
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-status button:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.admin-shop-code-status button.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-bg);
+}
+
+.admin-shop-code-summary {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.admin-shop-code-pager[hidden] {
+  display: none;
+}
+
+.admin-shop-code-pager button {
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.admin-shop-code-pager button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.admin-shop-code-pager button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.admin-shop-code-pager span {
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
 .admin-shop-items [data-admin-item-list] {
   display: grid;
   gap: var(--space-3);

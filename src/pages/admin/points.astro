@@ -204,8 +204,42 @@ import "../../styles/admin-shop.css";
           </div>
         </div>
         <div class="admin-shop-code-history">
-          <h3>最近生成的兑换码</h3>
+          <div class="admin-shop-code-history-head">
+            <div>
+              <h3>兑换码库</h3>
+              <p class="admin-shop-code-note">
+                只能看到码的提示后缀，明文只在生成时出现一次。按积分数筛选，每页 20 个。
+              </p>
+            </div>
+            <label class="admin-shop-code-amount-filter">
+              <span>积分数</span>
+              <select data-code-filter-amount>
+                <option value="">全部积分数</option>
+              </select>
+            </label>
+          </div>
+          <div
+            class="admin-shop-code-status"
+            role="group"
+            aria-label="按使用状态筛选"
+          >
+            <button type="button" data-code-status="all" aria-pressed="false">
+              全部
+            </button>
+            <button type="button" data-code-status="unused" aria-pressed="true">
+              未使用
+            </button>
+            <button type="button" data-code-status="used" aria-pressed="false">
+              已使用
+            </button>
+          </div>
+          <p class="admin-shop-code-summary" data-code-summary aria-live="polite"></p>
           <ol data-code-history></ol>
+          <div class="admin-shop-code-pager" data-code-pager hidden>
+            <button type="button" data-code-page-prev>上一页</button>
+            <span data-code-page-info aria-live="polite"></span>
+            <button type="button" data-code-page-next>下一页</button>
+          </div>
         </div>
       </section>
 
@@ -414,10 +448,13 @@ import "../../styles/admin-shop.css";
 <script>
   import { authClient } from "../../lib/auth-client";
   import type {
+    AdminCodeFacet,
+    AdminCodeSummary,
     AdminPointAction,
     AdminPointUser,
     AdminPointsResponse,
     AdminRedemptionCode,
+    AdminRedemptionCodesResponse,
   } from "../../lib/admin-points";
   import type { CampaignCode } from "../../lib/campaign-codes";
   import type {
@@ -521,6 +558,23 @@ import "../../styles/admin-shop.css";
   const codeHistory = document.querySelector<HTMLElement>(
     "[data-code-history]",
   );
+  const codeAmountFilter = document.querySelector<HTMLSelectElement>(
+    "[data-code-filter-amount]",
+  );
+  const codeStatusButtons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-code-status]",
+  );
+  const codeSummary = document.querySelector<HTMLElement>("[data-code-summary]");
+  const codePager = document.querySelector<HTMLElement>("[data-code-pager]");
+  const codePagePrev = document.querySelector<HTMLButtonElement>(
+    "[data-code-page-prev]",
+  );
+  const codePageNext = document.querySelector<HTMLButtonElement>(
+    "[data-code-page-next]",
+  );
+  const codePageInfo = document.querySelector<HTMLElement>(
+    "[data-code-page-info]",
+  );
   const campaignForm = document.querySelector<HTMLFormElement>(
     "[data-campaign-form]",
   );
@@ -590,6 +644,11 @@ import "../../styles/admin-shop.css";
   let campaignCodes: CampaignCode[] = [];
   let announcements: Announcement[] = [];
   let latestCodes: string[] = [];
+  let codeFilterAmount = "";
+  let codeFilterStatus: "all" | "unused" | "used" = "unused";
+  let codePage = 1;
+  let codePages = 1;
+  let codeRequestId = 0;
 
   const setStatus = (
     message = "",
@@ -622,16 +681,90 @@ import "../../styles/admin-shop.css";
       timeStyle: "short",
     }).format(new Date(timestamp));
 
+  const codeStatusLabel = () =>
+    codeFilterStatus === "unused"
+      ? "未使用"
+      : codeFilterStatus === "used"
+        ? "已使用"
+        : "全部";
+
+  const syncCodeStatusButtons = () => {
+    codeStatusButtons.forEach((button) => {
+      const active = button.dataset.codeStatus === codeFilterStatus;
+      button.setAttribute("aria-pressed", String(active));
+      button.classList.toggle("is-active", active);
+    });
+  };
+
+  const renderCodeAmountOptions = (facets: AdminCodeFacet[]) => {
+    if (!codeAmountFilter) return;
+    const current = codeFilterAmount;
+    const allTotal = facets.reduce((sum, facet) => sum + facet.total, 0);
+    const allUnused = facets.reduce((sum, facet) => sum + facet.unused, 0);
+
+    const options: HTMLOptionElement[] = [];
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = `全部积分数 · 共 ${allTotal}（未用 ${allUnused}）`;
+    options.push(all);
+
+    for (const facet of facets) {
+      const option = document.createElement("option");
+      option.value = String(facet.amount);
+      option.textContent = `${facet.amount} 积分 · 共 ${facet.total}（未用 ${facet.unused}）`;
+      options.push(option);
+    }
+
+    // 刚生成、但分组里暂时还没有的积分数也要能选中
+    if (current && !facets.some((facet) => String(facet.amount) === current)) {
+      const extra = document.createElement("option");
+      extra.value = current;
+      extra.textContent = `${current} 积分`;
+      options.push(extra);
+    }
+
+    codeAmountFilter.replaceChildren(...options);
+    codeAmountFilter.value = current;
+    if (codeAmountFilter.value !== current) {
+      codeAmountFilter.value = "";
+      codeFilterAmount = "";
+    }
+  };
+
+  const renderCodeSummary = (summary: AdminCodeSummary) => {
+    if (!codeSummary) return;
+    const scope = codeFilterAmount
+      ? `${codeFilterAmount} 积分`
+      : "全部积分数";
+    codeSummary.textContent = `${scope}：共 ${summary.total} 个，未使用 ${summary.unused}，已使用 ${summary.used}。`;
+  };
+
+  const renderCodePager = (payload: AdminRedemptionCodesResponse) => {
+    if (codePager) codePager.hidden = false;
+    if (codePageInfo) {
+      codePageInfo.textContent = `第 ${payload.page} / ${payload.pages} 页 · 共 ${payload.total} 条`;
+    }
+    if (codePagePrev) codePagePrev.disabled = payload.page <= 1;
+    if (codePageNext) codePageNext.disabled = payload.page >= payload.pages;
+  };
+
   const renderCodes = (codes: AdminRedemptionCode[]) => {
     if (!codeHistory) return;
     codeHistory.replaceChildren();
     if (codes.length === 0) {
       const empty = document.createElement("li");
       empty.className = "admin-points-empty";
-      empty.textContent = "还没有生成过积分兑换码。";
+      const scope = codeFilterAmount
+        ? `${codeFilterAmount} 积分下`
+        : "这里";
+      empty.textContent =
+        codeFilterStatus === "all"
+          ? `${scope}还没有兑换码。`
+          : `${scope}还没有${codeStatusLabel()}的兑换码。`;
       codeHistory.append(empty);
       return;
     }
+    const now = Date.now();
     for (const code of codes) {
       const row = document.createElement("li");
       const main = document.createElement("div");
@@ -640,14 +773,49 @@ import "../../styles/admin-shop.css";
       const state = document.createElement("small");
       amount.textContent = `+${code.amount} 积分 · ${code.codeHint}`;
       meta.textContent = `${formatDate(code.createdAt)} / ${code.batchId.slice(0, 8)}`;
-      state.textContent = code.redeemedAt
-        ? `${code.redeemedByName ?? "用户"} 已兑换`
-        : "未使用";
-      state.className = code.redeemedAt ? "is-used" : "";
+      if (code.redeemedAt) {
+        state.textContent = `${code.redeemedByName ?? "用户"} 已兑换`;
+        state.className = "is-used";
+      } else if (code.expiresAt && code.expiresAt <= now) {
+        state.textContent = "已过期";
+        state.className = "is-expired";
+      } else {
+        state.textContent = "未使用";
+        state.className = "";
+      }
       main.append(amount, meta);
       row.append(main, state);
       codeHistory.append(row);
     }
+  };
+
+  const loadCodes = async () => {
+    const requestId = ++codeRequestId;
+    const params = new URLSearchParams();
+    if (codeFilterAmount) params.set("amount", codeFilterAmount);
+    if (codeFilterStatus !== "all") params.set("status", codeFilterStatus);
+    params.set("page", String(codePage));
+
+    const payload = await operationRequest<AdminRedemptionCodesResponse>(
+      `/api/admin/points/codes?${params}`,
+    );
+    if (requestId !== codeRequestId) return;
+
+    codePages = Math.max(1, payload.pages);
+    codePage = Math.min(Math.max(1, payload.page), codePages);
+    renderCodeAmountOptions(payload.facets);
+    renderCodeSummary(payload.summary);
+    renderCodes(payload.codes);
+    renderCodePager(payload);
+  };
+
+  const runCodeQuery = () => {
+    void loadCodes().catch((error) =>
+      setStatus(
+        error instanceof Error ? error.message : "兑换码读取失败。",
+        "error",
+      ),
+    );
   };
 
   const avatarElement = (name: string, image: string | null) => {
@@ -1219,7 +1387,6 @@ import "../../styles/admin-shop.css";
         );
       }
     }
-    renderCodes(payload.codes ?? []);
     setStatus("");
   };
 
@@ -1330,7 +1497,12 @@ import "../../styles/admin-shop.css";
       if (codeOutput) codeOutput.value = latestCodes.join("\n");
       if (codeResult) codeResult.hidden = false;
       if (codeCustomInput) codeCustomInput.value = "";
-      await loadUsers();
+      // 生成后直接落到这批码的积分数上，从第一页看起
+      codeFilterAmount = String(payload.amount ?? amount);
+      codeFilterStatus = "all";
+      codePage = 1;
+      syncCodeStatusButtons();
+      await Promise.all([loadUsers(), loadCodes()]);
       setStatus(
         `已生成 ${latestCodes.length} 个 ${payload.amount ?? amount} 积分兑换码。`,
         "success",
@@ -1367,6 +1539,36 @@ import "../../styles/admin-shop.css";
     link.download = `yuqing-point-codes-${new Date().toISOString().slice(0, 10)}.txt`;
     link.click();
     URL.revokeObjectURL(link.href);
+  });
+
+  codeAmountFilter?.addEventListener("change", () => {
+    codeFilterAmount = codeAmountFilter.value;
+    codePage = 1;
+    runCodeQuery();
+  });
+
+  codeStatusButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = button.dataset.codeStatus;
+      if (next !== "all" && next !== "unused" && next !== "used") return;
+      if (codeFilterStatus === next) return;
+      codeFilterStatus = next;
+      codePage = 1;
+      syncCodeStatusButtons();
+      runCodeQuery();
+    });
+  });
+
+  codePagePrev?.addEventListener("click", () => {
+    if (codePage <= 1) return;
+    codePage -= 1;
+    runCodeQuery();
+  });
+
+  codePageNext?.addEventListener("click", () => {
+    if (codePage >= codePages) return;
+    codePage += 1;
+    runCodeQuery();
   });
 
   searchForm?.addEventListener("submit", (event) => {
@@ -1617,7 +1819,13 @@ import "../../styles/admin-shop.css";
       }
 
       try {
-        await Promise.all([loadUsers(), loadOperations(), loadRechargeTiers()]);
+        syncCodeStatusButtons();
+        await Promise.all([
+          loadUsers(),
+          loadOperations(),
+          loadRechargeTiers(),
+          loadCodes(),
+        ]);
         if (denied) denied.hidden = true;
         if (content) content.hidden = false;
       } catch (error) {
