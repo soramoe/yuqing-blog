@@ -743,10 +743,11 @@ import "../styles/messages.css";
     button.setAttribute("role", "radio");
   });
 
-  composeBtn.addEventListener("click", () => {
+  const openCompose = () => {
     setComposeStatus("", "idle");
     dialog.showModal();
-  });
+  };
+  composeBtn.addEventListener("click", openCompose);
   composeClose.addEventListener("click", () => dialog.close());
   dialog.addEventListener("click", (event) => {
     if (event.target === dialog) dialog.close();
@@ -831,7 +832,10 @@ import "../styles/messages.css";
     if (!document.hidden && currentThreadId) void refreshThread();
   });
 
-  const initialId = new URL(window.location.href).searchParams.get("id");
+  const initialParams = new URL(window.location.href).searchParams;
+  const initialId = initialParams.get("id");
+  // 生图页 / 中转站带过来的 ?compose=1：列表拉完、工单开关是开的，就直接弹窗
+  const wantsCompose = initialParams.get("compose") === "1";
   if (initialId) {
     contentEl.hidden = false;
     statusEl.hidden = true;
@@ -839,6 +843,8 @@ import "../styles/messages.css";
     threadView.hidden = false;
     void openThread(initialId);
   } else {
-    void loadList();
+    void loadList().then(() => {
+      if (wantsCompose && !contentEl.hidden && !composeBtn.disabled) openCompose();
+    });
   }
 </script>
