@@ -26,16 +26,50 @@
       <span class="home-progress-fill" data-progress-fill></span>
     </div>
     <p class="home-progress-purpose" data-progress-purpose></p>
+    <p class="home-progress-window" data-progress-window hidden></p>
+
+    <div class="home-progress-detail" data-progress-detail hidden>
+      <button
+        class="home-progress-toggle"
+        type="button"
+        data-progress-toggle
+        aria-expanded="false"
+        aria-controls="home-progress-detail-panel"
+      >
+        <span data-progress-toggle-label>说明</span>
+        <i class="home-progress-toggle-icon" aria-hidden="true">⌄</i>
+      </button>
+      <div
+        class="home-progress-detail-panel"
+        id="home-progress-detail-panel"
+        data-progress-panel
+      >
+        <div class="home-progress-detail-inner">
+          <h3 class="home-progress-detail-title" data-progress-detail-title></h3>
+          <p class="home-progress-detail-body" data-progress-detail-body></p>
+          <div class="home-progress-gallery" data-progress-detail-images></div>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
 <script>
+  interface ProgressDetail {
+    title?: string;
+    body?: string;
+    images?: string[];
+  }
+
   interface ProgressPayload {
     visible?: boolean;
     currency?: string;
     targetCents?: number;
     currentCents?: number;
     purpose?: string;
+    countFrom?: number | null;
+    countTo?: number | null;
+    detail?: ProgressDetail | null;
   }
 
   const section = document.querySelector<HTMLElement>("[data-home-progress]");
@@ -53,6 +87,31 @@
     const purposeEl = document.querySelector<HTMLElement>(
       "[data-progress-purpose]",
     );
+    const windowEl = document.querySelector<HTMLElement>("[data-progress-window]");
+    const detailWrap = document.querySelector<HTMLElement>(
+      "[data-progress-detail]",
+    );
+    const toggle = document.querySelector<HTMLButtonElement>(
+      "[data-progress-toggle]",
+    );
+    const toggleLabel = document.querySelector<HTMLElement>(
+      "[data-progress-toggle-label]",
+    );
+    const detailTitle = document.querySelector<HTMLElement>(
+      "[data-progress-detail-title]",
+    );
+    const detailBody = document.querySelector<HTMLElement>(
+      "[data-progress-detail-body]",
+    );
+    const gallery = document.querySelector<HTMLElement>(
+      "[data-progress-detail-images]",
+    );
+
+    const formatDay = (timestamp: number) =>
+      new Intl.DateTimeFormat("zh-CN", {
+        month: "long",
+        day: "numeric",
+      }).format(new Date(timestamp));
 
     fetch("/api/progress", {
       credentials: "same-origin",
@@ -80,9 +139,59 @@
           purposeEl.textContent = payload.purpose ?? "";
           purposeEl.hidden = !payload.purpose;
         }
+
+        if (windowEl) {
+          const from = payload.countFrom ? formatDay(payload.countFrom) : null;
+          const to = payload.countTo ? formatDay(payload.countTo) : null;
+          const text = from && to ? `${from} – ${to}` : from ? `${from} 起` : to ? `截至 ${to}` : "";
+          windowEl.textContent = text ? `统计区间：${text}` : "";
+          windowEl.hidden = !text;
+        }
+
+        const detail = payload.detail;
+        const hasDetail = Boolean(
+          detail &&
+            (detail.title ||
+              detail.body ||
+              (detail.images && detail.images.length > 0)),
+        );
+        if (hasDetail && detail && detailWrap) {
+          if (detailTitle) {
+            detailTitle.textContent = detail.title ?? "";
+            detailTitle.hidden = !detail.title;
+          }
+          if (detailBody) {
+            detailBody.textContent = detail.body ?? "";
+            detailBody.hidden = !detail.body;
+          }
+          if (gallery && detail.images?.length) {
+            detail.images.forEach((url, index) => {
+              const image = document.createElement("img");
+              image.src = url;
+              image.alt = detail.title
+                ? `${detail.title} 配图 ${index + 1}`
+                : `说明配图 ${index + 1}`;
+              image.loading = "lazy";
+              image.decoding = "async";
+              gallery.append(image);
+            });
+          } else if (gallery) {
+            gallery.hidden = true;
+          }
+          if (toggleLabel) {
+            toggleLabel.textContent = detail.title || "说明";
+          }
+          detailWrap.hidden = false;
+        }
+
         section.dataset.complete = current >= target ? "true" : "false";
         section.hidden = false;
       })
       .catch(() => undefined);
+
+    toggle?.addEventListener("click", () => {
+      const expanded = section.classList.toggle("is-expanded");
+      toggle.setAttribute("aria-expanded", String(expanded));
+    });
   }
 </script>

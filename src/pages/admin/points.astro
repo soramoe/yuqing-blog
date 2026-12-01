@@ -379,6 +379,51 @@ import "../../styles/admin-shop.css";
               data-progress-purpose
             />
           </label>
+          <label>
+            <span>统计开始时间（可选，留空为不限）</span>
+            <input type="datetime-local" data-progress-from />
+          </label>
+          <label>
+            <span>统计结束时间（可选，留空为不限）</span>
+            <input type="datetime-local" data-progress-to />
+          </label>
+          <label class="admin-operation-wide">
+            <span>说明标题（可选，填写后首页进度条下会出现「说明」按钮）</span>
+            <input
+              type="text"
+              maxlength="60"
+              placeholder="例如：这笔钱花在哪"
+              data-progress-detail-title
+            />
+          </label>
+          <label class="admin-operation-wide">
+            <span>说明正文（可选，换行会原样保留）</span>
+            <textarea
+              rows="4"
+              maxlength="2000"
+              placeholder="写清楚用途、目标和大致安排"
+              data-progress-detail-body
+            ></textarea>
+          </label>
+          <div class="admin-operation-wide admin-progress-images">
+            <span>说明配图（可选，单张 5MB 以内）</span>
+            <div class="admin-progress-image-list" data-progress-image-list></div>
+            <div class="admin-progress-image-add">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/avif"
+                data-progress-image-input
+                hidden
+              />
+              <button type="button" data-progress-image-pick>上传图片</button>
+              <input
+                type="text"
+                maxlength="500"
+                placeholder="或粘贴图片地址后回车"
+                data-progress-image-url
+              />
+            </div>
+          </div>
           <label class="admin-operation-wide">
             <span>排除的用户 UID（每行一个，也可用逗号分隔）</span>
             <textarea
@@ -754,6 +799,30 @@ import "../../styles/admin-shop.css";
   const progressSubmit = document.querySelector<HTMLButtonElement>(
     "[data-progress-submit]",
   );
+  const progressFrom = document.querySelector<HTMLInputElement>(
+    "[data-progress-from]",
+  );
+  const progressTo = document.querySelector<HTMLInputElement>(
+    "[data-progress-to]",
+  );
+  const progressDetailTitle = document.querySelector<HTMLInputElement>(
+    "[data-progress-detail-title]",
+  );
+  const progressDetailBody = document.querySelector<HTMLTextAreaElement>(
+    "[data-progress-detail-body]",
+  );
+  const progressImageList = document.querySelector<HTMLElement>(
+    "[data-progress-image-list]",
+  );
+  const progressImageInput = document.querySelector<HTMLInputElement>(
+    "[data-progress-image-input]",
+  );
+  const progressImagePick = document.querySelector<HTMLButtonElement>(
+    "[data-progress-image-pick]",
+  );
+  const progressImageUrl = document.querySelector<HTMLInputElement>(
+    "[data-progress-image-url]",
+  );
 
   let selectedUser: AdminPointUser | null = null;
   const usersById = new Map<string, AdminPointUser>();
@@ -769,6 +838,11 @@ import "../../styles/admin-shop.css";
       manualCents: number;
       pointsPerYuan: number;
       purpose: string;
+      countFrom: number | null;
+      countTo: number | null;
+      detailTitle: string;
+      detailBody: string;
+      detailImages: string[];
       updatedAt: number;
     } | null;
     stats: {
@@ -781,6 +855,7 @@ import "../../styles/admin-shop.css";
   }
 
   let progressData: ProgressAdminData | null = null;
+  let progressImages: string[] = [];
   let codeFilterAmount = "";
   let codeFilterStatus: "all" | "unused" | "used" = "unused";
   let codePage = 1;
@@ -1484,6 +1559,106 @@ import "../../styles/admin-shop.css";
       .map((value) => value.trim())
       .filter(Boolean);
 
+  const toDateTimeInput = (timestamp: number | null) => {
+    if (!timestamp) return "";
+    const date = new Date(timestamp - new Date().getTimezoneOffset() * 60_000);
+    return date.toISOString().slice(0, 16);
+  };
+
+  const renderProgressImages = () => {
+    const list = progressImageList;
+    if (!list) return;
+    list.replaceChildren();
+    if (!progressImages.length) {
+      const empty = document.createElement("small");
+      empty.className = "admin-progress-image-empty";
+      empty.textContent = "还没有配图。";
+      list.append(empty);
+      return;
+    }
+    progressImages.forEach((url, index) => {
+      const item = document.createElement("figure");
+      item.className = "admin-progress-image";
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = `说明配图 ${index + 1}`;
+      image.loading = "lazy";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "移除";
+      remove.addEventListener("click", () => {
+        progressImages.splice(index, 1);
+        renderProgressImages();
+        renderProgressPreview();
+      });
+      item.append(image, remove);
+      list.append(item);
+    });
+  };
+
+  const addProgressImage = (url: string) => {
+    const value = url.trim();
+    if (!/^(https:\/\/|\/)/i.test(value) || value.length > 500) {
+      setStatus("图片地址只支持站内路径或 HTTPS 地址。", "error");
+      return false;
+    }
+    if (progressImages.length >= 12) {
+      setStatus("说明配图最多 12 张。", "error");
+      return false;
+    }
+    if (progressImages.includes(value)) return true;
+    progressImages.push(value);
+    renderProgressImages();
+    renderProgressPreview();
+    return true;
+  };
+
+  const uploadProgressImage = async (file: File) => {
+    if (file.size > 5 * 1024 * 1024) {
+      setStatus("图片不能超过 5 MB。", "error");
+      return;
+    }
+    setStatus("正在上传图片…");
+    if (progressImagePick) progressImagePick.disabled = true;
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch("/api/admin/points/progress-images", {
+        method: "POST",
+        credentials: "same-origin",
+        body: form,
+      });
+      const payload = (await response.json()) as {
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.url) {
+        throw new Error(payload.error || "图片上传失败。");
+      }
+      addProgressImage(payload.url);
+      setStatus("图片已上传。", "success");
+    } catch (error) {
+      setStatus(
+        error instanceof Error ? error.message : "图片上传失败。",
+        "error",
+      );
+    } finally {
+      if (progressImagePick) progressImagePick.disabled = false;
+    }
+  };
+
+  progressImagePick?.addEventListener("click", () => progressImageInput?.click());
+  progressImageInput?.addEventListener("change", () => {
+    const file = progressImageInput.files?.[0];
+    progressImageInput.value = "";
+    if (file) void uploadProgressImage(file);
+  });
+  progressImageUrl?.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    if (addProgressImage(progressImageUrl.value)) progressImageUrl.value = "";
+  });
+
   const progressFormValues = () => {
     const symbol = (progressCurrency?.value ?? "¥").trim() || "¥";
     const targetCents = Math.max(
@@ -1507,6 +1682,8 @@ import "../../styles/admin-shop.css";
       automaticCents,
       currentCents,
       percent,
+      countFrom: parseDateTime(progressFrom),
+      countTo: parseDateTime(progressTo),
     };
   };
 
@@ -1553,13 +1730,39 @@ import "../../styles/admin-shop.css";
         .join("、")}`;
     }
 
+    const extras: HTMLElement[] = [];
+    const window_ =
+      value.countFrom || value.countTo
+        ? `统计区间：${value.countFrom ? formatDate(value.countFrom) : "不限"} ~ ${
+            value.countTo ? formatDate(value.countTo) : "不限"
+          }`
+        : "统计区间：不限";
+    const windowLine = document.createElement("p");
+    windowLine.className = "admin-progress-breakdown";
+    windowLine.textContent = `${window_} · 自动累计只有区间内的兑换计入`;
+    extras.push(windowLine);
+
+    if (
+      progressDetailTitle?.value.trim() ||
+      progressDetailBody?.value.trim() ||
+      progressImages.length
+    ) {
+      const detail = document.createElement("p");
+      detail.className = "admin-progress-purpose";
+      const title = progressDetailTitle?.value.trim() || "说明";
+      detail.textContent = `说明卡片：${title} · 正文 ${
+        progressDetailBody?.value.trim().length ?? 0
+      } 字 · 配图 ${progressImages.length} 张`;
+      extras.push(detail);
+    }
+
     if (progressPurpose?.value.trim()) {
       const purpose = document.createElement("p");
       purpose.className = "admin-progress-purpose";
       purpose.textContent = `用途：${progressPurpose.value.trim()}`;
-      progressPreview.append(head, track, purpose, breakdown, excluded);
+      progressPreview.append(head, track, purpose, ...extras, breakdown, excluded);
     } else {
-      progressPreview.append(head, track, breakdown, excluded);
+      progressPreview.append(head, track, ...extras, breakdown, excluded);
     }
   };
 
@@ -1579,6 +1782,20 @@ import "../../styles/admin-shop.css";
       progressManual.value = String((config?.manualCents ?? 0) / 100);
     }
     if (progressPurpose) progressPurpose.value = config?.purpose ?? "";
+    if (progressFrom) {
+      progressFrom.value = toDateTimeInput(config?.countFrom ?? null);
+    }
+    if (progressTo) {
+      progressTo.value = toDateTimeInput(config?.countTo ?? null);
+    }
+    if (progressDetailTitle) {
+      progressDetailTitle.value = config?.detailTitle ?? "";
+    }
+    if (progressDetailBody) {
+      progressDetailBody.value = config?.detailBody ?? "";
+    }
+    progressImages = [...(config?.detailImages ?? [])];
+    renderProgressImages();
     if (progressExcluded) {
       progressExcluded.value = data.excluded
         .map((item) => item.userId)
@@ -1625,6 +1842,11 @@ import "../../styles/admin-shop.css";
             manualCents: value.manualCents,
             pointsPerYuan: value.ratio,
             purpose: progressPurpose?.value.trim() ?? "",
+            countFrom: value.countFrom,
+            countTo: value.countTo,
+            detailTitle: progressDetailTitle?.value.trim() ?? "",
+            detailBody: progressDetailBody?.value.trim() ?? "",
+            detailImages: progressImages,
             excludedUserIds: parseExcludedInput(),
           }),
         },

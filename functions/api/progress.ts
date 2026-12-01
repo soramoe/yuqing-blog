@@ -15,12 +15,25 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
   if (!config || !config.enabled || config.targetCents <= 0) {
     return json({ visible: false });
   }
+  const hasDetail =
+    Boolean(config.detailTitle) ||
+    Boolean(config.detailBody) ||
+    config.detailImages.length > 0;
   return json({
     visible: true,
     currency: config.currency,
     targetCents: config.targetCents,
     currentCents: Math.max(0, currentCents),
     purpose: config.purpose,
+    countFrom: config.countFrom,
+    countTo: config.countTo,
+    detail: hasDetail
+      ? {
+          title: config.detailTitle,
+          body: config.detailBody,
+          images: config.detailImages,
+        }
+      : null,
   });
 };
 

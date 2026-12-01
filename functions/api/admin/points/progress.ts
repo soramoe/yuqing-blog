@@ -4,6 +4,7 @@ import { isCommentAdmin } from "../../../../src/lib/comment-admin";
 import {
   loadProgressConfig,
   loadProgressSnapshot,
+  parseDetailImages,
   progressPercent,
 } from "../../../../src/lib/progress";
 
@@ -127,6 +128,19 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   const rawExcluded = Array.isArray(input.excludedUserIds)
     ? input.excludedUserIds
     : [];
+  const detailTitle =
+    typeof input.detailTitle === "string" ? input.detailTitle.trim() : "";
+  const detailBody =
+    typeof input.detailBody === "string" ? input.detailBody.trim() : "";
+  const detailImages = parseDetailImages(input.detailImages);
+  const optionalTime = (value: unknown) =>
+    value === null || value === undefined || value === ""
+      ? null
+      : Number.isSafeInteger(Number(value)) && Number(value) > 0
+        ? Number(value)
+        : NaN;
+  const countFrom = optionalTime(input.countFrom);
+  const countTo = optionalTime(input.countTo);
 
   if (!Number.isSafeInteger(targetCents) || targetCents < 0 || targetCents > 1e11) {
     return json({ error: "目标金额格式无效。" }, 400);
@@ -153,6 +167,18 @@ export const onRequest: PagesFunction<Env> = async (context) => {
   if (enabled && targetCents <= 0) {
     return json({ error: "开启显示前请先填写大于 0 的目标金额。" }, 400);
   }
+  if (Number.isNaN(countFrom) || Number.isNaN(countTo)) {
+    return json({ error: "统计区间的时间格式无效。" }, 400);
+  }
+  if (countFrom && countTo && countTo <= countFrom) {
+    return json({ error: "统计区间的结束时间必须晚于开始时间。" }, 400);
+  }
+  if (detailTitle.length > 60) {
+    return json({ error: "说明标题不能超过 60 个字符。" }, 400);
+  }
+  if (detailBody.length > 2000) {
+    return json({ error: "说明正文不能超过 2000 个字符。" }, 400);
+  }
 
   const seen = new Set<string>();
   const candidateIds: string[] = [];
@@ -177,8 +203,9 @@ export const onRequest: PagesFunction<Env> = async (context) => {
     env.DB.prepare(
       `INSERT INTO site_progress
          (id, enabled, currency, target_cents, manual_cents, points_per_yuan,
-          purpose, updated_by_user_id, updated_at)
-       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)
+          purpose, count_from, count_to, detail_title, detail_body,
+          detail_images, updated_by_user_id, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          enabled = excluded.enabled,
          currency = excluded.currency,
@@ -186,6 +213,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
          manual_cents = excluded.manual_cents,
          points_per_yuan = excluded.points_per_yuan,
          purpose = excluded.purpose,
+         count_from = excluded.count_from,
+         count_to = excluded.count_to,
+         detail_title = excluded.detail_title,
+         detail_body = excluded.detail_body,
+         detail_images = excluded.detail_images,
          updated_by_user_id = excluded.updated_by_user_id,
          updated_at = excluded.updated_at`,
     ).bind(
@@ -195,6 +227,11 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       manualCents,
       pointsPerYuan,
       purpose,
+      countFrom,
+      countTo,
+      detailTitle,
+      detailBody,
+      JSON.stringify(detailImages),
       access.userId,
       now,
     ),
