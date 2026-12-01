@@ -193,10 +193,41 @@ import "../../styles/admin-users.css";
           <h2>注册码列表</h2>
           <p data-codes-summary>—</p>
         </div>
+        <div class="admin-invite-codes-toolbar">
+          <div
+            class="admin-invite-status"
+            role="group"
+            aria-label="按使用状态筛选"
+          >
+            <button type="button" data-codes-status="all" aria-pressed="true">
+              全部
+            </button>
+            <button
+              type="button"
+              data-codes-status="unused"
+              aria-pressed="false"
+            >
+              未使用
+            </button>
+            <button type="button" data-codes-status="used" aria-pressed="false">
+              已使用
+            </button>
+          </div>
+          <div class="admin-invite-batch">
+            <label class="admin-invite-batch-all">
+              <input type="checkbox" data-codes-select-all />
+              <span>全选本页</span>
+            </label>
+            <button type="button" data-codes-batch-delete disabled>
+              删除选中<span data-codes-batch-count>（0）</span>
+            </button>
+          </div>
+        </div>
         <div class="admin-invite-table-wrap">
           <table class="admin-invite-table">
             <thead>
               <tr>
+                <th class="admin-invite-check" aria-label="选择"></th>
                 <th>注册码</th>
                 <th>备注</th>
                 <th>用量</th>
@@ -207,6 +238,11 @@ import "../../styles/admin-users.css";
             </thead>
             <tbody data-codes-body></tbody>
           </table>
+        </div>
+        <div class="admin-invite-pager" data-codes-pager hidden>
+          <button type="button" data-codes-page-prev>上一页</button>
+          <span data-codes-page-info aria-live="polite"></span>
+          <button type="button" data-codes-page-next>下一页</button>
         </div>
       </section>
 
@@ -252,6 +288,7 @@ import "../../styles/admin-users.css";
 <script>
   import type {
     AdminInviteCode,
+    AdminInviteCodesResponse,
     AdminInviteOverview,
     AdminInviteRedemption,
     AdminUsersResponse,
@@ -268,6 +305,16 @@ import "../../styles/admin-users.css";
   const statsEl = $("[data-stats]");
   const codesBody = $("[data-codes-body]");
   const codesSummary = $("[data-codes-summary]");
+  const codesSelectAll = $<HTMLInputElement>("[data-codes-select-all]");
+  const codesBatchDelete = $<HTMLButtonElement>("[data-codes-batch-delete]");
+  const codesBatchCount = $("[data-codes-batch-count]");
+  const codesPager = $("[data-codes-pager]");
+  const codesPagePrev = $<HTMLButtonElement>("[data-codes-page-prev]");
+  const codesPageNext = $<HTMLButtonElement>("[data-codes-page-next]");
+  const codesPageInfo = $("[data-codes-page-info]");
+  const codesStatusButtons = document.querySelectorAll<HTMLButtonElement>(
+    "[data-codes-status]",
+  );
   const redemptionsBody = $("[data-redemptions-body]");
   const redemptionsSummary = $("[data-redemptions-summary]");
   const usersBody = $("[data-users-body]");
@@ -296,6 +343,13 @@ import "../../styles/admin-users.css";
   };
 
   let overview: AdminInviteOverview | null = null;
+  let codesFilter: "all" | "unused" | "used" = "all";
+  let codesPage = 1;
+  let codesPages = 1;
+  let codesRequestId = 0;
+  /** 当前页渲染出来的码，勾选和整页删除都按它算 */
+  let visibleCodes: AdminInviteCode[] = [];
+  const selectedCodeIds = new Set<string>();
 
   const renderStats = (data: AdminInviteOverview) => {
     if (!statsEl) return;
@@ -346,20 +400,66 @@ import "../../styles/admin-users.css";
     }
   };
 
-  const renderCodes = (codes: AdminInviteCode[]) => {
+  const codesStatusLabel = () =>
+    codesFilter === "unused"
+      ? "未使用"
+      : codesFilter === "used"
+        ? "已使用"
+        : "全部";
+
+  const syncCodesFilterButtons = () => {
+    codesStatusButtons.forEach((button) => {
+      const active = button.dataset.codesStatus === codesFilter;
+      button.setAttribute("aria-pressed", String(active));
+      button.classList.toggle("is-active", active);
+    });
+  };
+
+  const syncCodesSelection = () => {
+    if (codesBatchCount) {
+      codesBatchCount.textContent = `（${selectedCodeIds.size}）`;
+    }
+    if (codesBatchDelete) codesBatchDelete.disabled = selectedCodeIds.size === 0;
+    if (codesSelectAll) {
+      const total = visibleCodes.length;
+      const selected = visibleCodes.filter((code) =>
+        selectedCodeIds.has(code.id),
+      ).length;
+      codesSelectAll.disabled = total === 0;
+      codesSelectAll.checked = total > 0 && selected === total;
+      codesSelectAll.indeterminate = selected > 0 && selected < total;
+    }
+  };
+
+  const codesSummaryText = (summary: AdminInviteCodesResponse["summary"]) =>
+    `${codesStatusLabel()}：共 ${summary.total} 枚，未使用 ${summary.unused}，已使用 ${summary.used}。`;
+
+  const renderCodes = (payload: AdminInviteCodesResponse) => {
     if (!codesBody) return;
-    if (!codes.length) {
-      codesBody.innerHTML =
-        '<tr><td colspan="6" class="admin-invite-empty">还没有注册码，用上面的生成器造几枚。</td></tr>';
-      if (codesSummary) codesSummary.textContent = "共 0 枚";
+    if (!payload.codes.length) {
+      const emptyText =
+        codesFilter === "all"
+          ? "还没有注册码，用上面的生成器造几枚。"
+          : `还没有${codesStatusLabel()}的注册码。`;
+      codesBody.innerHTML = `<tr><td colspan="7" class="admin-invite-empty">${emptyText}</td></tr>`;
+      if (codesSummary) codesSummary.textContent = codesSummaryText(payload.summary);
+      if (codesPager) codesPager.hidden = false;
+      if (codesPageInfo) {
+        codesPageInfo.textContent = `第 ${payload.page} / ${payload.pages} 页 · 共 ${payload.total} 枚`;
+      }
+      if (codesPagePrev) codesPagePrev.disabled = payload.page <= 1;
+      if (codesPageNext) codesPageNext.disabled = payload.page >= payload.pages;
+      syncCodesSelection();
       return;
     }
 
-    codesBody.innerHTML = codes
+    codesBody.innerHTML = payload.codes
       .map((code) => {
         const expired =
           code.expiresAt !== null && code.expiresAt <= Date.now();
         const exhausted = code.usedCount >= code.maxUses;
+        // 用过的码不能物理删除：使用记录和来源绑定都没有外键
+        const used = code.usedCount > 0;
         const stateLabel = !code.active
           ? "已停用"
           : exhausted
@@ -373,8 +473,16 @@ import "../../styles/admin-users.css";
         const owner = code.ownerUserId
           ? `<br><span class="admin-invite-sub">UID ${esc(code.ownerUid ?? "—")} · ${esc(code.ownerName ?? "")}</span>`
           : "";
+        const lockAttr = used
+          ? 'disabled title="已被使用，只能停用"'
+          : "";
         return `
           <tr>
+            <td class="admin-invite-check">
+              <input type="checkbox" class="admin-invite-select"
+                data-code-select="${esc(code.id)}"
+                ${selectedCodeIds.has(code.id) ? "checked" : ""} ${lockAttr} />
+            </td>
             <td>
               <button type="button" class="admin-invite-code" data-copy="${esc(code.display)}"
                 title="点击复制">${esc(code.display)}</button>
@@ -397,12 +505,92 @@ import "../../styles/admin-users.css";
                 data-active="${code.active ? "1" : "0"}">
                 ${code.active ? "停用" : "启用"}
               </button>
+              <button type="button" class="admin-invite-link is-danger"
+                data-code-delete="${esc(code.id)}" ${lockAttr}>删除</button>
             </td>
           </tr>`;
       })
       .join("");
 
-    if (codesSummary) codesSummary.textContent = `共 ${codes.length} 枚（最多显示 300 条）`;
+    if (codesSummary) codesSummary.textContent = codesSummaryText(payload.summary);
+    if (codesPager) codesPager.hidden = false;
+    if (codesPageInfo) {
+      codesPageInfo.textContent = `第 ${payload.page} / ${payload.pages} 页 · 共 ${payload.total} 枚`;
+    }
+    if (codesPagePrev) codesPagePrev.disabled = payload.page <= 1;
+    if (codesPageNext) codesPageNext.disabled = payload.page >= payload.pages;
+    syncCodesSelection();
+  };
+
+  const loadCodes = async () => {
+    const requestId = ++codesRequestId;
+    // 勾选按「本页」算，翻页或换筛选后清空
+    selectedCodeIds.clear();
+    const params = new URLSearchParams();
+    params.set("status", codesFilter);
+    params.set("page", String(codesPage));
+    const response = await fetch(`/api/admin/invite/codes?${params}`, {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) throw new Error("注册码列表加载失败。");
+    const payload = (await response.json()) as AdminInviteCodesResponse;
+    if (requestId !== codesRequestId) return;
+    codesPages = Math.max(1, payload.pages);
+    codesPage = Math.min(Math.max(1, payload.page), codesPages);
+    visibleCodes = payload.codes;
+    syncCodesFilterButtons();
+    renderCodes(payload);
+  };
+
+  const deleteCodes = async (targets: AdminInviteCode[]) => {
+    if (!targets.length) return;
+    const used = targets.filter((code) => code.usedCount > 0);
+    const head =
+      targets.length === 1
+        ? `确定删除注册码「${targets[0].display}」？`
+        : `确定删除选中的 ${targets.length} 枚注册码？`;
+    const warn = used.length
+      ? `\n其中 ${used.length} 枚已被使用，会被跳过（只能停用）。`
+      : "";
+    if (!window.confirm(`${head}${warn}\n删除后不可恢复。`)) return;
+
+    const ids = targets
+      .filter((code) => code.usedCount === 0)
+      .map((code) => code.id);
+    if (!ids.length) {
+      setStatus("选中的注册码都已被使用，只能停用。", "idle");
+      return;
+    }
+
+    if (codesBatchDelete) codesBatchDelete.disabled = true;
+    setStatus(`正在删除 ${ids.length} 枚注册码…`);
+    try {
+      const payload = (await postAction("delete-codes", { ids })) as {
+        deleted?: number;
+        skipped?: number;
+      };
+      if (payload.deleted) {
+        const deletableOnPage = visibleCodes.filter(
+          (code) => code.usedCount === 0,
+        ).length;
+        if (ids.length >= deletableOnPage && codesPage > 1) {
+          codesPage -= 1;
+        }
+        await loadCodes();
+      }
+      const deleted = Number(payload.deleted ?? 0);
+      const skipped = Number(payload.skipped ?? 0);
+      setStatus(
+        skipped
+          ? `已删除 ${deleted} 枚，${skipped} 枚已被使用，未删除。`
+          : `已删除 ${deleted} 枚注册码。`,
+        skipped ? "idle" : "success",
+      );
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "删除失败。", "error");
+      syncCodesSelection();
+    }
   };
 
   const renderRedemptions = (items: AdminInviteRedemption[]) => {
@@ -512,7 +700,6 @@ import "../../styles/admin-users.css";
     overview = data;
     renderStats(data);
     renderOpenState(data.setting);
-    renderCodes(data.codes);
     renderRedemptions(data.redemptions);
 
     const enabled = $<HTMLInputElement>("[data-setting-enabled]");
@@ -560,6 +747,12 @@ import "../../styles/admin-users.css";
       if (deniedEl) deniedEl.hidden = true;
       if (contentEl) contentEl.hidden = false;
       applyOverview(payload.overview);
+      void loadCodes().catch((error) =>
+        setStatus(
+          error instanceof Error ? error.message : "注册码列表加载失败。",
+          "error",
+        ),
+      );
       void loadUsers();
 
       const enabled = payload.overview.setting.enabled;
@@ -596,6 +789,76 @@ import "../../styles/admin-users.css";
     }
     return payload;
   };
+
+  codesStatusButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      const next = button.dataset.codesStatus;
+      if (next !== "all" && next !== "unused" && next !== "used") return;
+      if (codesFilter === next) return;
+      codesFilter = next;
+      codesPage = 1;
+      syncCodesFilterButtons();
+      void loadCodes().catch((error) =>
+        setStatus(
+          error instanceof Error ? error.message : "注册码列表加载失败。",
+          "error",
+        ),
+      );
+    });
+  });
+
+  codesPagePrev?.addEventListener("click", () => {
+    if (codesPage <= 1) return;
+    codesPage -= 1;
+    void loadCodes().catch((error) =>
+      setStatus(
+        error instanceof Error ? error.message : "注册码列表加载失败。",
+        "error",
+      ),
+    );
+  });
+
+  codesPageNext?.addEventListener("click", () => {
+    if (codesPage >= codesPages) return;
+    codesPage += 1;
+    void loadCodes().catch((error) =>
+      setStatus(
+        error instanceof Error ? error.message : "注册码列表加载失败。",
+        "error",
+      ),
+    );
+  });
+
+  codesBody?.addEventListener("change", (event) => {
+    const box = (event.target as HTMLElement).closest<HTMLInputElement>(
+      "[data-code-select]",
+    );
+    const id = box?.dataset.codeSelect;
+    if (!box || !id) return;
+    if (box.checked) selectedCodeIds.add(id);
+    else selectedCodeIds.delete(id);
+    syncCodesSelection();
+  });
+
+  codesSelectAll?.addEventListener("change", () => {
+    const select = codesSelectAll.checked;
+    for (const code of visibleCodes) {
+      if (code.usedCount > 0) continue;
+      if (select) selectedCodeIds.add(code.id);
+      else selectedCodeIds.delete(code.id);
+    }
+    codesBody
+      ?.querySelectorAll<HTMLInputElement>("[data-code-select]")
+      .forEach((box) => {
+        if (!box.disabled) box.checked = select;
+      });
+    syncCodesSelection();
+  });
+
+  codesBatchDelete?.addEventListener("click", () => {
+    const targets = visibleCodes.filter((code) => selectedCodeIds.has(code.id));
+    if (targets.length) void deleteCodes(targets);
+  });
 
   $("[data-settings-form]")?.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -690,6 +953,15 @@ import "../../styles/admin-users.css";
       } catch {
         setStatus("复制失败，请手动选中复制。", "error");
       }
+      return;
+    }
+
+    const deleteTarget = target.closest<HTMLElement>("[data-code-delete]");
+    if (deleteTarget) {
+      const targetCode = visibleCodes.find(
+        (code) => code.id === deleteTarget.dataset.codeDelete,
+      );
+      if (targetCode) void deleteCodes([targetCode]);
       return;
     }
 

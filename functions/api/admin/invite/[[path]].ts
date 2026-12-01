@@ -14,6 +14,7 @@ import {
 } from "../../../../src/lib/invite";
 import type {
   AdminInviteCode,
+  AdminInviteCodesResponse,
   AdminInviteOverview,
   AdminInviteRedemption,
   GeneratedInviteCode,
@@ -41,31 +42,8 @@ async function requireAdmin(request: Request, env: Env) {
 async function loadOverview(env: Env): Promise<AdminInviteOverview> {
   const setting = await readInviteSetting(env.DB);
 
-  const [codesResult, redemptionsResult, codeStats, redemptionStats, userStats] =
+  const [redemptionsResult, codeStats, redemptionStats, userStats] =
     await Promise.all([
-      env.DB.prepare(
-        `SELECT c.id, c.code_key AS codeKey, c.note, c.points,
-                c.max_uses AS maxUses, c.used_count AS usedCount, c.active,
-                c.owner_user_id AS ownerUserId, c.expires_at AS expiresAt,
-                c.created_at AS createdAt,
-                p.uid AS ownerUid, u.name AS ownerName,
-                (
-                  SELECT group_concat(x.email, '、') FROM (
-                    SELECT u2.email AS email
-                    FROM invite_redemption r2
-                    JOIN user u2 ON u2.id = r2.user_id
-                    WHERE r2.code_id = c.id
-                    ORDER BY r2.used_at DESC
-                    LIMIT 3
-                  ) x
-                ) AS redeemers
-         FROM invite_code c
-         LEFT JOIN user_profile p ON p.user_id = c.owner_user_id
-         LEFT JOIN user u ON u.id = c.owner_user_id
-         ORDER BY c.created_at DESC
-         LIMIT 300`,
-      ).all<Record<string, unknown>>(),
-
       env.DB.prepare(
         `SELECT r.id, r.amount, r.channel, r.used_at AS usedAt, r.user_id AS userId,
                 c.code_key AS codeKey, c.note,
@@ -97,26 +75,6 @@ async function loadOverview(env: Env): Promise<AdminInviteOverview> {
       ).first<{ totalUsers: number; usersWithProfile: number }>(),
     ]);
 
-  const codes: AdminInviteCode[] = (codesResult.results ?? []).map((row) => {
-    const codeKey = String(row.codeKey ?? "");
-    return {
-      id: String(row.id ?? ""),
-      codeKey,
-      display: formatInviteCode(codeKey),
-      note: String(row.note ?? ""),
-      points: Number(row.points ?? -1),
-      maxUses: Number(row.maxUses ?? 1),
-      usedCount: Number(row.usedCount ?? 0),
-      active: Boolean(Number(row.active ?? 0)),
-      ownerUserId: row.ownerUserId ? String(row.ownerUserId) : null,
-      ownerUid: row.ownerUid === null ? null : Number(row.ownerUid),
-      ownerName: row.ownerName ? String(row.ownerName) : null,
-      expiresAt: row.expiresAt === null ? null : Number(row.expiresAt),
-      createdAt: Number(row.createdAt ?? 0),
-      redeemers: String(row.redeemers ?? ""),
-    };
-  });
-
   const redemptions: AdminInviteRedemption[] = (
     redemptionsResult.results ?? []
   ).map((row) => {
@@ -146,9 +104,148 @@ async function loadOverview(env: Env): Promise<AdminInviteOverview> {
       redemptions: Number(redemptionStats?.redemptions ?? 0),
       pointsIssued: Number(redemptionStats?.pointsIssued ?? 0),
     },
-    codes,
     redemptions,
   };
+}
+
+const CODES_PER_PAGE = 20;
+const CODE_FILTERS = ["all", "unused", "used"] as const;
+type CodeFilter = (typeof CODE_FILTERS)[number];
+
+const codeFilterWhere = (filter: CodeFilter) =>
+  filter === "unused"
+    ? "WHERE c.used_count = 0"
+    : filter === "used"
+      ? "WHERE c.used_count > 0"
+      : "";
+
+/** 注册码列表的一页；summary 是全量统计，不随筛选变化 */
+async function loadCodesPage(
+  env: Env,
+  filter: CodeFilter,
+  page: number,
+): Promise<AdminInviteCodesResponse> {
+  const where = codeFilterWhere(filter);
+
+  const [countResult, summaryResult, codesResult] = await Promise.all([
+    env.DB.prepare(
+      `SELECT COUNT(*) AS total FROM invite_code c ${where}`,
+    ).first<{ total: number }>(),
+    env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(CASE WHEN used_count = 0 THEN 1 ELSE 0 END), 0) AS unused,
+              COALESCE(SUM(CASE WHEN used_count > 0 THEN 1 ELSE 0 END), 0) AS used
+       FROM invite_code`,
+    ).first<{ total: number; unused: number; used: number }>(),
+    env.DB.prepare(
+      `SELECT c.id, c.code_key AS codeKey, c.note, c.points,
+              c.max_uses AS maxUses, c.used_count AS usedCount, c.active,
+              c.owner_user_id AS ownerUserId, c.expires_at AS expiresAt,
+              c.created_at AS createdAt,
+              p.uid AS ownerUid, u.name AS ownerName,
+              (
+                SELECT group_concat(x.email, '、') FROM (
+                  SELECT u2.email AS email
+                  FROM invite_redemption r2
+                  JOIN user u2 ON u2.id = r2.user_id
+                  WHERE r2.code_id = c.id
+                  ORDER BY r2.used_at DESC
+                  LIMIT 3
+                ) x
+              ) AS redeemers
+       FROM invite_code c
+       LEFT JOIN user_profile p ON p.user_id = c.owner_user_id
+       LEFT JOIN user u ON u.id = c.owner_user_id
+       ${where}
+       ORDER BY c.created_at DESC, c.id DESC
+       LIMIT ? OFFSET ?`,
+    )
+      .bind(CODES_PER_PAGE, (page - 1) * CODES_PER_PAGE)
+      .all<Record<string, unknown>>(),
+  ]);
+
+  const codes: AdminInviteCode[] = (codesResult.results ?? []).map((row) => {
+    const codeKey = String(row.codeKey ?? "");
+    return {
+      id: String(row.id ?? ""),
+      codeKey,
+      display: formatInviteCode(codeKey),
+      note: String(row.note ?? ""),
+      points: Number(row.points ?? -1),
+      maxUses: Number(row.maxUses ?? 1),
+      usedCount: Number(row.usedCount ?? 0),
+      active: Boolean(Number(row.active ?? 0)),
+      ownerUserId: row.ownerUserId ? String(row.ownerUserId) : null,
+      ownerUid: row.ownerUid === null ? null : Number(row.ownerUid),
+      ownerName: row.ownerName ? String(row.ownerName) : null,
+      expiresAt: row.expiresAt === null ? null : Number(row.expiresAt),
+      createdAt: Number(row.createdAt ?? 0),
+      redeemers: String(row.redeemers ?? ""),
+    };
+  });
+
+  const total = Number(countResult?.total ?? 0);
+  return {
+    codes,
+    total,
+    page,
+    perPage: CODES_PER_PAGE,
+    pages: Math.max(1, Math.ceil(total / CODES_PER_PAGE)),
+    summary: {
+      total: Number(summaryResult?.total ?? 0),
+      unused: Number(summaryResult?.unused ?? 0),
+      used: Number(summaryResult?.used ?? 0),
+    },
+  };
+}
+
+/** DELETE 的 id 上限与分块大小，理由同积分兑换码 */
+const MAX_DELETE = 500;
+const DELETE_CHUNK = 90;
+
+/**
+ * 删除注册码。已经有人用过的码一律不删，这是底层规则：
+ *
+ *   invite_redemption 和 user_profile.invite_code_id 都没有外键，
+ *   物理删掉一枚用过的码不会报错，只会把「谁用过、从哪来」变成孤儿数据，
+ *   使用记录面板是内连接，记录会整行消失。
+ *
+ * 条件写在 SQL 里（used_count = 0 且没有使用记录），不依赖前端按钮禁用；
+ * 被跳过的数量通过 skipped 返回，前端据此提示「只能停用」。
+ */
+async function handleDeleteCodes(env: Env, body: Record<string, unknown>) {
+  const raw = Array.isArray(body.ids) ? body.ids : [body.id];
+  const ids = [
+    ...new Set(
+      raw
+        .filter((value): value is string => typeof value === "string")
+        .map((value) => value.trim())
+        .filter(Boolean),
+    ),
+  ];
+  if (!ids.length) return json({ error: "请选择要删除的注册码。" }, 400);
+  if (ids.length > MAX_DELETE) {
+    return json({ error: `一次最多删除 ${MAX_DELETE} 枚注册码。` }, 400);
+  }
+
+  let deleted = 0;
+  for (let index = 0; index < ids.length; index += DELETE_CHUNK) {
+    const chunk = ids.slice(index, index + DELETE_CHUNK);
+    const result = await env.DB.prepare(
+      `DELETE FROM invite_code
+       WHERE id IN (${chunk.map(() => "?").join(", ")})
+         AND used_count = 0
+         AND NOT EXISTS (
+           SELECT 1 FROM invite_redemption r
+           WHERE r.code_id = invite_code.id
+         )`,
+    )
+      .bind(...chunk)
+      .run();
+    deleted += Number(result.meta.changes ?? 0);
+  }
+
+  return json({ ok: true, deleted, skipped: ids.length - deleted });
 }
 
 interface GenerateInput {
@@ -488,9 +585,26 @@ async function handleBootstrap(env: Env, operatorId: string) {
   return json({ ok: true, assigned, codesCreated, skipped, totalUsers: users.length });
 }
 
-export const onRequestGet: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestGet: PagesFunction<Env> = async (context) => {
+  const { request, env } = context;
   const guard = await requireAdmin(request, env);
   if ("error" in guard) return guard.error;
+
+  const segments = (context.params.path as string[] | undefined) ?? [];
+  if ((segments[0] ?? "") === "codes") {
+    const url = new URL(request.url);
+    const rawStatus = url.searchParams.get("status") ?? "all";
+    const filter: CodeFilter = CODE_FILTERS.includes(rawStatus as CodeFilter)
+      ? (rawStatus as CodeFilter)
+      : "all";
+    const rawPage = Number(url.searchParams.get("page") ?? "1");
+    const page =
+      Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 100000
+        ? rawPage
+        : 1;
+    return json(await loadCodesPage(env, filter, page));
+  }
+
   const overview = await loadOverview(env);
   return json({ overview });
 };
@@ -520,6 +634,8 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       return handleGenerate(env, guard.userId, body as GenerateInput);
     case "update":
       return handleUpdate(env, body);
+    case "delete-codes":
+      return handleDeleteCodes(env, body);
     case "settings":
       return handleSettings(env, guard.userId, body);
     case "open":

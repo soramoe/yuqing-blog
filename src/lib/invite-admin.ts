@@ -53,8 +53,21 @@ export interface AdminInviteOverview {
     redemptions: number;
     pointsIssued: number;
   };
-  codes: AdminInviteCode[];
   redemptions: AdminInviteRedemption[];
+}
+
+/** 注册码列表的一页；summary 是全量统计，不随筛选变 */
+export interface AdminInviteCodesResponse {
+  codes: AdminInviteCode[];
+  total: number;
+  page: number;
+  perPage: number;
+  pages: number;
+  summary: {
+    total: number;
+    unused: number;
+    used: number;
+  };
 }
 
 export interface AdminInviteResponse {

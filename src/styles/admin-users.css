@@ -421,6 +421,122 @@
   font-size: var(--text-xs);
 }
 
+/* 注册码列表：状态筛选、批量删除、分页 */
+.admin-invite-codes-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.admin-invite-status {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.admin-invite-status button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.admin-invite-status button.is-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.admin-invite-batch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.admin-invite-batch-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.admin-invite-batch button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.admin-invite-batch button:not(:disabled):hover {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.admin-invite-batch button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-invite-check {
+  width: 28px;
+}
+
+.admin-invite-select {
+  accent-color: var(--color-primary);
+}
+
+.admin-invite-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.admin-invite-link + .admin-invite-link {
+  margin-left: var(--space-3);
+}
+
+.admin-invite-link.is-danger {
+  color: var(--color-danger);
+}
+
+.admin-invite-link:disabled {
+  border-bottom-style: dashed;
+  color: var(--color-text-secondary);
+  cursor: not-allowed;
+}
+
+.admin-invite-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  color: var(--color-text-secondary);
+  font-size: var(--text-xs);
+}
+
+.admin-invite-pager button {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-invite-pager button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .admin-invite-table td.admin-invite-empty {
   padding: var(--space-6);
   color: var(--color-text-secondary);
