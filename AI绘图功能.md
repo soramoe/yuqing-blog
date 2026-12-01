@@ -507,7 +507,10 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
 - 本机持久化：IndexedDB `yq-canvas/scenes/main`，350ms 防抖；
   除 Fabric JSON 外单独存 `jobId/role` 元数据（自定义属性不保证进 toJSON）。
 - 撤销：30 步快照栈，Ctrl/Cmd+Z；Esc 回选择；Delete/Backspace 删除选中。
-- 导出：按内容包围盒导出 PNG，2 倍封顶且最大边 8192px；导出时临时白底、
+- 图片插入按原始像素 1:1 摆放，只有长边超过 2048 的超大图才等比缩小；
+  不再统一压到 640（那会让 2K 图和 1K 图看起来一样小）。
+- 导出：按内容包围盒导出 PNG，倍率取「至少 1:1、能把图片原始像素还原回来」，
+  再受最大边 8192px 压顶；导出时临时白底、
   隐藏标注对象（`role=annotation`），完成后恢复视口与选中。
 - 从生图结果「加入画布」带 `?job=<jobId>`，画布用 `/api/image/asset/<jobId>` 读取，
   图片对象上记 `jobId`。
@@ -517,7 +520,7 @@ supportsNegative/maxReferenceCount/modelHint/testedProvider/testedModel`，
 - 画布选中一张带 `jobId` 的图片，画矩形/写文字，填修改要求，选支持图生图的模型；
 - 面板显示本次单价（1K/2K 或今日免费）与清晰度选择；只列 status=ready 的模型；
   游客显示登录提示并禁用提交；生图总开关关闭时提示提交会失败；
-- 前端把「原图 + 红色标注」按内容包围盒合成 PNG（最大边 1600、白底），
+- 前端把「原图 + 红色标注」按内容包围盒合成 PNG（最大边 2048、白底），
   连同 `annotationTexts` 提交 `POST /api/ai-image/edit`；
 - 服务端校验来源任务归属、状态、feature、模型必须是 `image_provider` 中
   启用且 `providerSupportsInitImage(adapter)` 为真（当前为 `ark-images` 与 `openai-images`）；

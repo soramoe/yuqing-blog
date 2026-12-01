@@ -753,8 +753,41 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   });
 
   // ---------- 图片 ----------
+  // 插入时按原始像素 1:1 摆放；只有长边超过 2048 的超大图才等比缩下来。
+  // 旧实现统一压到 640，导致 2K 生成图和 1K 看起来一样小。
+  const MAX_INSERT_SIDE = 2048;
   const fitScale = (width: number, height: number) =>
-    Math.min(1, 640 / Math.max(1, width, height));
+    Math.min(1, MAX_INSERT_SIDE / Math.max(1, width, height));
+
+  /**
+   * 旧场景迁移：旧版把所有图都摆成 640 长边。
+   * 只把「正好是 640」的图放大到新规则（原始像素，最多 2048），中心保持不动；
+   * 用户手动缩放到别的尺寸的图不动。
+   */
+  function rescaleLegacyImages() {
+    let changed = false;
+    for (const object of canvas.getObjects()) {
+      if (!(object instanceof FabricImage)) continue;
+      const width = object.width ?? 0;
+      const height = object.height ?? 0;
+      const scale = Math.max(object.scaleX ?? 1, object.scaleY ?? 1);
+      const displayed = Math.max(width, height) * scale;
+      if (Math.abs(displayed - 640) > 1) continue;
+      const target = fitScale(width, height);
+      if (target <= scale) continue;
+      const rect = object.getBoundingRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      object.set({
+        scaleX: target,
+        scaleY: target,
+        left: centerX - (width * target) / 2,
+        top: centerY - (height * target) / 2,
+      });
+      changed = true;
+    }
+    return changed;
+  }
 
   async function addImageSource(
     source: string,
@@ -903,9 +936,21 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       canvas.backgroundColor = "#ffffff";
       canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
       canvas.requestRenderAll();
+      // 倍率以「至少还原图片原始像素」为准：场景里被缩小的图按 1/scale 补回来，
+      // 但不无条件放大（nativeScale 起点和上限都只看图本身），再受 maxSide 压顶。
+      // 旧实现硬性封顶 2×，2K 图导出只剩 1280px。
+      const nativeScale = Array.from(keep)
+        .filter((object): object is FabricImage => object instanceof FabricImage)
+        .reduce((max, image) => {
+          const scale = Math.max(image.scaleX ?? 1, image.scaleY ?? 1);
+          return scale > 0 ? Math.max(max, 1 / scale) : max;
+        }, 1);
       const multiplier = Math.max(
         0.2,
-        Math.min(2, maxSide / Math.max(bounds.width, bounds.height, 1)),
+        Math.min(
+          nativeScale,
+          maxSide / Math.max(bounds.width, bounds.height, 1),
+        ),
       );
       return await canvas.toBlob({
         format: "png",
@@ -1035,7 +1080,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         height: imageBounds.height + pad * 2,
       };
       const keep = new Set<unknown>([image, ...annotations]);
-      const blob = await renderPng(keep, bounds, 1600);
+      // 2K 图（最长边 1920）也要保持原始像素，别再压到 1600
+      const blob = await renderPng(keep, bounds, 2048);
       if (!blob) throw new Error("标注图合成失败");
       const dataUrl = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -1180,6 +1226,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
             if (meta) Object.assign(object, meta);
           });
         }
+        if (rescaleLegacyImages()) scheduleSave();
         if (scene.viewport?.length === 6) {
           canvas.setViewportTransform(scene.viewport);
         }
