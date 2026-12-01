@@ -2676,3 +2676,35 @@ body.has-announcement .site-footer {
     transition: none;
   }
 }
+
+/* ============================================================================
+   工单附件缩略条（站内信用户页 + 后台工单页共用，DOM 在
+   src/lib/message-attachment-client.ts）
+   ============================================================================ */
+.attach-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.attach-thumb {
+  display: block;
+  width: 76px;
+  height: 76px;
+  overflow: hidden;
+  border: 1px solid var(--rule-2);
+  border-radius: var(--r-1);
+  background: var(--bg-3);
+}
+
+.attach-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.attach-thumb:hover {
+  border-color: var(--accent);
+}

@@ -1,5 +1,6 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { adminUserIdList } from "../../../../src/lib/comment-admin";
+import { attachmentsByMessage } from "../../../../src/lib/message-attachment";
 import {
   appendMessage,
   checkSendLimit,
@@ -14,6 +15,7 @@ import {
   methodNotAllowed,
   readJson,
   requireOwnerThread,
+  withAttachments,
 } from "../_shared";
 
 const getThread: PagesFunction<Env> = async ({ request, env }) => {
@@ -52,7 +54,7 @@ const getThread: PagesFunction<Env> = async ({ request, env }) => {
       lastMessageAt: Number(gate.thread.lastMessageAt),
       closedAt: gate.thread.closedAt ? Number(gate.thread.closedAt) : null,
     },
-    messages: (messages.results ?? []).map(mapMessageRow),
+    messages: await withAttachments(env.DB, messages.results ?? []),
   });
 };
 

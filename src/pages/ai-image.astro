@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import TicketCompose from "../components/TicketCompose.astro";
 ---
 
 <BaseLayout
@@ -275,7 +276,13 @@ import BaseLayout from "../layouts/BaseLayout.astro";
               </div>
               <span data-batch-progress hidden></span>
               <div class="aw-stage-links">
-                <a class="aw-stage-link" href="/messages/?compose=1">出现问题？提交工单反馈</a>
+                <button
+                  class="aw-stage-link aw-stage-link-btn"
+                  type="button"
+                  data-ticket-open
+                >
+                  出现问题？提交工单反馈
+                </button>
                 <a class="aw-stage-link" href="/my-images/">加载已有图片 →</a>
               </div>
             </header>
@@ -389,6 +396,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </div>
     </div>
   </main>
+
+  <TicketCompose />
 
 <style>
   /* AI 图片工坊 —— 站点纸感工具台。形态参考 PosterFlow（顶栏 + 左编译器 +
@@ -1262,6 +1271,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   .aw-stage-link:hover {
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+  /* 工单入口是 <button>（要在当前页弹层，不能跳走），按链接的样子重置 */
+  .aw-stage-link-btn {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    font-size: var(--text-2xs);
+    cursor: pointer;
   }
 
   .ai-canvas {

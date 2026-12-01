@@ -147,6 +147,19 @@
   opacity: 0.62;
 }
 
+/* 工单开关关掉时用 aria-disabled 而不是 disabled：禁用控件不派发 click，
+   页面就没机会在点下去时说明「站内信暂时关闭」 */
+.auth-button[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.auth-button[aria-disabled="true"]:hover {
+  background: var(--color-text);
+  border-color: var(--color-text);
+  color: var(--color-bg);
+}
+
 .auth-button-secondary {
   background: transparent;
   color: var(--color-text);

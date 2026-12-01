@@ -18,6 +18,13 @@ import {
   type MessageCategory,
   type MessageStatus,
 } from "../../../src/lib/message";
+import {
+  attachmentObjectKey,
+  formatBytes,
+  sniffImage,
+  TICKET_ATTACHMENT_MAX_BYTES,
+  TICKET_ATTACHMENT_MAX_FILES,
+} from "../../../src/lib/message-attachment";
 import { notifyUser } from "../../../src/lib/notify";
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
@@ -125,6 +132,65 @@ const listThreads: PagesFunction<Env> = async ({ request, env }) => {
   });
 };
 
+/** 新建工单：JSON（老客户端）与 multipart（带图）都吃 */
+const parseCompose = async (
+  request: Request,
+): Promise<{ input: Record<string, unknown>; files: File[] } | null> => {
+  const type = request.headers.get("Content-Type") ?? "";
+  if (type.includes("multipart/form-data")) {
+    let form: FormData;
+    try {
+      form = await request.formData();
+    } catch {
+      return null;
+    }
+    const files = form
+      .getAll("files")
+      .filter((value): value is File => value instanceof File && value.size > 0);
+    return {
+      input: {
+        category: form.get("category"),
+        subject: form.get("subject"),
+        body: form.get("body"),
+        pagePath: form.get("pagePath"),
+      },
+      files,
+    };
+  }
+  try {
+    const payload = (await request.json()) as unknown;
+    return {
+      input:
+        payload && typeof payload === "object" && !Array.isArray(payload)
+          ? (payload as Record<string, unknown>)
+          : {},
+      files: [],
+    };
+  } catch {
+    return null;
+  }
+};
+
+/** 文件名只用来显示：去掉路径与控制字符，留 80 字 */
+const displayName = (name: string) =>
+  (name.split(/[\\/]/).pop() ?? "图片")
+    .replace(/[\u0000-\u001f<>"]/g, "")
+    .trim()
+    .slice(0, 80) || "图片";
+
+const checkAttachmentFiles = (files: File[]) => {
+  if (files.length > TICKET_ATTACHMENT_MAX_FILES) {
+    return `一次最多带 ${TICKET_ATTACHMENT_MAX_FILES} 张图。`;
+  }
+  const limitLabel = `${TICKET_ATTACHMENT_MAX_BYTES / (1024 * 1024)} MB`;
+  for (const file of files) {
+    if (file.size > TICKET_ATTACHMENT_MAX_BYTES) {
+      return `「${displayName(file.name)}」有 ${formatBytes(file.size)}，单张不能超过 ${limitLabel}。`;
+    }
+  }
+  return null;
+};
+
 const createThread: PagesFunction<Env> = async ({ request, env }) => {
   const gate = await authorize(request, env);
   if ("error" in gate) return gate.error;
@@ -141,16 +207,9 @@ const createThread: PagesFunction<Env> = async ({ request, env }) => {
     );
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return json({ error: "参数格式无效。" }, 400);
-  }
-  const input =
-    payload && typeof payload === "object" && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>)
-      : {};
+  const parsed = await parseCompose(request);
+  if (!parsed) return json({ error: "参数格式无效。" }, 400);
+  const { input, files } = parsed;
 
   if (!isMessageCategory(input.category)) {
     return json({ error: "请选择工单分类。" }, 400);
@@ -165,12 +224,59 @@ const createThread: PagesFunction<Env> = async ({ request, env }) => {
   }
   const pagePath = normalizeMessagePath(input.pagePath);
 
+  const fileError = checkAttachmentFiles(files);
+  if (fileError) return json({ error: fileError }, 400);
+
   const now = Date.now();
   const threadId = crypto.randomUUID();
   const messageId = crypto.randomUUID();
   const category: MessageCategory = input.category;
 
-  await env.DB.batch([
+  // 先嗅探再落盘：不认识的字节一个都不进 R2
+  const prepared: {
+    id: string;
+    key: string;
+    name: string;
+    mime: string;
+    size: number;
+    bytes: Uint8Array;
+  }[] = [];
+  for (const file of files) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sniffed = sniffImage(bytes);
+    if (!sniffed) {
+      return json(
+        { error: `「${displayName(file.name)}」不是支持的图片（png / jpeg / webp / gif / avif）。` },
+        400,
+      );
+    }
+    const id = crypto.randomUUID();
+    prepared.push({
+      id,
+      key: attachmentObjectKey(threadId, id, sniffed.ext),
+      name: displayName(file.name),
+      mime: sniffed.mime,
+      size: bytes.byteLength,
+      bytes,
+    });
+  }
+
+  const uploaded: string[] = [];
+  try {
+    for (const item of prepared) {
+      await env.MEDIA_PRIVATE_BUCKET.put(item.key, item.bytes, {
+        httpMetadata: { contentType: item.mime },
+      });
+      uploaded.push(item.key);
+    }
+  } catch {
+    if (uploaded.length) {
+      await env.MEDIA_PRIVATE_BUCKET.delete(uploaded).catch(() => {});
+    }
+    return json({ error: "图片上传失败，请重试。" }, 502);
+  }
+
+  const statements = [
     env.DB.prepare(
       `INSERT INTO message_thread
          (id, category, subject, requester_id, page_path, status,
@@ -182,7 +288,32 @@ const createThread: PagesFunction<Env> = async ({ request, env }) => {
       `INSERT INTO message (id, thread_id, sender_id, sender_role, body, created_at)
        VALUES (?, ?, ?, 'user', ?, ?)`,
     ).bind(messageId, threadId, gate.userId, body, now),
-  ]);
+    ...prepared.map((item) =>
+      env.DB.prepare(
+        `INSERT INTO message_attachment
+           (id, message_id, thread_id, object_key, file_name, mime, size, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        item.id,
+        messageId,
+        threadId,
+        item.key,
+        item.name,
+        item.mime,
+        item.size,
+        now,
+      ),
+    ),
+  ];
+
+  try {
+    await env.DB.batch(statements);
+  } catch (error) {
+    if (uploaded.length) {
+      await env.MEDIA_PRIVATE_BUCKET.delete(uploaded).catch(() => {});
+    }
+    throw error;
+  }
 
   const link = `/admin/messages/?id=${threadId}`;
   await Promise.all(

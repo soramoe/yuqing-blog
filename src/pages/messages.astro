@@ -1,5 +1,6 @@
 ---
 import AuthLayout from "../components/AuthLayout.astro";
+import TicketCompose from "../components/TicketCompose.astro";
 import "../styles/messages.css";
 ---
 
@@ -32,7 +33,12 @@ import "../styles/messages.css";
         </div>
         <div class="messages-head-actions">
           <span class="messages-count" data-messages-count></span>
-          <button class="auth-button" type="button" data-messages-compose>
+          <button
+            class="auth-button"
+            type="button"
+            data-messages-compose
+            data-ticket-open
+          >
             新建工单
           </button>
         </div>
@@ -147,66 +153,15 @@ import "../styles/messages.css";
     </div>
   </div>
 
-  <dialog class="messages-dialog" data-compose-dialog>
-    <form class="messages-form" method="dialog" data-compose-form>
-      <div class="messages-form-head">
-        <div>
-          <p class="eyebrow">NEW TICKET</p>
-          <h2>新建工单</h2>
-        </div>
-        <button
-          class="messages-form-close"
-          type="button"
-          aria-label="关闭"
-          data-compose-close
-        >
-          ×
-        </button>
-      </div>
-
-      <div class="messages-cats" role="radiogroup" aria-label="分类">
-        <button class="messages-cat" type="button" data-cat="bug">故障</button>
-        <button class="messages-cat" type="button" data-cat="account">
-          账号
-        </button>
-        <button class="messages-cat" type="button" data-cat="feature">
-          建议
-        </button>
-        <button class="messages-cat" type="button" data-cat="report">
-          举报
-        </button>
-        <button class="messages-cat" type="button" data-cat="other">
-          其他
-        </button>
-      </div>
-
-      <input
-        type="text"
-        data-compose-subject
-        placeholder="标题：一句话说清问题"
-        maxlength="80"
-        required
-      />
-      <textarea
-        data-compose-body
-        placeholder="详细描述：在哪个页面、做了什么、看到什么结果。"
-        maxlength="2000"
-        required
-      ></textarea>
-
-      <p class="messages-form-status" data-compose-status role="status"></p>
-
-      <div class="messages-form-foot">
-        <span data-compose-counter>0 / 2000</span>
-        <button class="messages-submit" type="submit" data-compose-submit>
-          提交工单
-        </button>
-      </div>
-    </form>
-  </dialog>
+  <TicketCompose />
 </AuthLayout>
 
 <script>
+  import {
+    attachmentStrip,
+    type AttachmentItem,
+  } from "../lib/message-attachment-client";
+
   interface ThreadItem {
     id: string;
     category: string;
@@ -228,6 +183,7 @@ import "../styles/messages.css";
     senderRole: string;
     body: string;
     createdAt: number;
+    attachments?: AttachmentItem[];
   }
 
   const CATEGORY_LABELS: Record<string, string> = {
@@ -267,30 +223,6 @@ import "../styles/messages.css";
   const composeBtn = document.querySelector<HTMLButtonElement>(
     "[data-messages-compose]",
   )!;
-  const dialog = document.querySelector<HTMLDialogElement>(
-    "[data-compose-dialog]",
-  )!;
-  const composeForm = document.querySelector<HTMLFormElement>(
-    "[data-compose-form]",
-  )!;
-  const composeClose = document.querySelector<HTMLButtonElement>(
-    "[data-compose-close]",
-  )!;
-  const composeSubject = document.querySelector<HTMLInputElement>(
-    "[data-compose-subject]",
-  )!;
-  const composeBody = document.querySelector<HTMLTextAreaElement>(
-    "[data-compose-body]",
-  )!;
-  const composeStatus = document.querySelector<HTMLElement>(
-    "[data-compose-status]",
-  )!;
-  const composeCounter = document.querySelector<HTMLElement>(
-    "[data-compose-counter]",
-  )!;
-  const composeSubmit = document.querySelector<HTMLButtonElement>(
-    "[data-compose-submit]",
-  )!;
 
   const threadSubject = document.querySelector<HTMLElement>(
     "[data-thread-subject]",
@@ -328,17 +260,17 @@ import "../styles/messages.css";
   const filters = Array.from(
     document.querySelectorAll<HTMLButtonElement>(".messages-filter"),
   );
-  const catButtons = Array.from(
-    document.querySelectorAll<HTMLButtonElement>("[data-cat]"),
-  );
 
   let statusFilter = "all";
   let cursor: string | null = null;
-  let category = "";
   let currentThreadId: string | null = null;
   let threadStatusValue = "";
   let pollTimer: number | null = null;
-  let composeCategory = "";
+  let composeEnabled = true;
+
+  const composeDialog = (
+    window as unknown as { ticketCompose?: { open: () => void; close: () => void } }
+  );
 
   interface ThreadMeta {
     id: string;
@@ -442,10 +374,11 @@ import "../styles/messages.css";
         noticeEl.textContent = data.setting.notice;
         noticeEl.hidden = false;
       }
-      composeBtn.disabled = !data.setting.enabled;
-      composeBtn.title = data.setting.enabled
-        ? ""
-        : "站内信暂时关闭";
+      // 不用 disabled 属性：禁用态的按钮不派发 click，页面就没法在点下去时说明原因
+      composeEnabled = data.setting.enabled;
+      composeBtn.setAttribute("aria-disabled", String(!composeEnabled));
+      composeBtn.classList.toggle("is-disabled", !composeEnabled);
+      composeBtn.title = composeEnabled ? "" : "站内信暂时关闭";
 
       renderRows(data.threads ?? [], append);
       cursor = data.nextCursor;
@@ -474,11 +407,14 @@ import "../styles/messages.css";
       const body = document.createElement("p");
       body.className = "bubble-body";
       body.textContent = item.body;
+      const strip = attachmentStrip(item.attachments);
       const time = document.createElement("time");
       time.className = "bubble-time";
       time.textContent = timeText(item.createdAt);
       time.dateTime = new Date(item.createdAt).toISOString();
-      bubble.append(body, time);
+      bubble.append(body);
+      if (strip) bubble.append(strip);
+      bubble.append(time);
       threadBody.appendChild(bubble);
       lastSeenAt = Math.max(lastSeenAt, item.createdAt);
     }
@@ -711,20 +647,6 @@ import "../styles/messages.css";
     target.classList.toggle("over", length > max);
   }
 
-  function setComposeStatus(text: string, state: "ok" | "error" | "idle") {
-    composeStatus.textContent = text;
-    composeStatus.dataset.state = state;
-  }
-
-  function selectCategory(value: string) {
-    composeCategory = value;
-    for (const button of catButtons) {
-      const active = button.dataset.cat === value;
-      button.classList.toggle("is-active", active);
-      button.setAttribute("aria-checked", String(active));
-    }
-  }
-
   filters.forEach((button) => {
     button.addEventListener("click", () => {
       statusFilter = button.dataset.status ?? "all";
@@ -737,25 +659,6 @@ import "../styles/messages.css";
     });
   });
 
-  catButtons.forEach((button) => {
-    button.addEventListener("click", () => selectCategory(button.dataset.cat ?? ""));
-    button.setAttribute("aria-checked", "false");
-    button.setAttribute("role", "radio");
-  });
-
-  const openCompose = () => {
-    setComposeStatus("", "idle");
-    dialog.showModal();
-  };
-  composeBtn.addEventListener("click", openCompose);
-  composeClose.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-
-  composeBody.addEventListener("input", () =>
-    updateCounter(composeBody, composeCounter),
-  );
   threadInput.addEventListener("input", () =>
     updateCounter(threadInput, threadCounter),
   );
@@ -767,61 +670,28 @@ import "../styles/messages.css";
     }
   });
 
-  composeForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!composeCategory) {
-      setComposeStatus("先选一个分类。", "error");
-      return;
-    }
-    const subject = composeSubject.value.trim();
-    const body = composeBody.value.trim();
-    if (!subject) {
-      setComposeStatus("标题不能为空。", "error");
-      return;
-    }
-    if (!body) {
-      setComposeStatus("内容不能为空。", "error");
-      return;
-    }
-
-    composeSubmit.disabled = true;
-    setComposeStatus("提交中…", "idle");
-    try {
-      const response = await fetch("/api/messages", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          category: composeCategory,
-          subject,
-          body,
-          pagePath: document.referrer
-            ? new URL(document.referrer).pathname
-            : "/messages/",
-        }),
-      });
-      const payload = (await response.json().catch(() => null)) as {
-        error?: string;
-        id?: string;
-      } | null;
-      if (!response.ok) throw new Error(payload?.error || "提交失败。");
-      dialog.close();
-      composeForm.reset();
-      selectCategory("");
-      updateCounter(composeBody, composeCounter);
-      if (payload?.id) await openThread(payload.id);
-    } catch (error) {
-      setComposeStatus(
-        error instanceof Error ? error.message : "提交失败。",
-        "error",
-      );
-    } finally {
-      composeSubmit.disabled = false;
+  // 弹层在 TicketCompose.astro 里，页面只负责两件事：
+  // 工单开关关了就把刚弹出的层收掉并说明，新建成功后直接进那个会话。
+  composeBtn.addEventListener("click", () => {
+    if (!composeEnabled) {
+      composeDialog.ticketCompose?.close();
+      setComposeNotice(composeBtn.title);
     }
   });
+  window.addEventListener("ticket:created", (event) => {
+    const id = (event as CustomEvent<{ id?: string }>).detail?.id;
+    // 在本页新建时不用看成功页：直接收掉弹层进会话，工单本身就是回执
+    composeDialog.ticketCompose?.close();
+    void loadList().then(() => {
+      if (id) void openThread(id);
+    });
+  });
+
+  function setComposeNotice(text: string) {
+    if (!text) return;
+    noticeEl.textContent = text;
+    noticeEl.hidden = false;
+  }
 
   moreBtn.addEventListener("click", () => void loadList({ append: true }));
   threadBack.addEventListener("click", backToList);
@@ -844,7 +714,9 @@ import "../styles/messages.css";
     void openThread(initialId);
   } else {
     void loadList().then(() => {
-      if (wantsCompose && !contentEl.hidden && !composeBtn.disabled) openCompose();
+      if (wantsCompose && !contentEl.hidden && composeEnabled) {
+        composeDialog.ticketCompose?.open();
+      }
     });
   }
 </script>

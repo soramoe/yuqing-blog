@@ -228,6 +228,22 @@
   color: var(--accent);
 }
 
+/* 工单入口是 <button>（在当前页弹层，不跳走），按同一条底线链接的样子重置 */
+.rl-hint-link {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.rl-hint-link:hover {
+  color: var(--accent);
+}
+
 /* 价目表 */
 .rl-table-wrap {
   overflow-x: auto;

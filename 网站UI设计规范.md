@@ -327,8 +327,17 @@ pre.astro-code          ← 框：边框 + 圆角 + --code-bg + overflow:hidden�
 
 三处：账户 `.account-tabs / .account-tab`（序号 `--font-mono`，01–05）、后台 `AdminNav` 的 `.admin-nav a`（2px 樱粉下划线）、公共故事评论 `.public-story-comment-tabs`。规则：文字 + 下划线，不用胶囊、不用底色块；激活态同时写 `is-active` 与 `aria-current` / `aria-selected`。
 
-### 4.13 侧栏导航
+### 4.13 工单弹层
 
+`TicketCompose.astro` 是 `/messages/`、`/ai-image/`、`/relay/` 三处共用的 `<dialog>`，**不在当前页跳走**：任意 `[data-ticket-open]` 元素点下去就地弹出，提交成功后 `window` 上派发 `ticket:created`（detail.id 是新工单编号），`/messages/` 监听它收掉弹层并直接进会话。
+
+- 触发元素可以是 `<a>` 也可以是 `<button>`，但要么长成链接、要么长成按钮，别半途改外观；生图页 `.aw-stage-link-btn`、中转站 `.rl-hint-link` 都是把 `<button>` 重置成文字链的两行样式。
+- 附件只收位图（png / jpeg / webp / gif / avif），**单张 ≤2 MB、一次最多 4 张**，前端先拦一遍、服务端按魔数再判一遍（不看浏览器给的 Content-Type，也故意不收 svg）。上限常量在 `src/lib/message-attachment.ts`，改一处前后端一起变。
+- 附件字节进 R2 私有桶 `tickets/<threadId>/<attachmentId>.<ext>`，元数据进 `message_attachment`；取图走 `/api/messages/attachments/<id>`，只放给发起人与站长，`Cache-Control: private` + `nosniff`。
+- 缩略条 DOM 在 `src/lib/message-attachment-client.ts`，样式 `.attach-strip / .attach-thumb` 在 `global.css`，站内信用户页与后台工单页共用同一份。
+- 成功态是弹层内的一块 `data-ticket-done`，不是 toast；关闭后重开会 reset 回表单。
+
+### 4.14 侧栏导航
 `Header.astro` 的 `navItems` 是唯一入口表，顺序：首页 / 博客 / 图库 / AI 绘图 / AI 配方 / 大模型AI / 接口文档 / 互动小说 / 游戏 / 工具 / 额度 / 兑换 / 关于；后面跟站内信（默认 `hidden`，有未读才显）与登录 / 账户。`/relay/` 在 `exactOnly` 里，只在自己路径高亮，避免把 `/relay/docs/` 一起点亮。新页面先在这里加一行，再进 §5 台账。
 
 ---
@@ -409,7 +418,7 @@ main.ai-shell.container                站点纸感面板：--aw-* 在页内定�
 - 网格底 + `CONTENT VISUAL SYSTEM` 水印在 `.ai-canvas::before/::after`；`::after` 的同心圆用了 `mask-image`，≤820px 直接隐藏，避免小屏糊成一片。
 - 单价仍在**主操作旁**，文案「单价 450（2K 850）」**不写「积分」**——`renderPrice()` 免费时会写「免费」，带单位会变成「单价 免费 积分」。
 - 缩略图 68px，选中项用 `--aw-accent` 内描边；结果动作是文字链不是按钮。
-- 生成画面标题行右侧放两条文字链：`/messages/?compose=1`（出现问题？提交工单反馈，进站即弹新建工单）与「加载已有图片」。**不要再放「绘图广场」**——顶栏的模式片已经有一个，重复。中转站页脚 `rl-doc-hint` 同样挂一条工单反馈。
+- 生成画面标题行右侧放两条文字链：工单反馈（`[data-ticket-open]`，就地弹工单层，见 §4.13）与「加载已有图片」。**不要再放「绘图广场」**——顶栏的模式片已经有一个，重复。中转站页脚 `rl-doc-hint` 同样挂一条工单反馈。
 - 主按钮是**樱粉实色** `var(--aw-accent)`，字色 `--aw-accent-ink`（深色主题=深字 10.60:1，浅色主题=白字 5.78:1），hover 换 `--aw-accent-2`。**不要退回蓝色渐变**，那和站点「唯一强调色=樱粉」冲突；也别把字色方向写反（白字压深色下的浅樱粉只有 1.76:1，深字压浅色下的重樱只有 3.22:1）。
 - `.aw-beta` 绿字必须换 `--aw-accent-2`：同色绿字压 14% 绿底只有 4.27:1，强调色压上去 10+。
 - 审计脚本 `audit.mjs` 解析不了 `color(srgb …)`，会把 0–1 通道当 0–255，从而误报「对比度 2.95 / 3.63」这类值。真实对比度用 `.workbuddy/tools/contrast2.mjs`（正确解析 `color(srgb)` + 多层 alpha 合成）。
@@ -547,6 +556,7 @@ node serve-mock.mjs                                                # 登录态 m
 
 | 日期 | 改动 |
 | --- | --- |
+| 2026-12-01 | **工单弹层就地化 + 支持图片**：`/ai-image/` 与 `/relay/` 的工单入口从跳 `/messages/?compose=1` 改成在当前页弹层（`TicketCompose.astro`，三个页面共用，`/messages/` 的原弹层也换成它）。附件单张 ≤2MB、一次 ≤4 张，前端先拦、服务端按魔数再判；字节进 R2 私有桶，`message_attachment` 只存元数据，取图按发起人 / 站长鉴权。后台与用户端的会话里都能看到缩略条。新增迁移 `0056_message_attachment.sql`。本地实测：2 张正常图 201 且 R2 落 2 个对象、3MB / 非图片 / 5 张分别 400、取图 200 字节一致、他人 403、不存在 404 |
 | 2026-12-01 | **强调色改樱粉，站点固定深色**：`--amber*` 三枚令牌改名 `--accent*`（全站 119 处引用一并替换，`--color-warning` / `--color-accent-orange` 跟着指过去；`tools.css` 里自指的 `--accent: var(--accent)` 删掉，避免自定义属性自循环）；深色 `#f7b0c4` / `#ffd3dd` / `#1a1014`，浅色 `#b03a63` / `#8f2c55` / `#ffffff`。默认改成夜航，去掉「浅色」这档，切换器改为「暗色 / 跟随系统」两枚文字 tab，`html[data-theme]` 恒写已解析值（无 JS 时静态就是 dark），localStorage 只存 `dark|system`。shikiNight 的 keyword / tag / inline-raw 跟 `--accent`，drawer 画布的选中框改成从令牌读色。新增 `.workbuddy/tools/palette-audit.mjs`（浏览器级 CDP，两套主题 × 四档宽度，同时查横向溢出）。15 页 60 组审计 0 溢出、0 真实不达标 |
 | 2026-12-01 | **搜索岛匹配重做**：去掉 Pagefind 的单字切词与页眉页脚污染，新增构建期 `/search-index.json`（文章纯文本 + 站内入口），前端全词 AND + 字段加权并生成正文摘录；「小说」只回互动小说入口，「AI 绘图」先回工作台/广场页面再回文章，「seedream」只命中真正提到的文章 |
 | 2026-12-01 | **搜索岛边界重做**：搜索行从「一整圈圆角框 + 全局 input 的 3px 光晕」改成一条下划线，和面板里的结果 / 快捷导航用同一套发丝线；焦点只在键盘操作时把底线转琥珀并加 2px 下划线，鼠标点开保持静态 1px。输入模态用 `.is-keyboard` 区分（`pointerdown` 清、`keydown` 置） |

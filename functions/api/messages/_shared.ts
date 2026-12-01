@@ -1,6 +1,8 @@
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { createAuth } from "../../../src/lib/auth";
 import { isCommentAdmin } from "../../../src/lib/comment-admin";
+import { attachmentsByMessage } from "../../../src/lib/message-attachment";
+import { mapMessageRow } from "../../../src/lib/message";
 
 export const json = (
   body: unknown,
@@ -135,3 +137,19 @@ export const methodNotAllowed = (allow: string) =>
   });
 
 export type ApiHandler = PagesFunction<Env>;
+
+/** 把消息行映射成对外的形状，并把附件并进去（一次批量取，不做 N+1） */
+export const withAttachments = async (
+  db: D1Database,
+  rows: Record<string, unknown>[],
+) => {
+  const messages = rows.map(mapMessageRow);
+  const attachments = await attachmentsByMessage(
+    db,
+    messages.map((item) => item.id),
+  );
+  return messages.map((item) => ({
+    ...item,
+    attachments: attachments.get(item.id) ?? [],
+  }));
+};

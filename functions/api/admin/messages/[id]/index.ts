@@ -4,7 +4,6 @@ import {
   appendMessage,
   isMessageCategory,
   isMessageStatus,
-  mapMessageRow,
   sanitizeBody,
 } from "../../../../../src/lib/message";
 import { notifyUser } from "../../../../../src/lib/notify";
@@ -14,6 +13,7 @@ import {
   readJson,
   requireAdmin,
   threadIdFrom,
+  withAttachments,
 } from "../../../messages/_shared";
 
 interface AdminThread {
@@ -103,7 +103,7 @@ const getThread: PagesFunction<Env> = async ({ request, env }) => {
         messageEmail: Boolean(gate.thread.messageEmail),
       },
     },
-    messages: (messages.results ?? []).map(mapMessageRow),
+    messages: await withAttachments(env.DB, messages.results ?? []),
   });
 };
 

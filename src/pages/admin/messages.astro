@@ -288,6 +288,11 @@ import "../../styles/admin-messages.css";
 </BaseLayout>
 
 <script>
+  import {
+    attachmentStrip,
+    type AttachmentItem,
+  } from "../../lib/message-attachment-client";
+
   interface QueueRow {
     id: string;
     category: string;
@@ -305,6 +310,7 @@ import "../../styles/admin-messages.css";
     senderRole: string;
     body: string;
     createdAt: number;
+    attachments?: AttachmentItem[];
   }
 
   interface ThreadMeta {
@@ -473,10 +479,13 @@ import "../../styles/admin-messages.css";
       bubble.dataset.id = item.id;
       const body = document.createElement("p");
       body.textContent = item.body;
+      const strip = attachmentStrip(item.attachments);
       const time = document.createElement("time");
       time.textContent = timeText(item.createdAt);
       time.dateTime = new Date(item.createdAt).toISOString();
-      bubble.append(body, time);
+      bubble.append(body);
+      if (strip) bubble.append(strip);
+      bubble.append(time);
       bubblesEl.appendChild(bubble);
       lastSeenAt = Math.max(lastSeenAt, item.createdAt);
     }

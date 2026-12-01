@@ -98,6 +98,31 @@ export const message = sqliteTable(
   ],
 );
 
+/** 工单附件：只收图片，单张 ≤2MB，一条消息最多 4 张。
+ *  字节存在 R2 私有桶，这里只记元数据；删消息时靠外键级联清行，
+ *  R2 对象由调用方在删消息前显式清理（没有反向外键可用）。 */
+export const messageAttachment = sqliteTable(
+  "message_attachment",
+  {
+    id: text("id").primaryKey(),
+    messageId: text("message_id")
+      .notNull()
+      .references(() => message.id, { onDelete: "cascade" }),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => messageThread.id, { onDelete: "cascade" }),
+    objectKey: text("object_key").notNull(),
+    fileName: text("file_name").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("message_attachment_message_idx").on(table.messageId),
+    index("message_attachment_thread_idx").on(table.threadId),
+  ],
+);
+
 export const messageBroadcast = sqliteTable(
   "message_broadcast",
   {

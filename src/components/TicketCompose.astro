@@ -1,0 +1,627 @@
+---
+// 工单弹层：/messages/、/ai-image/、/relay/ 三处共用。
+// 触发：页面上任意 [data-ticket-open] 元素；提交成功后在 window 上派发
+// ticket:created（detail.id 是新工单编号），宿主页面按需监听。
+import {
+  TICKET_ATTACHMENT_ACCEPT,
+  TICKET_ATTACHMENT_MAX_BYTES,
+  TICKET_ATTACHMENT_MAX_FILES,
+} from "../lib/message-attachment";
+
+const maxMb = Math.round(TICKET_ATTACHMENT_MAX_BYTES / (1024 * 1024));
+const accept = TICKET_ATTACHMENT_ACCEPT;
+const maxFiles = TICKET_ATTACHMENT_MAX_FILES;
+
+const categories = [
+  { value: "bug", label: "故障" },
+  { value: "account", label: "账号" },
+  { value: "feature", label: "建议" },
+  { value: "report", label: "举报" },
+  { value: "other", label: "其他" },
+];
+---
+
+<dialog class="tc-dialog" data-ticket-dialog aria-labelledby="tc-title">
+  <form class="tc-form" data-ticket-form novalidate>
+    <div data-ticket-body-wrap>
+      <header class="tc-head">
+        <div>
+          <p class="eyebrow">NEW TICKET</p>
+          <h2 id="tc-title">新建工单</h2>
+        </div>
+        <button type="button" class="tc-close" data-ticket-close aria-label="关闭">
+          ×
+        </button>
+      </header>
+
+      <div class="tc-cats" role="radiogroup" aria-label="分类">
+        {
+          categories.map((item) => (
+            <button
+              class="tc-cat"
+              type="button"
+              role="radio"
+              aria-checked="false"
+              data-cat={item.value}
+            >
+              {item.label}
+            </button>
+          ))
+        }
+      </div>
+
+      <input
+        class="tc-input"
+        type="text"
+        data-ticket-subject
+        placeholder="标题：一句话说清问题"
+        maxlength="80"
+        required
+      />
+      <textarea
+        class="tc-textarea"
+        data-ticket-body
+        placeholder="详细描述：在哪个页面、做了什么、看到什么结果。"
+        maxlength="2000"
+        required
+      ></textarea>
+
+      <div class="tc-files">
+        <div class="tc-files-head">
+          <button type="button" class="tc-pick" data-ticket-pick>
+            + 添加图片
+          </button>
+          <span class="tc-files-hint">
+            最多 {maxFiles} 张，单张不超过 {maxMb} MB
+          </span>
+        </div>
+        <input
+          type="file"
+          accept={accept}
+          multiple
+          hidden
+          data-ticket-file-input
+        />
+        <ul class="tc-file-list" data-ticket-file-list></ul>
+      </div>
+
+      <p class="tc-status" data-ticket-status role="status"></p>
+
+      <footer class="tc-foot">
+        <span data-ticket-counter>0 / 2000</span>
+        <button class="tc-submit" type="submit" data-ticket-submit>
+          提交工单
+        </button>
+      </footer>
+    </div>
+
+    <div class="tc-done" data-ticket-done hidden>
+      <p class="eyebrow">SENT</p>
+      <h2 id="tc-done-title">工单已提交</h2>
+      <p class="tc-done-copy">站长会尽快回复，回复时会发邮件提醒你。</p>
+      <div class="tc-done-actions">
+        <a class="tc-done-link" data-ticket-done-link href="/messages/">
+          去我的工单 →
+        </a>
+        <button type="button" class="tc-close-text" data-ticket-close>
+          留在这里
+        </button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+  import {
+    TICKET_ATTACHMENT_ACCEPT,
+    TICKET_ATTACHMENT_MAX_BYTES,
+    TICKET_ATTACHMENT_MAX_FILES,
+  } from "../lib/message-attachment";
+
+  const dialog = document.querySelector<HTMLDialogElement>("[data-ticket-dialog]");
+
+  if (dialog) {
+    function q<T extends HTMLElement>(selector: string) {
+      return dialog!.querySelector<T>(selector);
+    }
+    const form = q<HTMLFormElement>("[data-ticket-form]")!;
+    const bodyWrap = q<HTMLElement>("[data-ticket-body-wrap]")!;
+    const doneView = q<HTMLElement>("[data-ticket-done]")!;
+    const doneLink = q<HTMLAnchorElement>("[data-ticket-done-link]")!;
+    const subjectInput = q<HTMLInputElement>("[data-ticket-subject]")!;
+    const bodyInput = q<HTMLTextAreaElement>("[data-ticket-body]")!;
+    const statusEl = q<HTMLElement>("[data-ticket-status]")!;
+    const counterEl = q<HTMLElement>("[data-ticket-counter]")!;
+    const submitBtn = q<HTMLButtonElement>("[data-ticket-submit]")!;
+    const pickBtn = q<HTMLButtonElement>("[data-ticket-pick]")!;
+    const fileInput = q<HTMLInputElement>("[data-ticket-file-input]")!;
+    const fileList = q<HTMLUListElement>("[data-ticket-file-list]")!;
+    const catButtons = Array.from(dialog.querySelectorAll<HTMLButtonElement>("[data-cat]"));
+
+    let category = "";
+    let picked: { file: File; url: string }[] = [];
+
+    const humanSize = (size: number) =>
+      size >= 1024 * 1024
+        ? `${(size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(size / 1024))} KB`;
+
+    const maxMbLabel = `${Math.round(TICKET_ATTACHMENT_MAX_BYTES / (1024 * 1024))} MB`;
+
+    const setStatus = (text: string, state: "ok" | "error" | "idle") => {
+      statusEl.textContent = text;
+      statusEl.dataset.state = state;
+    };
+
+    const syncCounter = () => {
+      const length = bodyInput.value.length;
+      counterEl.textContent = `${length} / 2000`;
+      counterEl.classList.toggle("over", length > 2000);
+    };
+
+    const selectCategory = (value: string) => {
+      category = value;
+      for (const button of catButtons) {
+        const active = button.dataset.cat === value;
+        button.classList.toggle("is-active", active);
+        button.setAttribute("aria-checked", String(active));
+      }
+    };
+
+    const clearPicked = () => {
+      for (const item of picked) URL.revokeObjectURL(item.url);
+      picked = [];
+      fileInput.value = "";
+      renderPicked();
+    };
+
+    const renderPicked = () => {
+      fileList.replaceChildren(
+        ...picked.map((item, index) => {
+          const li = document.createElement("li");
+          li.className = "tc-file";
+
+          const thumb = document.createElement("img");
+          thumb.src = item.url;
+          thumb.alt = "";
+          thumb.loading = "lazy";
+
+          const meta = document.createElement("span");
+          meta.className = "tc-file-meta";
+          meta.textContent = `${item.file.name} · ${humanSize(item.file.size)}`;
+
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "tc-file-remove";
+          remove.setAttribute("aria-label", `移除 ${item.file.name}`);
+          remove.textContent = "×";
+          remove.addEventListener("click", () => {
+            URL.revokeObjectURL(item.url);
+            picked.splice(index, 1);
+            renderPicked();
+          });
+
+          li.append(thumb, meta, remove);
+          return li;
+        }),
+      );
+    };
+
+    const addFiles = (incoming: FileList | null) => {
+      const problems: string[] = [];
+      for (const file of Array.from(incoming ?? [])) {
+        if (picked.length >= TICKET_ATTACHMENT_MAX_FILES) {
+          problems.push(`最多带 ${TICKET_ATTACHMENT_MAX_FILES} 张图。`);
+          break;
+        }
+        if (file.size === 0) {
+          problems.push(`「${file.name}」是空文件。`);
+          continue;
+        }
+        if (file.size > TICKET_ATTACHMENT_MAX_BYTES) {
+          problems.push(
+            `「${file.name}」有 ${humanSize(file.size)}，单张不能超过 ${maxMbLabel}。`,
+          );
+          continue;
+        }
+        if (file.type && !TICKET_ATTACHMENT_ACCEPT.split(",").includes(file.type)) {
+          problems.push(`「${file.name}」不是 png / jpeg / webp / gif / avif。`);
+          continue;
+        }
+        picked.push({ file, url: URL.createObjectURL(file) });
+      }
+      fileInput.value = "";
+      renderPicked();
+      setStatus(problems[0] ?? "", problems.length ? "error" : "idle");
+    };
+
+    const reset = () => {
+      form.reset();
+      clearPicked();
+      selectCategory("");
+      setStatus("", "idle");
+      syncCounter();
+      bodyWrap.hidden = false;
+      doneView.hidden = true;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "提交工单";
+    };
+
+    const open = () => {
+      reset();
+      if (!dialog.open) dialog.showModal();
+    };
+
+    for (const trigger of document.querySelectorAll<HTMLElement>("[data-ticket-open]")) {
+      trigger.addEventListener("click", (event) => {
+        event.preventDefault();
+        open();
+      });
+    }
+
+    for (const closer of dialog.querySelectorAll<HTMLElement>("[data-ticket-close]")) {
+      closer.addEventListener("click", () => dialog.close());
+    }
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+
+    catButtons.forEach((button) => {
+      button.addEventListener("click", () => selectCategory(button.dataset.cat ?? ""));
+    });
+
+    pickBtn.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => addFiles(fileInput.files));
+    bodyInput.addEventListener("input", syncCounter);
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!category) {
+        setStatus("先选一个分类。", "error");
+        return;
+      }
+      const subject = subjectInput.value.trim();
+      const body = bodyInput.value.trim();
+      if (!subject) {
+        setStatus("标题不能为空。", "error");
+        return;
+      }
+      if (!body) {
+        setStatus("内容不能为空。", "error");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = picked.length ? "上传中…" : "提交中…";
+      setStatus("", "idle");
+
+      try {
+        const payload = new FormData();
+        payload.set("category", category);
+        payload.set("subject", subject);
+        payload.set("body", body);
+        payload.set("pagePath", window.location.pathname);
+        for (const item of picked) payload.append("files", item.file, item.file.name);
+
+        const response = await fetch("/api/messages", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { Accept: "application/json" },
+          body: payload,
+        });
+
+        if (response.status === 401) {
+          window.location.href = `/login/?next=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+          return;
+        }
+
+        const result = (await response.json().catch(() => null)) as {
+          error?: string;
+          id?: string;
+        } | null;
+        if (!response.ok) throw new Error(result?.error || "提交失败。");
+
+        const id = result?.id ?? "";
+        doneLink.href = id ? `/messages/?id=${id}` : "/messages/";
+        bodyWrap.hidden = true;
+        doneView.hidden = false;
+        window.dispatchEvent(new CustomEvent("ticket:created", { detail: { id } }));
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "提交失败。", "error");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "提交工单";
+      }
+    });
+
+    // 宿主页面可以直接调它，不用等用户点触发元素
+    (window as unknown as { ticketCompose?: { open: () => void; close: () => void } })
+      .ticketCompose = { open, close: () => dialog.close() };
+  }
+</script>
+
+<style>
+  .tc-dialog {
+    /* Tailwind preflight 把 margin 归零，会把 dialog 从居中位置顶走 */
+    position: fixed;
+    inset: 0;
+    width: min(560px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(88vh, 820px);
+    margin: auto;
+    overflow: auto;
+    padding: 0;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-2);
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  .tc-dialog::backdrop {
+    background: rgb(0 0 0 / 0.55);
+  }
+
+  .tc-form {
+    display: grid;
+    gap: 14px;
+    padding: 22px;
+    margin: 0;
+  }
+
+  .tc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  .tc-form h2 {
+    margin: 0;
+    font-size: var(--fs-l);
+  }
+
+  .tc-close {
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .tc-close:hover {
+    color: var(--ink);
+  }
+
+  .tc-cats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .tc-cat {
+    padding: 6px 12px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--fs-s);
+    cursor: pointer;
+  }
+
+  .tc-cat:hover {
+    color: var(--ink);
+    border-color: var(--ink-3);
+  }
+
+  .tc-cat.is-active {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--ink);
+  }
+
+  .tc-input,
+  .tc-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-1);
+    background: var(--bg);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--fs-m);
+  }
+
+  .tc-input:focus,
+  .tc-textarea:focus {
+    outline: 0;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
+  }
+
+  .tc-textarea {
+    min-height: 128px;
+    line-height: 1.7;
+    resize: vertical;
+  }
+
+  .tc-files {
+    display: grid;
+    gap: 8px;
+  }
+
+  .tc-files-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  .tc-pick {
+    padding: 5px 10px;
+    border: 1px solid var(--rule-2);
+    border-radius: var(--r-1);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--fs-s);
+    cursor: pointer;
+  }
+
+  .tc-pick:hover {
+    border-color: var(--accent);
+    color: var(--ink);
+  }
+
+  .tc-files-hint {
+    color: var(--ink-3);
+    font-size: var(--fs-2xs);
+  }
+
+  .tc-file-list {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tc-file-list:empty {
+    display: none;
+  }
+
+  .tc-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-1);
+    background: var(--bg-2);
+  }
+
+  .tc-file img {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: var(--r-1);
+    background: var(--bg-3);
+  }
+
+  .tc-file-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ink-2);
+    font-size: var(--fs-s);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tc-file-remove {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--ink-3);
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .tc-file-remove:hover {
+    color: var(--red);
+  }
+
+  .tc-status {
+    margin: 0;
+    min-height: 1.2em;
+    color: var(--ink-2);
+    font-size: var(--fs-s);
+  }
+
+  .tc-status[data-state="error"] {
+    color: var(--red);
+  }
+
+  .tc-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    color: var(--ink-2);
+    font-size: var(--fs-s);
+  }
+
+  .tc-foot .over {
+    color: var(--red);
+  }
+
+  .tc-submit {
+    padding: 9px 16px;
+    border: 1px solid var(--accent);
+    border-radius: var(--r-1);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font: inherit;
+    font-size: var(--fs-s);
+    font-weight: var(--w-semibold);
+    cursor: pointer;
+  }
+
+  .tc-submit:disabled {
+    opacity: 0.55;
+    cursor: progress;
+  }
+
+  .tc-done {
+    display: grid;
+    gap: 8px;
+    padding: 8px 0 4px;
+  }
+
+  .tc-done h2 {
+    margin: 0;
+    font-size: var(--fs-xl);
+  }
+
+  .tc-done-copy {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: var(--fs-m);
+  }
+
+  .tc-done-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s-4);
+    margin-top: 8px;
+  }
+
+  .tc-done-link {
+    padding: 9px 16px;
+    border: 1px solid var(--accent);
+    border-radius: var(--r-1);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: var(--fs-s);
+    font-weight: var(--w-semibold);
+    text-decoration: none;
+  }
+
+  .tc-close-text {
+    border: 0;
+    border-bottom: 1px solid var(--rule-2);
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-size: var(--fs-s);
+    cursor: pointer;
+  }
+
+  @media (max-width: 640px) {
+    .tc-form {
+      padding: 18px;
+    }
+  }
+</style>
