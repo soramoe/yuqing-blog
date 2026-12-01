@@ -128,8 +128,9 @@
       "[data-progress-detail-images]",
     );
 
-    const formatDay = (timestamp: number) =>
+    const formatDay = (timestamp: number, withYear = false) =>
       new Intl.DateTimeFormat("zh-CN", {
+        ...(withYear ? { year: "numeric" as const } : {}),
         month: "long",
         day: "numeric",
       }).format(new Date(timestamp));
@@ -165,9 +166,25 @@
         }
 
         if (windowEl) {
-          const from = payload.countFrom ? formatDay(payload.countFrom) : null;
-          const to = payload.countTo ? formatDay(payload.countTo) : null;
-          const text = from && to ? `${from} – ${to}` : from ? `${from} 起` : to ? `截至 ${to}` : "";
+          const from = payload.countFrom ? payload.countFrom : null;
+          const to = payload.countTo ? payload.countTo : null;
+          // 跨年区间不带年份会看成同一天，按需补年份
+          const thisYear = new Date().getFullYear();
+          const yearOf = (value: number) => new Date(value).getFullYear();
+          const withYear =
+            (from !== null && to !== null && yearOf(from) !== yearOf(to)) ||
+            (from !== null && to === null && yearOf(from) !== thisYear) ||
+            (from === null && to !== null && yearOf(to) !== thisYear);
+          const fromText = from !== null ? formatDay(from, withYear) : null;
+          const toText = to !== null ? formatDay(to, withYear) : null;
+          const text =
+            fromText && toText
+              ? `${fromText} – ${toText}`
+              : fromText
+                ? `${fromText} 起`
+                : toText
+                  ? `截至 ${toText}`
+                  : "";
           windowEl.textContent = text ? `统计区间：${text}` : "";
           windowEl.hidden = !text;
           hasExtra ||= Boolean(text);
