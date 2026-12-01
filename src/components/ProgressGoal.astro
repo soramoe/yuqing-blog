@@ -7,7 +7,20 @@
   <div class="home-progress-card">
     <div class="home-progress-top">
       <span class="home-progress-label">贡献进度</span>
-      <span class="home-progress-percent" data-progress-percent>0%</span>
+      <div class="home-progress-top-tools">
+        <span class="home-progress-percent" data-progress-percent>0%</span>
+        <button
+          class="home-progress-collapse"
+          type="button"
+          data-progress-collapse
+          aria-expanded="false"
+          aria-controls="home-progress-more"
+          aria-label="展开详情"
+          hidden
+        >
+          <i aria-hidden="true">⌄</i>
+        </button>
+      </div>
     </div>
     <p class="home-progress-amount">
       <strong data-progress-current></strong>
@@ -25,29 +38,34 @@
     >
       <span class="home-progress-fill" data-progress-fill></span>
     </div>
-    <p class="home-progress-purpose" data-progress-purpose></p>
-    <p class="home-progress-window" data-progress-window hidden></p>
 
-    <div class="home-progress-detail" data-progress-detail hidden>
-      <button
-        class="home-progress-toggle"
-        type="button"
-        data-progress-toggle
-        aria-expanded="false"
-        aria-controls="home-progress-detail-panel"
-      >
-        <span data-progress-toggle-label>说明</span>
-        <i class="home-progress-toggle-icon" aria-hidden="true">⌄</i>
-      </button>
-      <div
-        class="home-progress-detail-panel"
-        id="home-progress-detail-panel"
-        data-progress-panel
-      >
-        <div class="home-progress-detail-inner">
-          <h3 class="home-progress-detail-title" data-progress-detail-title></h3>
-          <p class="home-progress-detail-body" data-progress-detail-body></p>
-          <div class="home-progress-gallery" data-progress-detail-images></div>
+    <div class="home-progress-more" id="home-progress-more" data-progress-more>
+      <div class="home-progress-more-inner">
+        <p class="home-progress-purpose" data-progress-purpose hidden></p>
+        <p class="home-progress-window" data-progress-window hidden></p>
+
+        <div class="home-progress-detail" data-progress-detail hidden>
+          <button
+            class="home-progress-toggle"
+            type="button"
+            data-progress-toggle
+            aria-expanded="false"
+            aria-controls="home-progress-detail-panel"
+          >
+            <span data-progress-toggle-label>说明</span>
+            <i class="home-progress-toggle-icon" aria-hidden="true">⌄</i>
+          </button>
+          <div
+            class="home-progress-detail-panel"
+            id="home-progress-detail-panel"
+            data-progress-panel
+          >
+            <div class="home-progress-detail-inner">
+              <h3 class="home-progress-detail-title" data-progress-detail-title></h3>
+              <p class="home-progress-detail-body" data-progress-detail-body></p>
+              <div class="home-progress-gallery" data-progress-detail-images></div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -84,6 +102,9 @@
     );
     const fill = document.querySelector<HTMLElement>("[data-progress-fill]");
     const track = document.querySelector<HTMLElement>("[data-progress-track]");
+    const collapse = document.querySelector<HTMLButtonElement>(
+      "[data-progress-collapse]",
+    );
     const purposeEl = document.querySelector<HTMLElement>(
       "[data-progress-purpose]",
     );
@@ -135,9 +156,12 @@
         if (percentEl) percentEl.textContent = `${Number(percent.toFixed(1))}%`;
         if (fill) fill.style.width = `${percent}%`;
         if (track) track.setAttribute("aria-valuenow", String(Math.round(percent)));
+
+        let hasExtra = false;
         if (purposeEl) {
           purposeEl.textContent = payload.purpose ?? "";
           purposeEl.hidden = !payload.purpose;
+          hasExtra ||= Boolean(payload.purpose);
         }
 
         if (windowEl) {
@@ -146,6 +170,7 @@
           const text = from && to ? `${from} – ${to}` : from ? `${from} 起` : to ? `截至 ${to}` : "";
           windowEl.textContent = text ? `统计区间：${text}` : "";
           windowEl.hidden = !text;
+          hasExtra ||= Boolean(text);
         }
 
         const detail = payload.detail;
@@ -182,12 +207,22 @@
             toggleLabel.textContent = detail.title || "说明";
           }
           detailWrap.hidden = false;
+          hasExtra = true;
         }
+
+        // 只有金额和进度条时不需要收起按钮
+        if (collapse) collapse.hidden = !hasExtra;
 
         section.dataset.complete = current >= target ? "true" : "false";
         section.hidden = false;
       })
       .catch(() => undefined);
+
+    collapse?.addEventListener("click", () => {
+      const open = section.classList.toggle("is-open");
+      collapse.setAttribute("aria-expanded", String(open));
+      collapse.setAttribute("aria-label", open ? "收起详情" : "展开详情");
+    });
 
     toggle?.addEventListener("click", () => {
       const expanded = section.classList.toggle("is-expanded");

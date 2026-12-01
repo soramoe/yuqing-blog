@@ -69,6 +69,68 @@
   font-variant-numeric: tabular-nums;
 }
 
+.page-home .home-progress-top-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* 收起按钮：金额与进度条常驻，其余内容折叠 */
+.page-home .home-progress-collapse {
+  display: grid;
+  width: 1.55rem;
+  height: 1.55rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  place-items: center;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.page-home .home-progress-collapse[hidden] {
+  display: none;
+}
+
+.page-home .home-progress-collapse:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+}
+
+.page-home .home-progress-collapse i {
+  font-style: normal;
+  line-height: 1;
+  transition: transform 180ms ease;
+}
+
+.page-home .home-progress.is-open .home-progress-collapse i {
+  transform: rotate(180deg);
+}
+
+.page-home .home-progress-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 260ms ease;
+}
+
+.page-home .home-progress.is-open .home-progress-more {
+  grid-template-rows: 1fr;
+}
+
+.page-home .home-progress-more-inner {
+  display: grid;
+  gap: 10px;
+  min-height: 0;
+  overflow: hidden;
+  padding-top: 0;
+  transition: padding-top 260ms ease;
+}
+
+.page-home .home-progress.is-open .home-progress-more-inner {
+  padding-top: 4px;
+}
+
 .page-home .home-progress-amount {
   display: flex;
   flex-wrap: wrap;
@@ -240,7 +302,10 @@
 @media (prefers-reduced-motion: reduce) {
   .page-home .home-progress-detail-panel,
   .page-home .home-progress-detail-inner,
-  .page-home .home-progress-toggle-icon {
+  .page-home .home-progress-toggle-icon,
+  .page-home .home-progress-more,
+  .page-home .home-progress-more-inner,
+  .page-home .home-progress-collapse i {
     transition: none;
   }
 }
@@ -649,6 +714,11 @@
 
   .page-home .home-progress-amount strong {
     font-size: var(--text-xl);
+  }
+
+  .page-home .home-progress-collapse {
+    width: 1.9rem;
+    height: 1.9rem;
   }
 
   .page-home .home-feature-title {
