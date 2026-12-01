@@ -739,6 +739,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     font-size: var(--text-2xs);
     white-space: nowrap;
   }
+  .aw-mini-status[data-state="online"] {
+    color: var(--aw-green);
+  }
+  .aw-mini-status[data-state="cooldown"],
+  .aw-mini-status[data-state="busy"] {
+    color: var(--aw-accent);
+  }
+  .aw-mini-status[data-state="offline"] {
+    color: var(--aw-red);
+  }
   .aw-block-head a:hover {
     text-decoration: underline;
     text-underline-offset: 2px;
@@ -2028,9 +2038,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     badge.textContent = text;
     badge.title = detail;
     if (miniStatus) {
+      // 灯的颜色跟着状态走，别和正文一样是灰色
+      miniStatus.dataset.state = state;
       miniStatus.textContent =
         state === "online"
-          ? "● 在线"
+          ? "● 模型正常"
           : state === "cooldown"
             ? "● 冷却中"
             : state === "busy"
@@ -2041,7 +2053,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
   };
 
-  // 模型下拉只显示名字：在线/未配置/接口异常等状态统一由「服务在线」灯表达
+  // 模型下拉只显示名字：正常/未配置/接口异常等状态统一由「模型正常」灯表达
   function closeModelMenu() {
     modelMenu.hidden = true;
     modelTrigger.setAttribute("aria-expanded", "false");
@@ -2134,7 +2146,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         ? `；其他 ${othersDown} 个模型也异常`
         : "";
     if (current.status === "ready") {
-      setBadge("online", "● 服务在线", `${current.name}：可正常生成${extra}`);
+      setBadge("online", "● 模型正常", `${current.name}：可正常生成${extra}`);
     } else if (current.status === "cooldown") {
       const mins = current.cooldownUntil
         ? Math.max(1, Math.ceil((current.cooldownUntil - Date.now()) / 60000))
