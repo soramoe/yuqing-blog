@@ -422,6 +422,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   let pointsHd = 0;
   let freeEnabled = false;
   let freeRemaining = 0;
+  /** 试用累计还剩几次；null 表示站长没设累计上限 */
+  let freeTotalRemaining: number | null = null;
+
+  /** 真正还能免费用几张：每日与累计取小，和生图页同一口径 */
+  const freeLeftCount = () =>
+    !freeEnabled
+      ? 0
+      : freeTotalRemaining === null
+        ? freeRemaining
+        : Math.min(freeRemaining, freeTotalRemaining);
 
   const canvas = new Canvas(board, {
     width: Math.max(320, stage.clientWidth),
@@ -453,12 +463,19 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       return;
     }
     const hd = editQuality.value === "hd";
-    if (!hd && freeEnabled && freeRemaining > 0) {
-      editPrice.textContent = `本次免费（今日剩 ${freeRemaining} 张）`;
+    const freeLeft = freeLeftCount();
+    if (!hd && freeLeft > 0) {
+      editPrice.textContent = `本次免费（还可免费 ${freeLeft} 张）`;
+      editPrice.title =
+        freeTotalRemaining !== null
+          ? `今日还可免费 ${freeRemaining} 张，试用累计还剩 ${freeTotalRemaining} 张`
+          : `今日还可免费 ${freeRemaining} 张 1K 标准图`;
       return;
     }
     const points = hd ? pointsHd : pointsStandard;
     editPrice.textContent = points > 0 ? `本次约 ${points} 积分` : "价格待配置";
+    editPrice.title =
+      freeEnabled && !hd ? "免费次数已用完，继续会消耗积分" : "";
   };
   editQuality.addEventListener("change", renderEditPrice);
 
@@ -1134,8 +1151,15 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       if (source.ok) {
         await addImageBlob(await source.blob(), { jobId: payload.jobId, at });
       }
+      // 这一单没扣分就是吃掉了免费额度，本地同步扣一次，别让价格行停在旧数字
+      if (payload.pointsCost === 0) {
+        freeRemaining = Math.max(0, freeRemaining - 1);
+        if (freeTotalRemaining !== null) {
+          freeTotalRemaining = Math.max(0, freeTotalRemaining - 1);
+        }
+      }
       setEditStatus(
-        `已生成重绘版本${payload.pointsCost ? ` · ${payload.pointsCost} 积分` : ""}`,
+        `已生成重绘版本${payload.pointsCost ? ` · ${payload.pointsCost} 积分` : " · 本次免费"}`,
       );
       editPrompt.value = "";
       selectTool("select");
@@ -1162,7 +1186,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         enabled?: boolean;
         points?: number;
         pointsHd?: number;
-        freeTrial?: { enabled?: boolean; remaining?: number };
+        freeTrial?: {
+          enabled?: boolean;
+          remaining?: number;
+          totalRemaining?: number | null;
+        };
         models?: Array<{
           id: string;
           name: string;
@@ -1174,6 +1202,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       pointsHd = Number(data.pointsHd ?? data.points ?? 0);
       freeEnabled = Boolean(data.freeTrial?.enabled);
       freeRemaining = Number(data.freeTrial?.remaining ?? 0);
+      freeTotalRemaining =
+        typeof data.freeTrial?.totalRemaining === "number"
+          ? data.freeTrial.totalRemaining
+          : null;
       renderEditPrice();
 
       const all = (data.models ?? []).filter(
@@ -1254,7 +1286,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
     const jobId = new URLSearchParams(window.location.search).get("job");
     if (jobId && /^[a-zA-Z0-9-]{8,80}$/.test(jobId)) {
-      await addJobImage(jobId);
+      if (guest) {
+        // 私有图要登录才取得到，直接把登录链接改成登录后回到这张图
+        setSave("登录后可把这张图带进画布");
+        const loginLink = loginHint.querySelector<HTMLAnchorElement>("a");
+        if (loginLink) {
+          loginLink.href = `/login/?next=${encodeURIComponent(`/canvas/?job=${jobId}`)}`;
+        }
+      } else {
+        await addJobImage(jobId);
+      }
     }
   }
 
