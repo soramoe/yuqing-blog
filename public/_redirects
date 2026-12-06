@@ -1,3 +1,6 @@
+# 百度站长验证文件：带 .html 的原始地址必须直接 200，不能 308 到无后缀路径
+/baidu_verify_codeva-zxlsza6jWp.html /baidu_verify_codeva-zxlsza6jWp 200
+
 /admin/invite/ /admin/users/ 301
 /gallery/:file /gallery/ 302
 /covers/:file /gallery/ 302
