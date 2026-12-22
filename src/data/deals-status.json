@@ -1,507 +1,516 @@
 {
-  "checkedAt": "2026-12-21T10:05:05.297Z",
+  "checkedAt": "2026-12-22T09:50:28.047Z",
   "summary": {
-    "ok": 27,
+    "ok": 28,
     "changed": 43,
     "dead": 1,
     "blocked": 2,
-    "unreachable": 1
+    "unreachable": 0
   },
   "entries": {
     "ai-horde": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.208Z",
+      "checkedAt": "2026-12-22T09:50:11.043Z",
       "hash": "d8f03bfbcdc7c863",
-      "pendingHash": "bc3a63761231ef33",
+      "pendingHash": "8a4505ccdbae5aef",
       "changedAt": "2026-12-06T11:24:10.024Z"
     },
     "aimlapi": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.373Z",
+      "checkedAt": "2026-12-22T09:50:09.830Z",
       "hash": "1fdb22098c5773f8",
-      "pendingHash": "9fdd5ac5521e6889",
+      "pendingHash": "92608c44d63dc2ea",
       "changedAt": "2026-11-29T11:30:21.066Z"
     },
     "aion-labs": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.045Z"
+      "checkedAt": "2026-12-22T09:50:07.965Z"
     },
     "amazon-q": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.108Z",
+      "checkedAt": "2026-12-22T09:50:09.233Z",
       "hash": "5b1c1bfd561246b4",
       "changedAt": "2026-12-10T17:43:42.129Z"
     },
     "anyapi": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.540Z",
+      "checkedAt": "2026-12-22T09:50:10.141Z",
       "hash": "22f029d3ef1f5f9b",
       "changedAt": "2026-11-30T12:56:31.103Z"
     },
     "arli": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.593Z",
+      "checkedAt": "2026-12-22T09:50:10.284Z",
       "hash": "fa6622d190cfb13c"
     },
     "aws-activate": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.412Z",
+      "checkedAt": "2026-12-22T09:50:08.496Z",
       "hash": "55e4018f2ba96c2e",
+      "pendingHash": "1308c2de3d27ef60",
       "changedAt": "2026-12-10T17:43:40.927Z"
     },
     "axforge": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.794Z",
+      "checkedAt": "2026-12-22T09:50:10.645Z",
       "hash": "57ed7ff344633c2b",
+      "pendingHash": "8ab7eeddd439232c",
       "changedAt": "2026-11-29T11:30:21.577Z"
     },
     "azure-students": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.648Z",
+      "checkedAt": "2026-12-22T09:50:08.939Z",
       "hash": "33159cde303da6bb",
-      "pendingHash": "1ebcdb2ee7b88ee5"
+      "pendingHash": "20107f6c934357f9"
     },
     "baseten": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.462Z",
+      "checkedAt": "2026-12-22T09:50:08.564Z",
       "hash": "1a931435b9f9b7a1",
+      "pendingHash": "31f47b5b00d17206",
       "changedAt": "2026-12-04T03:54:51.691Z"
     },
     "cerebras": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.894Z",
+      "checkedAt": "2026-12-22T09:50:07.663Z",
       "hash": "ca746d05b2d7c136",
-      "pendingHash": "faf673294e9676e3",
+      "pendingHash": "dc8df94882a0d117",
       "changedAt": "2026-12-07T12:41:06.177Z"
     },
     "chutes": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.779Z",
+      "checkedAt": "2026-12-22T09:50:10.473Z",
       "hash": "3a1622b46ffd6df3",
       "changedAt": "2026-12-12T17:44:08.773Z"
     },
     "claude-oss": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.719Z",
+      "checkedAt": "2026-12-22T09:50:08.985Z",
       "hash": "77bb2db458599637"
     },
     "cloudflare-workers-ai": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.171Z",
+      "checkedAt": "2026-12-22T09:50:08.269Z",
       "hash": "22fbc770ebddc315",
       "changedAt": "2026-12-03T01:37:06.075Z"
     },
     "cn-baichuan": {
-      "status": "unreachable",
-      "error": "TypeError",
-      "checkedAt": "2026-12-21T10:04:56.311Z"
+      "status": "ok",
+      "http": 200,
+      "checkedAt": "2026-12-22T09:50:12.412Z"
     },
     "cn-comate": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:01.934Z",
+      "checkedAt": "2026-12-22T09:50:15.888Z",
       "hash": "e3b0c44298fc1c14"
     },
     "cn-deepseek": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:02.293Z",
+      "checkedAt": "2026-12-22T09:50:16.855Z",
       "hash": "e66998933a37f120",
       "changedAt": "2026-12-15T22:38:49.267Z"
     },
     "cn-ernie": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.647Z",
+      "checkedAt": "2026-12-22T09:50:11.339Z",
       "hash": "0a9666a807d223ef",
       "changedAt": "2026-12-19T08:53:42.492Z"
     },
     "cn-huawei": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.875Z",
+      "checkedAt": "2026-12-22T09:50:11.908Z",
       "hash": "d12c34f2c7ad653c",
       "changedAt": "2026-12-05T11:30:10.442Z"
     },
     "cn-kimi": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:57.632Z"
+      "checkedAt": "2026-12-22T09:50:13.111Z"
     },
     "cn-lingma": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:01.877Z",
+      "checkedAt": "2026-12-22T09:50:15.790Z",
       "hash": "abd0b2821885cfa5"
     },
     "cn-minimax": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:58.307Z"
+      "checkedAt": "2026-12-22T09:50:13.654Z"
     },
     "cn-modelscope": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:00.554Z",
+      "checkedAt": "2026-12-22T09:50:14.766Z",
       "hash": "fc944d18b656e901"
     },
     "cn-qwen": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.450Z",
+      "checkedAt": "2026-12-22T09:50:11.287Z",
       "hash": "ac8caf7e319c3fa8",
+      "pendingHash": "e33b6bfc47254a5c",
       "changedAt": "2026-12-08T13:56:24.688Z"
     },
     "cn-sensenova": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:59.143Z"
+      "checkedAt": "2026-12-22T09:50:13.820Z"
     },
     "cn-siliconflow": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:59.429Z",
+      "checkedAt": "2026-12-22T09:50:14.213Z",
       "hash": "831308d311866a34"
     },
     "cn-spark": {
       "status": "blocked",
       "http": 403,
-      "checkedAt": "2026-12-21T10:04:58.854Z"
+      "checkedAt": "2026-12-22T09:50:13.788Z"
     },
     "cn-stepfun": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:56.872Z"
+      "checkedAt": "2026-12-22T09:50:12.834Z"
     },
     "cn-tokenhub": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.840Z",
+      "checkedAt": "2026-12-22T09:50:11.526Z",
       "hash": "5c68a5c1f35e389b",
       "changedAt": "2026-12-01T20:26:35.910Z"
     },
     "cn-trae": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:01.633Z",
-      "hash": "a5699e40b5e5c6c2"
+      "checkedAt": "2026-12-22T09:50:15.577Z",
+      "hash": "a5699e40b5e5c6c2",
+      "pendingHash": "e3b0c44298fc1c14"
     },
     "cn-volcengine": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.843Z",
+      "checkedAt": "2026-12-22T09:50:11.735Z",
       "hash": "e5974d95cb3c22fb",
       "changedAt": "2026-12-09T15:57:18.918Z"
     },
     "cn-workbuddy": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:05:00.848Z",
+      "checkedAt": "2026-12-22T09:50:15.477Z",
       "hash": "9cc95c6c06619cd6"
     },
     "cn-zhipu": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.416Z",
+      "checkedAt": "2026-12-22T09:50:11.254Z",
       "hash": "f245af6c4d0de348"
     },
     "codex-oss": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.819Z",
+      "checkedAt": "2026-12-22T09:50:09.008Z",
       "hash": "95ff9ce82a78c5fb",
       "changedAt": "2026-12-04T03:54:52.288Z"
     },
     "cohere": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.031Z",
+      "checkedAt": "2026-12-22T09:50:07.949Z",
       "hash": "4d9ace35c2ac93ba",
       "changedAt": "2026-12-06T11:24:07.400Z"
     },
     "cursor": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.926Z",
+      "checkedAt": "2026-12-22T09:50:09.148Z",
       "hash": "69fc205e9b78d7b8",
       "changedAt": "2026-11-30T12:56:30.028Z"
     },
     "deepinfra": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.180Z",
+      "checkedAt": "2026-12-22T09:50:09.470Z",
       "hash": "a6366b8d0a314510",
-      "pendingHash": "c3f06b316f1fcbc3"
+      "pendingHash": "01e7585ab2cd8ffb"
     },
     "fireworks": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.148Z",
+      "checkedAt": "2026-12-22T09:50:09.404Z",
       "hash": "e0466983277eaca5",
       "changedAt": "2026-12-06T11:24:08.660Z"
     },
     "github-copilot-free": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.856Z",
+      "checkedAt": "2026-12-22T09:50:09.121Z",
       "hash": "b771a155b7c6d61d",
+      "pendingHash": "83e2b7d865bd9ffb",
       "changedAt": "2026-12-04T03:54:52.373Z"
     },
     "github-student": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.643Z",
+      "checkedAt": "2026-12-22T09:50:08.886Z",
       "hash": "1f1237c4b7c0e85e",
-      "pendingHash": "771b77b0ad943557"
+      "pendingHash": "0a74d8ad293f562e"
     },
     "google-ai-studio": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.751Z",
-      "hash": "b78737a87b982fe0",
-      "pendingHash": "153a0438235218d2",
+      "checkedAt": "2026-12-22T09:50:07.559Z",
+      "hash": "153a0438235218d2",
       "changedAt": "2026-12-04T03:54:50.928Z"
     },
     "google-cloud": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.311Z",
+      "checkedAt": "2026-12-22T09:50:08.427Z",
       "hash": "d6219cd0bab6e471",
-      "pendingHash": "72c5003e6efdc747",
+      "pendingHash": "b3d638cc530dc0c5",
       "changedAt": "2026-12-03T01:37:06.293Z"
     },
     "google-startups": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.510Z",
+      "checkedAt": "2026-12-22T09:50:08.810Z",
       "hash": "ca0683c9dd5bd3da",
       "changedAt": "2026-12-04T03:54:51.924Z"
     },
     "groq": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.893Z"
+      "checkedAt": "2026-12-22T09:50:07.662Z"
     },
     "hyperbolic": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.250Z",
+      "checkedAt": "2026-12-22T09:50:09.772Z",
       "hash": "e4dda95cb2fda17a",
-      "pendingHash": "ea3ea45235e688b4",
+      "pendingHash": "f12d8cddc7fe57c9",
       "changedAt": "2026-12-07T12:41:07.963Z"
     },
     "ibm-watsonx": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.504Z",
+      "checkedAt": "2026-12-22T09:50:08.585Z",
       "hash": "4e8b71258612f407",
       "changedAt": "2026-12-10T17:43:41.094Z"
     },
     "jina": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.286Z",
+      "checkedAt": "2026-12-22T09:50:08.332Z",
       "hash": "3ad146cfc33aa06e",
-      "pendingHash": "513d93b593ca586b",
+      "pendingHash": "34bade815fa914ca",
       "changedAt": "2026-12-06T11:24:07.672Z"
     },
     "kilo": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.785Z",
+      "checkedAt": "2026-12-22T09:50:10.557Z",
       "hash": "2cfe708ea22e22e7",
       "changedAt": "2026-12-06T11:24:09.397Z"
     },
     "kiro": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.982Z",
+      "checkedAt": "2026-12-22T09:50:09.184Z",
       "hash": "a60327e563b1e67f",
       "changedAt": "2026-12-03T01:37:07.106Z"
     },
     "llm7": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.998Z",
+      "checkedAt": "2026-12-22T09:50:10.863Z",
       "hash": "eeecfa8a38056781",
-      "pendingHash": "66bc5d0b56114ee2"
+      "pendingHash": "16b9a0c28379a49d"
     },
     "mistral": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.899Z",
+      "checkedAt": "2026-12-22T09:50:07.666Z",
       "hash": "a4006a34e00aa3f7",
+      "pendingHash": "fa217d5a6bf77a38",
       "changedAt": "2026-11-30T12:56:28.748Z"
     },
     "modal": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.238Z",
+      "checkedAt": "2026-12-22T09:50:08.313Z",
       "hash": "f19841e3c550966a",
+      "pendingHash": "8e2f845fe907e59b",
       "changedAt": "2026-12-06T11:24:07.669Z"
     },
     "ms-founders-hub": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.506Z",
+      "checkedAt": "2026-12-22T09:50:08.632Z",
       "hash": "80200fcecc6e195b",
-      "pendingHash": "bc77cb6941c638d5"
+      "pendingHash": "e83f9b6387ee3749"
     },
     "nebius": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.211Z",
+      "checkedAt": "2026-12-22T09:50:09.674Z",
       "hash": "3ef6f47f603bc770",
-      "pendingHash": "ab13638d20364df3",
+      "pendingHash": "4985740c982378a3",
       "changedAt": "2026-12-14T18:32:05.379Z"
     },
     "novita": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.190Z",
+      "checkedAt": "2026-12-22T09:50:09.521Z",
       "hash": "502f9f13fefd0f3a",
       "changedAt": "2026-12-03T01:37:07.480Z"
     },
     "nvidia-inception": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.586Z",
+      "checkedAt": "2026-12-22T09:50:08.824Z",
       "hash": "868c3c9f51a865f0",
       "changedAt": "2026-12-06T11:24:08.087Z"
     },
     "nvidia-nim": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.232Z"
+      "checkedAt": "2026-12-22T09:50:08.291Z"
     },
     "ollama-cloud": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.073Z",
+      "checkedAt": "2026-12-22T09:50:08.031Z",
       "hash": "246b8b50f82afc22",
-      "pendingHash": "31d98e697bab3444"
+      "pendingHash": "4482d14f8e429204"
     },
     "openrouter": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.897Z",
+      "checkedAt": "2026-12-22T09:50:07.664Z",
       "hash": "ac70db9fcbd3890c",
-      "pendingHash": "f03e4ea68d072713"
+      "pendingHash": "411f64d5189eaf27"
     },
     "oracle-cloud": {
       "status": "blocked",
       "http": 403,
-      "checkedAt": "2026-12-21T10:04:53.451Z"
+      "checkedAt": "2026-12-22T09:50:08.543Z"
     },
     "ovhcloud-ai": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.071Z",
+      "checkedAt": "2026-12-22T09:50:10.996Z",
       "hash": "eeecfa8a38056781",
-      "pendingHash": "66bc5d0b56114ee2"
+      "pendingHash": "16b9a0c28379a49d"
     },
     "parasail": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.648Z",
+      "checkedAt": "2026-12-22T09:50:10.313Z",
       "hash": "9995ffb9c2562b97",
+      "pendingHash": "2c29d91cde15274b",
       "changedAt": "2026-12-05T11:30:09.515Z"
     },
     "pollinations": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.017Z",
+      "checkedAt": "2026-12-22T09:50:10.876Z",
       "hash": "532bd441e4eb5e60",
       "changedAt": "2026-12-11T19:00:18.555Z"
     },
     "portkey": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.902Z",
+      "checkedAt": "2026-12-22T09:50:10.731Z",
       "hash": "fbe3d3129c0e5bb1",
       "changedAt": "2026-12-06T11:24:09.651Z"
     },
     "requesty": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.740Z",
+      "checkedAt": "2026-12-22T09:50:10.326Z",
       "hash": "3c98dc61dfa5ff52",
       "changedAt": "2026-12-05T11:30:09.567Z"
     },
     "sambanova": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:52.895Z",
+      "checkedAt": "2026-12-22T09:50:07.664Z",
       "hash": "90eff01f69a0a48f",
-      "pendingHash": "69a201bbc9434b9d"
+      "pendingHash": "f49887c3c5fb66c5"
     },
     "scaleway": {
       "status": "dead",
       "http": 404,
-      "checkedAt": "2026-12-21T10:04:53.124Z"
+      "checkedAt": "2026-12-22T09:50:08.155Z"
     },
     "siliconflow-intl": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:55.302Z",
+      "checkedAt": "2026-12-22T09:50:11.251Z",
       "hash": "f601dbb44f9a60f9",
       "changedAt": "2026-12-11T19:00:18.896Z"
     },
     "together": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.130Z",
+      "checkedAt": "2026-12-22T09:50:09.326Z",
       "hash": "ee4ff5814746f414",
+      "pendingHash": "7b6b6ba3552e63d3",
       "changedAt": "2026-12-04T03:54:52.819Z"
     },
     "upstage": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.653Z",
+      "checkedAt": "2026-12-22T09:50:08.947Z",
       "hash": "d0fd932bd861f310",
       "changedAt": "2026-12-01T20:26:33.087Z"
     },
     "vercel-ai-gateway": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.893Z",
+      "checkedAt": "2026-12-22T09:50:10.713Z",
       "hash": "38dd298774ff4b66",
-      "pendingHash": "11a16dc9e40734e2",
+      "pendingHash": "d8527f00f39915ba",
       "changedAt": "2026-12-04T03:54:53.817Z"
     },
     "voyage": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.299Z",
+      "checkedAt": "2026-12-22T09:50:08.376Z",
       "hash": "464f8fb43a0e6b48",
-      "pendingHash": "9f5458cc96889ee4"
+      "pendingHash": "ef569a6a554b8850"
     },
     "zai-intl": {
       "status": "changed",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:53.047Z",
+      "checkedAt": "2026-12-22T09:50:08.012Z",
       "hash": "3ff429368edff215",
-      "pendingHash": "f5160103c303aeb1",
+      "pendingHash": "a2fb20d9da4a4012",
       "changedAt": "2026-12-14T18:32:03.733Z"
     },
     "zed": {
       "status": "ok",
       "http": 200,
-      "checkedAt": "2026-12-21T10:04:54.065Z",
+      "checkedAt": "2026-12-22T09:50:09.223Z",
       "hash": "371bcdef0a5d9bec"
     }
   }
